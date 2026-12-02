@@ -9,6 +9,9 @@
    only a cc370 from 1.4.0 on stops naming crt0.o on the link line (#159).
    From 2.8.0 the IBM macros are maclib370's, in <sysroot>/maclib370/macros,
    and only an as370 from cc370 1.6.0 on searches that directory (#494).
+   From 3.0.0 they are in <sysroot>/maclib370/mvs/macros, which as370 from
+   cc370 2.0.0 searches; an earlier as370 reaches them through the copy
+   maclib370 2.x keeps in macros/ (#785).
 
    Every public header includes this one, so the check holds wherever code
    is compiled, whatever installed the pieces.  It applies to the target

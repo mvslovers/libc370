@@ -20,11 +20,15 @@ is the last 1.x release. Crypto (SHA-256, Blowfish, base64) is
 
 ## Compatibility with CC/370
 
-LIBC/370 2.8 and later needs **CC/370 1.6.0 or later, below 2**. The compiler
-helpers (`libcc370rt.a`) and the prologue macros belong to CC/370; headers,
-`libc.a` (with the startup `@@CRT0`) and LIBC/370's own macros to
-LIBC/370; SYS1.MACLIB and SYS1.AMODGEN to maclib370, which only an `as370` from
-CC/370 1.6.0 finds by itself. Every header checks the compiler
+LIBC/370 3.0 needs **CC/370 1.6.0 or later, below 3**, and **maclib370 2.0.0 or
+later, below 3** (LIBC/370 2.8 to 2.29 needs CC/370 below 2 and maclib370 1.x).
+The compiler helpers (`libcc370rt.a`) and the prologue macros belong to
+CC/370; headers, `libc.a` (with the startup `@@CRT0`) and LIBC/370's own
+macros to LIBC/370; SYS1.MACLIB and SYS1.AMODGEN to maclib370, which an
+`as370` from CC/370 2.0.0 finds by itself in `<sysroot>/maclib370/mvs/macros`
+(an earlier `as370` reaches them through the copy maclib370 2.x keeps in
+`<sysroot>/maclib370/macros`, which maclib370 3.0.0 drops). Every header checks
+the compiler
 (`#error "libc370 needs cc370 1.6.0 or later"`), and CC/370 in turn needs a
 LIBC/370 recent enough for its link line.
 
@@ -91,8 +95,9 @@ CC/370's packages), `libc370-<v>-metadata.json` and `SHA256SUMS`.
 
 From 2.7.0 the packages and the formula also depend on
 [maclib370](https://github.com/mvslovers/maclib370) (#490), the SYS1.MACLIB and
-SYS1.AMODGEN of MVS 3.8j, which installs into
-`<sysroot>/maclib370/macros`. Its `.deb`/`.rpm` come from its own release
+SYS1.AMODGEN of MVS 3.8j, which installs them into
+`<sysroot>/maclib370/mvs/macros` (up to maclib370 1.x:
+`<sysroot>/maclib370/macros`; LIBC/370 3.0 needs 2.x, #785). Its `.deb`/`.rpm` come from its own release
 page; `apt`/`dnf` install it together with LIBC/370 when the files are named
 in one command (with CC/370's package, if CC/370 is not installed yet).
 The tarball does not check dependencies: unpack maclib370's tarball into
@@ -122,7 +127,7 @@ the sysroot is `<prefix>/cc370/`, default `~/.local/cc370/`):
 |----------|----------|--------|
 | headers (`stdio.h` …, `mvs/`, `ext/`, `ibm/`, `s370/`) | `<sysroot>/include` | `cc370 -c foo.c` finds them with no `-I` |
 | `libc.a` (the runtime, with the C startup `@@CRT0`) | `<sysroot>/lib` | `-lc` pulls it; no startfile is installed |
-| macros (vendored SYS1.MACLIB + LIBC/370's `maclib/`; the prologue macros are CC/370's) | `<sysroot>/macros` | `as370` (real binary in `<sysroot>/bin`) finds them via `<exedir>/../macros`, no `-I` |
+| macros (LIBC/370's `maclib/` and `hasp/`; the prologue macros are CC/370's, SYS1.MACLIB is maclib370's) | `<sysroot>/macros` | `as370` (real binary in `<sysroot>/bin`) finds them via `<exedir>/../macros`, no `-I` |
 
 Before it copies the headers, `make install` removes the ones the previous
 LIBC/370 install put there, listed in `<sysroot>/share/libc370/include-files.txt`

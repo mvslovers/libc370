@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+- **Needs maclib370 2.0.0 or later, below 3, and allows cc370 2.x (#785).**
+  maclib370 2.0.0 keeps each system in a directory of its own, and the MVS
+  macros (SYS1.MACLIB and SYS1.AMODGEN) are installed into
+  `<sysroot>/maclib370/mvs/macros`. The build (`sdk/mklibc.py`) finds them
+  through `MACLIB370=` (an installed or unpacked tree with `mvs/macros/`, or a
+  checkout with `mvs/maclib/` and `mvs/amodgen/`) or beside `as370`, and stops
+  with a message on a maclib370 1.x tree. The `.deb` Depends, the `.rpm`
+  Requires, `metadata.json` and the Homebrew formula ask for maclib370
+  `>= 2.0.0, < 3` and for cc370 `>= 1.6.0, < 3` (`sdk/maclib370.json`,
+  `sdk/cc370.json`). The minimum cc370 stays 1.6.0: an `as370` before 2.0.0
+  finds the macros in the copy `<sysroot>/maclib370/macros` that maclib370
+  2.x keeps until its 3.0.0. `libc.a` is the same member for member; the
+  library, its headers and the macros it installs are unchanged.
+
 ## [2.29.2] - 2026-11-08
 
 ### Changed

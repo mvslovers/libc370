@@ -9,6 +9,7 @@ class Libc370 < Formula
 
   # SYS1.MACLIB and SYS1.AMODGEN, which libc370's own macros call (#490);
   # as370 finds it once cc370's formula links it in as <sysroot>/maclib370
+  # (2.x: the MVS set is <sysroot>/maclib370/mvs/macros, #785)
   depends_on "mvslovers/tap/maclib370"
 
   def install

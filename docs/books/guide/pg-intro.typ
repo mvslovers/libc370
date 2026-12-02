@@ -131,8 +131,10 @@ system macros, SYS1.MACLIB and SYS1.AMODGEN, come from a package of their
 own, maclib370, which the toolchain installs beside them. Each depends on the
 other's version:
 
-- This release of LIBC/370 needs CC/370 1.6.0 or later, below 2.0: from
-  1.6.0 on, the assembler finds maclib370's macros without #cmd("-I").
+- This release of LIBC/370 needs CC/370 1.6.0 or later, below 3.0, and
+  maclib370 2.0.0 or later, below 3.0: the assembler of CC/370 2.0.0 finds
+  maclib370's macros without #cmd("-I"), and an earlier one, from 1.6.0 on,
+  through the copy maclib370 2.x keeps for it.
 - CC/370 1.4 needs LIBC/370 2.3.0 or later: its link step names no start-up
   object and takes #cmd("@@CRT0") from #cmd("libc.a").
 
@@ -165,8 +167,8 @@ was chosen:
   [#cmd("cc370/macros")], [the assembler macros of LIBC/370 and CC/370,
     with five JES2 mapping macros, for programs that include assembler
     source (@pg-asm).],
-  [#cmd("cc370/maclib370/macros")], [the MVS system macros: every member of
-    SYS1.MACLIB and SYS1.AMODGEN, from maclib370. The assembler searches
+  [#cmd("cc370/maclib370/mvs/macros")], [the MVS system macros: every member
+    of SYS1.MACLIB and SYS1.AMODGEN, from maclib370. The assembler searches
     this directory after #cmd("cc370/macros"). Up to LIBC/370 2.7 the
     library carried copies of the members it used in #cmd("cc370/macros")
     instead.],

@@ -638,6 +638,19 @@ What later 2.x releases ask of a program or a build:
       [Nothing for a caller that tests the return value against
       #cmd("NULL"). A caller that relies on getting the address space's own
       ACEE back from #cmd("racf_login()") cannot\; use
-      #cmd("racf_get_acee()") for that.]
+      #cmd("racf_get_acee()") for that.],
+    [3.0.0], [The build and the packages need maclib370 2.0.0 or later,
+      below 3, where they needed 1.x. maclib370 2.x keeps each system in a
+      directory of its own: the MVS system macros are in
+      #cmd("<sysroot>/maclib370/mvs/macros"), not in
+      #cmd("<sysroot>/maclib370/macros"). #cmd("sdk/mklibc.py") reads
+      #cmd("MACLIB370=") as an installed or unpacked tree with
+      #cmd("mvs/macros/"), or a checkout with #cmd("mvs/maclib/") and
+      #cmd("mvs/amodgen/"), and refuses a 1.x tree. The CC/370 range is 1.6.0
+      or later, below 3. The library, its headers and the macros it installs
+      are unchanged.], [Install maclib370 2.0.0 or later with LIBC/370. A
+      build that names #cmd("<sysroot>/maclib370/macros") with #cmd("-I") or
+      #cmd("AS370_MACLIB") names #cmd("<sysroot>/maclib370/mvs/macros")\; the
+      assembler's default search needs nothing.]
   )
 ] <pg-migrate-since-tab>
