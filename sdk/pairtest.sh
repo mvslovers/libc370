@@ -14,10 +14,14 @@
 #   2. control: cc370 beside a libc370 2.0.0 (a stand-in package that owns
 #      the prologue macro files, as 2.0.x did) is refused
 #   3. the pair installs with maclib370; the macro files belong to the right
-#      package
+#      package.  maclib370 2.x installs the MVS set in maclib370/mvs/macros
+#      (#785), 1.x in maclib370/macros: the script follows the package it is
+#      given, so it can test an old pair as well as the new one
 #   4. cc370 predefines __CC370__ as its own version's number
 #   5. a printf("%lld")/strtoll program compiles and links, and the load
 #      map shows the 64-bit helpers from libcc370rt.a, strtoll from libc.a
+#   6. an assembler program that calls a system macro (GETMAIN) assembles
+#      with no -I: as370 finds maclib370's members where the package put them
 #
 # RC: 0 when every check passed, 1 otherwise; each check prints one line.
 
@@ -37,6 +41,7 @@ deb)
     LC=$(ls "$DIR"/libc370-dev_*_all.deb)
     ML=$(ls "$DIR"/maclib370_*_all.deb)
     needs_ml() { dpkg-deb -f "$LC" Depends | grep -q maclib370; }
+    ml_files() { dpkg-deb -c "$ML"; }
     install()   { apt-get install -y -q --no-install-recommends "$@"; }
     remove()    { apt-get remove -y -q "$@" >/dev/null 2>&1; }
     owner()     { dpkg -S "$1" 2>/dev/null | cut -d: -f1; }
@@ -53,6 +58,7 @@ rpm)
     LC=$(ls "$DIR"/libc370-devel-*.noarch.rpm)
     ML=$(ls "$DIR"/maclib370-*.noarch.rpm)
     needs_ml() { rpm -qpR "$LC" 2>/dev/null | grep -q '^maclib370'; }
+    ml_files() { rpm -qpl "$ML" 2>/dev/null; }
     install()   { dnf install -y -q "$@"; }
     remove()    { dnf remove -y -q "$@" >/dev/null 2>&1; }
     owner()     { rpm -qf --qf '%{NAME}\n' "$1" 2>/dev/null; }
@@ -128,12 +134,26 @@ M=/usr/lib/cc370/cc370/macros
 o=$(owner "$M/\$pso.macro")
 case $o in libc370-dev|libc370-devel) ok "\$pso.macro belongs to $o" ;;
     *) bad "\$pso.macro belongs to '$o'" ;; esac
-o=$(owner /usr/lib/cc370/cc370/maclib370/macros/GETMAIN.macro)
-[ "$o" = maclib370 ] && ok "maclib370/macros/GETMAIN.macro belongs to maclib370" \
-    || bad "maclib370/macros/GETMAIN.macro belongs to '$o'"
-o=$(owner /usr/lib/cc370/cc370/maclib370/macros/SPIE.macro)
-[ "$o" = maclib370 ] && ok "maclib370/macros/SPIE.macro belongs to maclib370" \
-    || bad "maclib370/macros/SPIE.macro belongs to '$o'"
+ML_ROOT=/usr/lib/cc370/cc370/maclib370
+if ml_files | grep -q '/maclib370/mvs/macros/GETMAIN\.macro$'; then
+    MVS=$ML_ROOT/mvs/macros     # maclib370 2.x (#785)
+    twolayout=1
+else
+    MVS=$ML_ROOT/macros         # maclib370 1.x
+    twolayout=
+fi
+for m in GETMAIN SPIE; do
+    o=$(owner "$MVS/$m.macro")
+    [ "$o" = maclib370 ] && ok "${MVS#$ML_ROOT/}/$m.macro belongs to maclib370" \
+        || bad "${MVS#$ML_ROOT/}/$m.macro belongs to '$o'"
+done
+if [ -n "$twolayout" ]; then
+    # the transition copy of 2.x (gone in maclib370 3.0.0), for an as370
+    # that only knows the 1.x path
+    o=$(owner "$ML_ROOT/macros/GETMAIN.macro")
+    [ "$o" = maclib370 ] && ok "macros/GETMAIN.macro (transition copy) belongs to maclib370" \
+        || bad "macros/GETMAIN.macro (transition copy) belongs to '$o'"
+fi
 
 # 4. __CC370__
 v=$(cc370 --version | head -1 | sed 's/^cc370 \([0-9.]*\).*/\1/')
@@ -171,5 +191,14 @@ for h in @@MULDI3 STRTOLL; do
         *) bad "$h from '$s'" ;;
     esac
 done
+
+# 6. a system macro, found with no -I
+printf 'TEST     CSECT\n         USING *,15\n         GETMAIN R,LV=64\n         END\n' \
+    > "$W/sysmac.s"
+if (cd "$W" && as370 sysmac.s -o sysmac.o) > "$W/log6" 2>&1 && [ -s "$W/sysmac.o" ]; then
+    ok "GETMAIN assembles with no -I"
+else
+    bad "GETMAIN does not assemble with no -I"; cat "$W/log6"
+fi
 
 exit $fail

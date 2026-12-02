@@ -3,7 +3,7 @@
 # 1. The cc370 to build with is the release sdk/cc370.json names as the
 #    minimum (tag v<min>), not cc370 main: the artifacts must be reproducible
 #    from released tools, and they are checked against the oldest compiler
-#    they claim to support.
+#    they claim to support.  The same for maclib370 (sdk/maclib370.json).
 # 2. build.yml, unchanged otherwise: the tag has to build, pass the host
 #    tests, and produce packages that pass sdk/checkpkg.sh.  Its package job
 #    makes the artifacts with the tag's version.
@@ -42,15 +42,18 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       min: ${{ steps.req.outputs.min }}
+      maclib370_min: ${{ steps.req.outputs.maclib370_min }}
       version: ${{ steps.req.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-      - name: The minimum cc370
+      - name: The minimum cc370 and maclib370
         id: req
         run: |
           min=$(python3 -c 'import json; print(json.load(open("sdk/cc370.json"))["min"])')
           echo "min=$min" >> "$GITHUB_OUTPUT"
+          mmin=$(python3 -c 'import json; print(json.load(open("sdk/maclib370.json"))["min"])')
+          echo "maclib370_min=$mmin" >> "$GITHUB_OUTPUT"
           echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
   build:
@@ -58,6 +61,7 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       cc370_ref: v${{ needs.requires.outputs.min }}
+      maclib370_ref: v${{ needs.requires.outputs.maclib370_min }}
       version: ${{ needs.requires.outputs.version }}
 
   release:

@@ -60,6 +60,10 @@ on:
         description: "cc370 branch or tag to build with"
         type: string
         default: main
+      maclib370_ref:
+        description: "maclib370 release tag (vX.Y.Z) or branch to build with"
+        type: string
+        default: next
       version:
         description: "package version; empty means VERSION+g<sha>"
         type: string
@@ -128,22 +132,34 @@ jobs:
           v=$(cc370 --version | head -1 | sed 's/^cc370 //; s/, based on.*//')
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
-      # SYS1.MACLIB and SYS1.AMODGEN for the hand-written assembler (#494):
-      # the maclib370 release sdk/maclib370.json names as the minimum, so the
-      # build uses the oldest level the packages accept.  sdk/mklibc.py fails
-      # without it rather than fall back to as370's defaults.
-      - name: maclib370 (the minimum)
+      # SYS1.MACLIB and SYS1.AMODGEN for the hand-written assembler (#494).
+      # A release builds with the maclib370 release sdk/maclib370.json names
+      # as the minimum (the oldest level the packages accept; release.yml
+      # passes its tag).  Every other build takes the branch next, until
+      # maclib370 2.0.0 is released (#785).  sdk/mklibc.py fails without it
+      # rather than fall back to as370's defaults.
+      - name: maclib370
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          v=$(python3 -c 'import json; print(json.load(open("sdk/maclib370.json"))["min"])')
-          gh release download "v$v" -R mvslovers/maclib370 -D /tmp/m \
-            -p "maclib370-$v.tar.gz" -p SHA256SUMS
-          (cd /tmp/m && sha256sum -c --ignore-missing SHA256SUMS)
-          mkdir -p "$HOME/maclib370"
-          tar xzf "/tmp/m/maclib370-$v.tar.gz" -C "$HOME/maclib370"
+          ref="${{ inputs.maclib370_ref || 'next' }}"
+          case "$ref" in
+          v[0-9]*)
+            v=${ref#v}
+            gh release download "$ref" -R mvslovers/maclib370 -D /tmp/m \
+              -p "maclib370-$v.tar.gz" -p SHA256SUMS
+            (cd /tmp/m && sha256sum -c --ignore-missing SHA256SUMS)
+            mkdir -p "$HOME/maclib370"
+            tar xzf "/tmp/m/maclib370-$v.tar.gz" -C "$HOME/maclib370"
+            echo "- maclib370: $v" >> "$GITHUB_STEP_SUMMARY"
+            ;;
+          *)
+            git clone --depth 1 --branch "$ref" \
+              https://github.com/mvslovers/maclib370.git "$HOME/maclib370"
+            echo "- maclib370: branch $ref $(git -C "$HOME/maclib370" rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+            ;;
+          esac
           echo "MACLIB370=$HOME/maclib370" >> "$GITHUB_ENV"
-          echo "- maclib370: $v" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build libc370
         run: |

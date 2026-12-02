@@ -408,14 +408,18 @@ Three directories, searched in this order when libc370 assembles itself:
   with no `SYS1.HASPSRC` and no `MAC2=` anywhere.
 - [maclib370](https://github.com/mvslovers/maclib370): SYS1.MACLIB (747
   members) and SYS1.AMODGEN (288) of MVS 3.8j at the TK5 level, a package of
-  its own, installed into `<sysroot>/maclib370/macros`.
+  its own, installed into `<sysroot>/maclib370/mvs/macros` (maclib370 2.x,
+  one directory per system; 1.x used `<sysroot>/maclib370/macros`).
 
 `make install` copies `maclib/` and `hasp/` into `<sysroot>/macros`. An
 installed `as370` searches that directory and then
-`<sysroot>/maclib370/macros` by itself, so a program assembles against any
+`<sysroot>/maclib370/mvs/macros` by itself, so a program assembles against any
 system macro with no `-I` (otherwise `AS370_MACLIB=`). The build finds
-maclib370 through `MACLIB370=` or beside `as370`, and stops when neither has
-it (#494).
+maclib370 through `MACLIB370=` (an installed or unpacked maclib370 2.x, or its
+checkout) or beside `as370`, and stops when neither has it (#494). Since 3.0.0
+(#785) it reads only the MVS directory of maclib370 2.x: a tree with just
+`macros/` is a 1.x tree and is refused, and the copy `macros/` that 2.x keeps
+beside `mvs/` is not used.
 
 **Up to 2.7.x libc370 vendored the IBM members it uses itself, in
 `sysmac/`** (120 of 123 reachable from its own build, measured 2026-08-30),
@@ -431,10 +435,11 @@ UZ39662) changes code that libc370 generates: `fclose()`'s `@@aclose` grows by
 
 **Who notices.** A project that relied on the IBM members in
 `<sysroot>/macros` (rexx370's `XCTL`, for example) finds them in
-`<sysroot>/maclib370/macros` through `as370`'s default search, which is why
-2.8.0 needs a cc370 whose `as370` has that directory in its search order. A
+`<sysroot>/maclib370/mvs/macros` through `as370`'s default search (up to
+LIBC/370 2.x: `<sysroot>/maclib370/macros`, which is why 2.8.0 needed a cc370
+whose `as370` has that directory in its search order). A
 build that names `<sysroot>/macros` itself, with `-I` or `AS370_MACLIB`, adds
-`<sysroot>/maclib370/macros` beside it. `make install` removes the old IBM
+`<sysroot>/maclib370/mvs/macros` beside it. `make install` removes the old IBM
 copies from `<sysroot>/macros` (the names in `sdk/sysmac-removed.txt`, installed
 as `<sysroot>/share/libc370/sysmac-removed.txt` since 2.8.1): a copy left there
 would come before maclib370's member in the search order. An unpacked tarball

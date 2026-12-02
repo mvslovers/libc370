@@ -26,6 +26,7 @@ fails when `include/sys/_cc370.h` disagrees or a header does not include it.
 
 | | needs | enforced by |
 |---|---|---|
+| libc370 3.0.x | cc370 >= 1.6.0, < 3; maclib370 >= 2.0.0, < 3 | `#error` in every header (`__CC370__ < 10600`), `.deb` Depends / `.rpm` Requires, `metadata.json` — all derived from `sdk/cc370.json` and `sdk/maclib370.json`; the build reads the MVS macros from `<sysroot>/maclib370/mvs/macros` (libc370#785). The cc370 minimum stays 1.6.0: an `as370` from 1.6.0 reaches them through the copy maclib370 2.x keeps in `macros/`, one from cc370 2.0.0 searches `mvs/macros` itself |
 | libc370 2.8.x | cc370 >= 1.6.0, < 2 | `#error` in every header (`__CC370__ < 10600`), `.deb` Depends / `.rpm` Requires, `metadata.json` — all derived from libc370's `sdk/cc370.json`; the IBM macros are maclib370's, and only an `as370` from 1.6.0 searches `<sysroot>/maclib370/macros` (libc370#494) |
 | libc370 2.4.x - 2.7.x | cc370 >= 1.4.0, < 2 | `#error` in every header (`__CC370__ < 10400`), `.deb` Depends / `.rpm` Requires, `metadata.json` — all derived from libc370's `sdk/cc370.json` |
 | libc370 2.1.x - 2.3.x | cc370 >= 1.1.0, < 2 | `#error` in every header (`__CC370__ < 10100`), `.deb` Depends / `.rpm` Requires, `metadata.json` — all derived from libc370's `sdk/cc370.json` |
@@ -44,9 +45,13 @@ of it — and then the one it needs is released first.
 Not part of the sections above, which cc370 keeps word for word in its own
 copy. [maclib370](https://github.com/mvslovers/maclib370) is SYS1.MACLIB and
 SYS1.AMODGEN of MVS 3.8j as a package of its own (mvslovers/mbt#234),
-installed into `<sysroot>/maclib370/macros`; `as370` searches that
-directory after `<sysroot>/macros` and `<sysroot>/libc370/macros` from the
-first cc370 release after 1.5.0 (cc370 4d1fca9).
+installed into `<sysroot>/maclib370/macros` up to maclib370 1.x and into
+`<sysroot>/maclib370/mvs/macros` from 2.0.0 (`cms/macros` holds the CMS
+system's; `macros/` stays as a byte-identical copy of the MVS ones until
+maclib370 3.0.0). `as370` searches the directory after `<sysroot>/macros`
+and `<sysroot>/libc370/macros` from the first cc370 release after 1.5.0
+(cc370 4d1fca9); cc370 2.0.0 searches `maclib370/mvs/macros` and
+`maclib370/macros`.
 
 - libc370's packages and Homebrew formula **depend** on it, with the range
   written once, in **`sdk/maclib370.json`** (`"min"`, `"below"`).
@@ -57,8 +62,12 @@ first cc370 release after 1.5.0 (cc370 4d1fca9).
   pair and checks that libc370 without it is refused (#490).
 - **The build depends on it** (since 2.8.0, #494): `sdk/mklibc.py`
   assembles with `-I maclib -I hasp -I <maclib370>`, maclib370 from
-  `MACLIB370=` or beside `as370`, and stops without it. CI and `release.yml`
-  fetch the release `sdk/maclib370.json` names as `"min"`. Up to 2.7.x
+  `MACLIB370=` or beside `as370`, and stops without it. Since 3.0.0 (#785)
+  that is the 2.x layout: `MACLIB370=` is a tree with `mvs/macros/`, or a
+  checkout with `mvs/maclib/` and `mvs/amodgen/`; a 1.x tree is refused, and
+  neither `macros/` nor `cms/` is read. CI and `release.yml`
+  fetch the release `sdk/maclib370.json` names as `"min"` (CI's `maclib370_ref`
+  defaults to `next` until maclib370 2.0.0 is released). Up to 2.7.x
   `sysmac/` vendored the 118 IBM members libc370 uses; `make install`
   removes those names from `<sysroot>/macros` (`sdk/sysmac-removed.txt`).
 - A change of maclib370's level can change `libc.a`. Before raising
@@ -66,7 +75,8 @@ first cc370 release after 1.5.0 (cc370 4d1fca9).
   by member, with the as370 date stamps set aside; the 2.8.0 baseline is one
   difference, `@@aclose` (FREEPOOL, UZ39662, 8 bytes).
 - maclib370 is released first when libc370 needs a higher minimum of it,
-  as with cc370 (*The rule*).
+  as with cc370 (*The rule*). For libc370 3.0.0 the order is maclib370 2.0.0,
+  then cc370 2.0.0 together with libc370 3.0.0 (cc370#978).
 
 ## Releasing libc370
 

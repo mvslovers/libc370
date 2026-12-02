@@ -1964,6 +1964,15 @@ same question for reading spooled SYSOUT.
 
 ---
 
+## Waiting on a release of another project
+
+- **maclib370 2.0.0 / 3.0.0 (#785).** libc370 3.0.0 builds against the 2.x
+  layout (`mvs/macros`). Once maclib370 2.0.0 is released: set `maclib370_ref`
+  in `build.yml` back to the `"min"` of `sdk/maclib370.json` (it is `next`
+  until then) and raise the cc370 `"min"` to 2.0.0 if the release is cut
+  together with cc370 2.0.0. maclib370 3.0.0 removes the transition copy
+  `macros/`; libc370 reads `mvs/macros` and needs no change for that.
+
 ## Recently landed
 
 Pointers only. The reasoning lives in the closing comments and the PRs.

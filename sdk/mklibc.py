@@ -63,8 +63,8 @@ CFLAGS = [OPT, "-std=gnu99", "-trigraphs", "-Wall", "-Wno-missing-braces",
           f"-I{ROOT}/include", f"-I{ROOT}"]   # private headers: "src/internal/x.h" (D10)
 # assembler macros, in search order: libc370's own (maclib/), the five JES2
 # mappings from HASPSRC (hasp/), then SYS1.MACLIB and SYS1.AMODGEN from
-# maclib370 (#494; maclib370_dirs()).  Up to 2.7.x libc370 vendored the IBM
-# members it uses in sysmac/.
+# maclib370 (#494, its 2.x layout since #785; maclib370_dirs()).  Up to 2.7.x
+# libc370 vendored the IBM members it uses in sysmac/.
 OWN_MACLIBS = (f"{ROOT}/maclib", f"{ROOT}/hasp")
 # the IBM members that sysmac/ installed into <sysroot>/macros up to 2.7.x;
 # install removes them there, where a stale copy would win over maclib370
@@ -81,11 +81,17 @@ def run(cmd, cwd=None):
 
 
 def maclib370_dirs():
-    """The directories holding maclib370's members (#494).
+    """The directories holding maclib370's MVS members (#494, #785).
 
-    MACLIB370 names a maclib370 tree: an installed or unpacked one (with
-    macros/), or a checkout (with maclib/ and amodgen/).  Without it, the one
-    an installed as370 searches by itself: <exedir>/../maclib370/macros.
+    maclib370 2.x keeps each system in a directory of its own.  MACLIB370
+    names a maclib370 tree: an installed or unpacked one (with mvs/macros/),
+    or a checkout (with mvs/maclib/ and mvs/amodgen/).  Without it, the one
+    an installed as370 searches by itself:
+    <exedir>/../maclib370/mvs/macros.
+
+    Never the transition copy macros/ at the top of a 2.x install (gone in
+    maclib370 3.0.0), and never cms/: a tree with neither mvs/macros/ nor
+    mvs/maclib/ is a 1.x tree and is refused.
 
     Passed with -I in every case, so it comes before the as370 defaults: a
     <sysroot>/macros an older libc370 left behind still holds IBM copies, and
@@ -94,24 +100,26 @@ def maclib370_dirs():
     """
     env = os.environ.get("MACLIB370")
     if env:
-        if os.path.isdir(os.path.join(env, "macros")):
-            return [os.path.join(env, "macros")]
-        if os.path.isdir(os.path.join(env, "maclib")) and \
-                os.path.isdir(os.path.join(env, "amodgen")):
-            return [os.path.join(env, "maclib"), os.path.join(env, "amodgen")]
+        mvs = os.path.join(env, "mvs")
+        if os.path.isdir(os.path.join(mvs, "macros")):
+            return [os.path.join(mvs, "macros")]
+        if os.path.isdir(os.path.join(mvs, "maclib")) and \
+                os.path.isdir(os.path.join(mvs, "amodgen")):
+            return [os.path.join(mvs, "maclib"), os.path.join(mvs, "amodgen")]
         if glob.glob(os.path.join(env, "*.macro")):
             return [env]
-        sys.exit(f"MACLIB370={env}: neither macros/, nor maclib/ + amodgen/, "
-                 f"nor *.macro there")
+        sys.exit(f"MACLIB370={env}: neither mvs/macros/, nor mvs/maclib/ + "
+                 f"mvs/amodgen/, nor *.macro there; libc370 needs the "
+                 f"maclib370 2.x layout")
     exe = shutil.which(AS370)
     if exe:
         d = os.path.join(os.path.dirname(os.path.realpath(exe)), "..",
-                         "maclib370", "macros")
+                         "maclib370", "mvs", "macros")
         if os.path.isdir(d):
             return [os.path.normpath(d)]
-    sys.exit("maclib370 not found: install it beside cc370 "
-             "(<sysroot>/maclib370/macros) or set MACLIB370 to a maclib370 "
-             "tree or checkout (#494)")
+    sys.exit("maclib370 2.x not found: install it beside cc370 "
+             "(<sysroot>/maclib370/mvs/macros) or set MACLIB370 to a "
+             "maclib370 tree or checkout (#785)")
 
 
 _asminc = None
@@ -417,7 +425,7 @@ def stage(inc, lib, mac):
     shutil.copy(libc, f"{lib}/libc.a")
     # assembler macros: hasp/ (the JES2 mappings) and maclib/ (libc370's own)
     # -> one dir as370 finds by default (<exedir>/../macros).  The IBM macros
-    # are maclib370's, in <sysroot>/maclib370/macros (#494).
+    # are maclib370's, in <sysroot>/maclib370/mvs/macros (#494, #785).
     m = 0
     for srcdir in (f"{ROOT}/hasp", f"{ROOT}/maclib"):
         for f in sorted(glob.glob(f"{srcdir}/*")):
@@ -489,7 +497,7 @@ def cmd_install():
             os.remove(old)
             print(f"[install] removed the old startfile {old}")
     # the IBM macros sysmac/ installed up to 2.7.x (#494): as370 searches
-    # <sysroot>/macros before <sysroot>/maclib370/macros, so a copy left here
+    # <sysroot>/macros before <sysroot>/maclib370/mvs/macros, so a copy left here
     # would stand in for maclib370's member.  Only these names, only here.
     gone = 0
     for line in open(SYSMAC_REMOVED, encoding="utf-8"):
