@@ -1,4 +1,4 @@
-# Build libc370 on every PR and every push to main (#249).
+# Build libc370 on every PR and every push to main and next (#249, #786).
 #
 # Four jobs:
 #
@@ -44,12 +44,15 @@
 # TU, identical archive, no new warning, unless sdk/gate-allow.txt names the
 # difference.  sdk/headermap.py check keeps the mapping, the design doc and
 # include/ in step on every build.
+#
+# next (#786) is the integration branch for 3.0.0 and builds on push too, so
+# the merge result is checked and not only the head of each PR.
 
 name: Build
 
 on:
   push:
-    branches: [main, "2.0"]
+    branches: [main, "2.0", next]
   pull_request:
   workflow_call:
     inputs:
