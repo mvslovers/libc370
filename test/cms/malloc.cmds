@@ -1,0 +1,5 @@
+# malloc: twice, so that storage a first run did not give back would show in the second;
+# then once with the free storage run out
+tmalloc
+tmalloc
+tmalloc full

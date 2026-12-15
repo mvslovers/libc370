@@ -1,0 +1,13 @@
+> tsystem
+system(NULL) is nonzero
+MNT191  191  A    R/W
+CMSDSK  190  S    R/O
+MNT19C  19C  T    R/W
+MNT29D  19D  U/S  R/O
+MNT19E  19E  Y/S  R/O
+QUERY SEARCH returned 0
+NOSUCHCMD returned -3
+STATE NOSUCH FILE returned 28
+Invalid option: SEARCH specified.
+a bad option returned 24
+Ready;

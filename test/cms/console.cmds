@@ -1,0 +1,11 @@
+# console: long lines out, lines from the console stack in
+!file CONX EXEC
+&CONTROL OFF
+&STACK first line here
+&STACK Second   Line, mixed Case
+TCONSOLE
+!end
+conx
+# a line typed at the terminal while the program waits for it
+tconsole ask
+!type Typed Text, mixed Case

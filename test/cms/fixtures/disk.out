@@ -1,0 +1,41 @@
+> tdisk
+write F 80: ok
+F 80: 3 lines, last <third>
+F 80 read back: ok
+write V: ok
+V: 3 lines, last <third>
+V read back: ok
+append V: ok
+V after append: 4 lines, last <only>
+V append: ok
+rewrite V: ok
+V after rewrite: 1 lines
+V rewrite: ok
+write for seek: ok
+open for seek: ok
+read first line: ok
+read second line: ok
+fseek back: ok
+rewind: ok
+open wb: ok
+fwrite 100: ok
+fclose wb: ok
+open rb: ok
+binary: read 160 bytes, first x, byte 99 x, byte 100 0
+missing file gives NULL: ok
+missing file sets errno: ok
+write temp: ok
+rename: ok
+old name gone: ok
+new name there: ok
+remove: ok
+removed file gone: ok
+remove of a missing file fails: ok
+disk ok
+Ready;
+> listfile disk* data a ( label
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+DISKV    DATA     A1  V     4      1      1  <date>   <time>  MNT191
+DISKF    DATA     A1  F    80      3      1  <date>   <time>  MNT191
+DISKB    DATA     A1  F    80      2      1  <date>   <time>  MNT191
+Ready;

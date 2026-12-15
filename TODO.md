@@ -1977,6 +1977,12 @@ same question for reading spooled SYSOUT.
 
 Pointers only. The reasoning lives in the closing comments and the PRs.
 
+- **2026-12-15, on `next`, for 3.0.0:**
+  - #794 part 1 (PR #799) - `test/cms/`: nine CMS programs, their fixtures and
+    the guest driver; `test/cms/README.md` lists the fixture lines still to be
+    decided. **#794 stays open** until the CMS layer (#790-#793) stands and
+    the nine programs pass against it.
+
 - **2026-10-04, released in 2.2.0:**
   - #181 (PR #360, + `MOUNT` keyword PR #361) - `__dsalc()`/`fopen()` with
     UNIT=/VOLSER= no longer wait on IEF238D; JOB01331, JOB01333.

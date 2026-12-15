@@ -1,0 +1,7 @@
+> tfileio
+fileio ok: 3 lines written and read back
+Ready;
+> listfile test data a ( label
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+TEST     DATA     A1  F    80      3      1  <date>   <time>  MNT191
+Ready;

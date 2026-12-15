@@ -1,0 +1,3 @@
+# disk: F and V files, append, seek, binary, missing file, remove and rename
+tdisk
+listfile disk* data a ( label

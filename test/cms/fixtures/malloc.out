@@ -1,0 +1,33 @@
+> tmalloc
+1000 malloc: ok
+patterns intact: ok
+1000 free: ok
+1 MB block: ok
+1 MB written: ok
+calloc zero: ok
+realloc keeps: ok
+malloc ok
+Ready;
+> tmalloc
+1000 malloc: ok
+patterns intact: ok
+1000 free: ok
+1 MB block: ok
+1 MB written: ok
+calloc zero: ok
+realloc keeps: ok
+malloc ok
+Ready;
+> tmalloc full
+1000 malloc: ok
+patterns intact: ok
+1000 free: ok
+1 MB block: ok
+1 MB written: ok
+calloc zero: ok
+realloc keeps: ok
+Out of memory, bytes needed=65536
+storage runs out: ok
+storage back after free: ok
+malloc ok
+Ready;

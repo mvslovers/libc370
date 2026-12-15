@@ -1,0 +1,27 @@
+> targs
+argc=1
+argv(0)=<targs>
+Ready;
+> targs one TWO three
+argc=4
+argv(0)=<targs>
+argv(1)=<one>
+argv(2)=<TWO>
+argv(3)=<three>
+Ready;
+> targs Mixed Case (opt
+argc=5
+argv(0)=<targs>
+argv(1)=<Mixed>
+argv(2)=<Case>
+argv(3)=<(>
+argv(4)=<opt>
+Ready;
+> argx
+argc=5
+argv(0)=<TARGS>
+argv(1)=<from>
+argv(2)=<the>
+argv(3)=<Exec>
+argv(4)=<Mixed>
+Ready;
