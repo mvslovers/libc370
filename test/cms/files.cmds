@@ -1,0 +1,14 @@
+# files: the edges of fopen(), rename, remove and tmpnam on files of the A disk
+tfiles
+listfile filef data a ( label
+listfile filev data a ( label
+listfile fileu data a ( label
+# the end of input on the terminal: the stack ends with the line that ends it
+!file EOFX EXEC
+&CONTROL OFF
+&STACK first stacked line
+&STACK Second   Stacked Line
+&STACK <eof>
+TFILES EOF
+!end
+eofx

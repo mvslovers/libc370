@@ -100,7 +100,7 @@ All three are tab-separated, one row per entry, comments start with `#`.
 
 | file | one row per |
 |---|---|
-| `sdk/headermap.tsv` | 1.x header: `today  target  users  note` |
+| `sdk/headermap.tsv` | 1.x header: `today  target  users  systems  note` (`systems` is the build targets that install it, `mvs cms`, `mvs` or `-`, from 3.0.0) |
 | `sdk/names.tsv` | public name in 2.0: `name  header(s)` (generated from `include/`) |
 | `sdk/removed.tsv` | 1.x name no public header declares any more: `name  was  now  note` |
 | `sdk/splits/*.json` | where each split header's declarations went |

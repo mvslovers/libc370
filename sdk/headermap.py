@@ -2,8 +2,8 @@
 """headermap -- the 1.x -> 2.0 header mapping (#245, #256), in one place.
 
 sdk/headermap.tsv holds one row per header libc370 1.x shipped: its 1.x name,
-its 2.0 target, how many consumers include it, and a note.  The target is a
-path under include/, or one of
+its 2.0 target, how many consumers include it, the systems that install it
+(3.0.0, #790) and a note.  The target is a path under include/, or one of
 
     internal   leaves the sysroot in phase 2 (src/internal/)
     split      divided across several headers; the note says how
@@ -11,6 +11,11 @@ path under include/, or one of
 
 The table in internals/design-2.0.md is rendered from this file, and the consumer
 migration script will read it, so a mapping is written down exactly once.
+
+The systems column says which build targets install the header: "mvs cms" for
+the ISO and portable ones, "mvs" for what is MVS's (mvs/, ibm/, the socket
+headers, unistd.h), "-" for a row that has no header of its own.  ships()
+below is the rule mklibc.py installs by; check fails when a row says otherwise.
 
 Usage:  python3 sdk/headermap.py render   # rewrite the tables in the design doc
         python3 sdk/headermap.py check    # doc in sync, every include/*.h mapped,
@@ -31,6 +36,23 @@ NEW = {"inttypes.h": "#314", "sys/_cc370.h": "#315", "stdbool.h": "#336", "iso64
        "dynit.h": "#52"}
 BEGIN, END = "<!-- headermap:begin -->", "<!-- headermap:end -->"
 
+# What the cms target does not install (#790): mvs/ and ibm/ are the MVS
+# system's own interfaces, the socket and dynamic-allocation headers belong to
+# services CMS 3.0.0 does not have, and unistd.h declares sleep() and usleep(),
+# which wait on an MVS ECB and STIMER.  Everything else, the ISO headers and
+# the portable ones (ext/, s370/, sys/_cc370.h), goes to both.
+MVS_ONLY_DIRS = ("mvs", "ibm")
+MVS_ONLY = {"arpa/inet.h", "netinet/in.h", "netdb.h", "sys/socket.h",
+            "sys/select.h", "dynit.h", "unistd.h"}
+SYSTEMS = ("mvs cms", "mvs", "-")
+
+
+def ships(header, target):
+    """Does the target install this header (a path under include/)?"""
+    if target == "mvs":
+        return True
+    return header.split("/")[0] not in MVS_ONLY_DIRS and header not in MVS_ONLY
+
 
 def load():
     rows = []
@@ -40,14 +62,17 @@ def load():
             if not line or line.startswith("#"):
                 continue
             cells = line.split("\t")
-            if len(cells) != 4:
-                sys.exit(f"{TSV}:{n}: {len(cells)} fields, want 4")
-            today, target, users, note = cells
+            if len(cells) != 5:
+                sys.exit(f"{TSV}:{n}: {len(cells)} fields, want 5")
+            today, target, users, systems, note = cells
+            if systems not in SYSTEMS:
+                sys.exit(f"{TSV}:{n}: systems '{systems}' is not one of {SYSTEMS}")
             if "/" in today or not today.endswith(".h"):
                 sys.exit(f"{TSV}:{n}: '{today}' is not a 1.x header name")
             if target not in KEYWORDS and not target.endswith(".h"):
                 sys.exit(f"{TSV}:{n}: target '{target}' is neither a header nor one of {KEYWORDS}")
-            rows.append(dict(today=today, target=target, users=users, note=note))
+            rows.append({"today": today, "target": target, "users": users,
+                         "systems": systems, "note": note})
     seen = collections.Counter(r["today"] for r in rows)
     dup = [h for h, c in seen.items() if c > 1]
     if dup:
@@ -78,11 +103,11 @@ def render(rows):
     out = ["Summary:", "", "| target | headers |", "|---|---|"]
     out += [f"| {c} | {count[c]} |" for c in order if count[c]]
     out += [f"| **total** | **{len(rows)}** |", "",
-            "| today | 2.0 | users | note |", "|---|---|---|---|"]
+            "| today | 2.0 | users | systems | note |", "|---|---|---|---|---|"]
     for r in rows:
         t = r["target"]
         shown = "—" if t == "removed" else (t if t in KEYWORDS else f"`{t}`")
-        out.append(f"| `{r['today']}` | {shown} | {r['users']} | {r['note']} |")
+        out.append(f"| `{r['today']}` | {shown} | {r['users']} | {r['systems']} | {r['note']} |")
     return "\n".join(out)
 
 
@@ -136,6 +161,18 @@ def cmd_check():
     if stray:
         print(f"[headermap] in include/, but in no row: {', '.join(stray)}")
         bad += 1
+
+    # the systems column is the rule ships() applies, written out per row
+    for r in rows:
+        t = r["target"]
+        if t in KEYWORDS:
+            want = "-"
+        else:
+            want = "mvs cms" if ships(t, "cms") else "mvs"
+        if r["systems"] != want:
+            print(f"[headermap] {r['today']}: systems '{r['systems']}', "
+                  f"ships() says '{want}'")
+            bad += 1
 
     # where each row stands.  A moved header must not exist under both names;
     # a merge target is done once all of its sources are gone.

@@ -3839,6 +3839,7 @@ __JOT	ibm/jes2/jot.h
 __JQE	ibm/jes2/jqe.h
 __KS	dynit.h
 __LIBC370_MIN_CC370	sys/_cc370.h
+__LIBC370_MIN_CC370_CMS	sys/_cc370.h
 __LIMITS_INCLUDED	limits.h
 __LISTAL_OPT_CONCAT	mvs/dslist.h
 __LISTAL_OPT_DSCB	mvs/dslist.h

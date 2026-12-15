@@ -6,7 +6,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+- **A second build target, VM/370 CMS (#790).** `python3 sdk/mklibc.py build
+  --target cms` (or `make build-cms`) builds `build/cms/libc.a` with
+  `cc370 -mcms` and `as370 -mcms`, and `install --target cms` puts the headers
+  into `<sysroot>/cms/include` and the library into `<sysroot>/cms/lib`. The CMS
+  build needs CC/370 2.0.0 or later and maclib370 with its CMS macros; without
+  `--target` the build is the MVS build it always was, and `libc.a` is the same
+  member for member (`sdk/libcmp.py`). The CMS target installs the ISO and the
+  portable headers (not `mvs/`, `ibm/`, the socket headers, `dynit.h` and
+  `unistd.h`); `<sys/_cc370.h>` asks for cc370 2.0.0 under `__CMS__`. The
+  translation units that call an MVS service themselves are listed in
+  `sdk/target-cms.tsv`, with how each reaches MVS (`sdk/cmsinv.py` measures it);
+  the CMS build leaves them out. The CMS layer that takes their place
+  (`src/cms/`: start-up, storage, files and console, time zone) follows in the
+  next changes, and until it is complete a program cannot be linked against
+  the CMS library. `<stdint.h>` now gives CMS the limits it gives MVS (`SIZE_MAX`,
+  `PTRDIFF_MAX`, `SIG_ATOMIC_*`, `WCHAR_*`, `WINT_*`).
+
+- **stdio on CMS: files, the terminal, `remove()`, `rename()`, `tmpnam()` (#792).**
+  The CMS layer under `src/cms/stdio/` is the file system commands of CMS
+  (`STATE`, `RDBUF`, `WRBUF`, `FINIS`, `ERASE`, `RENAME`) and `RDTERM`/`WRTERM`
+  behind the same seam stdio has on MVS, so the core of stdio (buffers,
+  `fgets`, `printf`, `fseek`) is one source for both. `fopen()` takes
+  `"fn ft [fm [F|V [lrecl]]]"` and `"CONSOLE"`; an F record is filled to the
+  record length, a text line loses the blanks at its end on the way in, a
+  new file is V unless it says F. stdin, stdout and stderr are the terminal:
+  output in lines of at most 130 characters (a longer line is several), input
+  from the program stack and then the keyboard, in the case it was typed.
+  `internals/cms-stdio.md` has the measurements and the rules. Not in 3.0.0:
+  the `+` modes, `,record`, `tmpfile()`, the unit record devices.
+
 ### Changed
+- **`sdk/headermap.tsv` has a `systems` column** that says which build targets
+  install a header (`mvs cms`, `mvs`, or `-`). The files that read it are
+  `sdk/headermap.py` and the design document's rendered table; a consumer
+  script that read the four columns reads five now.
 - **Needs maclib370 2.0.0 or later, below 3, and allows cc370 2.x (#785).**
   maclib370 2.0.0 keeps each system in a directory of its own, and the MVS
   macros (SYS1.MACLIB and SYS1.AMODGEN) are installed into

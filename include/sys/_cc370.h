@@ -14,18 +14,28 @@
    maclib370 2.x keeps in macros/ (#785).
 
    Every public header includes this one, so the check holds wherever code
-   is compiled, whatever installed the pieces.  It applies to the target
-   only (__MVS__, which cc370 predefines): host tests compile these headers
-   with the host compiler.
+   is compiled, whatever installed the pieces.  It applies to the targets
+   only (__MVS__ or __CMS__, which cc370 predefines): host tests compile
+   these headers with the host compiler.
 
-   The number is written from sdk/cc370.json, the one place the cc370
-   requirement lives; `sdk/headermap.py check` (CI) fails when they
-   disagree or when a header does not include this file. */
+   The numbers are written from sdk/cc370.json, the one place the cc370
+   requirements live (min for MVS, min_cms for CMS); `sdk/headermap.py
+   check` (CI) fails when they disagree or when a header does not include
+   this file. */
 #define __LIBC370_MIN_CC370 10600
+#define __LIBC370_MIN_CC370_CMS 20000
 
 #if defined(__MVS__)
 #if !defined(__CC370__) || __CC370__ < __LIBC370_MIN_CC370
 #error "libc370 needs cc370 1.6.0 or later"
+#endif
+#endif
+
+/* The CMS target (3.0.0, #790) is compiled with cc370 -mcms, which defines
+   __CMS__ instead of __MVS__, and that option exists from cc370 2.0.0. */
+#if defined(__CMS__)
+#if !defined(__CC370__) || __CC370__ < __LIBC370_MIN_CC370_CMS
+#error "libc370 for CMS needs cc370 2.0.0 or later"
 #endif
 #endif
 
