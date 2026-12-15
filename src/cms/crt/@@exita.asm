@@ -10,6 +10,8 @@
          COPY  PDPTOP
          PRINT OFF
          COPY  CLIBCRT
+         COPY  CLIBGRT
+         COPY  CMSFRAME
          PRINT ON
          CSECT
          ENTRY @@EXITA
@@ -23,9 +25,11 @@
          L     R3,0(,R2)                A(CLIBCRT)
          XC    0(4,R2),0(R2)            Nothing anchored from here
          L     R1,CRTSAVE-CLIBCRT(,R3)  Block address
-         L     R0,80(,R1)               STKBLEN, length in bytes
+         USING STACK,R1
+         L     R0,STKBLEN               Length in bytes
          SRL   R0,3                     Doublewords
-         L     R13,4(,R1)               CMS's save area
+         L     R13,SAVEAREA+4           CMS's save area
+         DROP  R1
          DMSFRET DWORDS=(0),LOC=(1),MSG=NO
 *
 * Return to CMS

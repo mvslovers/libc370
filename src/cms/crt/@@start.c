@@ -10,7 +10,8 @@
                  ended by 8 bytes of X'FF'
        eplist    A(EPLIST), the extended parameter list
        calltype  the high byte of R1: X'0B' a command typed at the
-                 terminal, X'01' a command from an EXEC, X'05' a
+                 terminal, X'01' a command with an extended PLIST (from
+                 an EXEC, or from any program that passes one), X'05' a
                  function call (REXX)
 
    The EPLIST of X'0B' and X'01' has four words:
@@ -32,6 +33,12 @@
    argv[0] is the command name.  The arguments are the words of the
    text, split at blanks; "(" and ")" are words of their own, because
    CMS writes its options after a "(".  Nothing is quoted.
+
+   Limits: MAXPARMS words (argv[0] included) and ARGBUF characters of text
+   in all.  The first word that does not fit ends argv; it and the words
+   after it are not passed, and nothing says so.  A command typed at the
+   terminal is at most 130 characters, so only a function call or a
+   command from an EXEC reaches them.
 */
 
 #include <stdlib.h>
@@ -68,14 +75,28 @@ typedef struct eplist {
     void        *evalblok;      /* 14 REXX function return              */
 } EPLIST;
 
-/* one word to buf: a blank padded name of at most n characters, or
-   len characters of data.  The room of buf is checked by the caller. */
+/* the arguments as they are built: argv points into buf.  Every word goes
+   through putword(), which is where MAXPARMS and ARGBUF are kept. */
+typedef struct args {
+    int     argc;
+    int     pos;                    /* used part of buf                     */
+    char    *argv[MAXPARMS + 1];
+    char    buf[ARGBUF + 1];
+} ARGS;
+
+/* one word: len characters of data, made a string.  0 when argv or buf is
+   full; the word and all that follow are then left out. */
 static int
-addword(char *buf, int pos, const char *data, int len)
+putword(ARGS *a, const char *data, int len)
 {
-    memcpy(buf + pos, data, len);
-    buf[pos + len] = '\0';
-    return pos + len + 1;
+    if (a->argc >= MAXPARMS) return 0;
+    if (len < 0 || len > ARGBUF - a->pos - 1) return 0;
+
+    memcpy(a->buf + a->pos, data, len);
+    a->buf[a->pos + len] = '\0';
+    a->argv[a->argc++] = a->buf + a->pos;
+    a->pos += len + 1;
+    return 1;
 }
 
 /* a command name: blank padded to 8; ends at a blank, a null or the
@@ -91,107 +112,113 @@ namelen(const char *s)
     return n;
 }
 
-int
-__start(void *plist, EPLIST *eplist, int calltype)
+/* the argument words of a function call: one for each of the pairs */
+static void
+listwords(ARGS *a, const EPLIST *eplist)
 {
-    int         argc;
+    int i;
+
+    for (i = 0; ; i++) {
+        const char *data = eplist->list[i].data;
+        int         len  = eplist->list[i].len;
+
+        if (data == (const char *)-1) break;
+        if (!putword(a, data, len < 0 ? 0 : len)) break;
+    }
+}
+
+/* the words of the command text, as the user typed them */
+static void
+textwords(ARGS *a, const char *s, const char *end)
+{
+    while (s < end) {
+        int len;
+
+        while (s < end && *s == ' ') s++;
+        if (s >= end) break;
+
+        if (*s == '(' || *s == ')') {
+            len = 1;
+        }
+        else {
+            len = 0;
+            while (s + len < end && s[len] != ' ' && s[len] != '('
+                   && s[len] != ')') len++;
+        }
+        if (!putword(a, s, len)) break;
+        s += len;
+    }
+}
+
+/* the tokens of the PLIST: 8 characters each, up to the fence */
+static void
+plistwords(ARGS *a, const char *tok)
+{
+    while ((unsigned char)tok[0] != 0xFF) {
+        if (!putword(a, tok, namelen(tok))) break;
+        tok += 8;
+    }
+}
+
+/* argv[1..] joined by blanks into parm, which has room for ARGBUF
+   characters and the null; what does not fit is left out. */
+static void
+joinargs(char *parm, const ARGS *a)
+{
+    int used = 0;
+    int i;
+
+    for (i = 1; i < a->argc; i++) {
+        int len = (int)strlen(a->argv[i]);
+        int sep = used ? 1 : 0;
+
+        if (used + sep + len > ARGBUF) break;
+        if (sep) parm[used++] = ' ';
+        memcpy(parm + used, a->argv[i], len);
+        used += len;
+    }
+    parm[used] = '\0';
+}
+
+int
+__start(void *plist, const EPLIST *eplist, int calltype)
+{
+    ARGS        a;
     int         rc;
-    int         pos;
-    char        *argv[MAXPARMS + 1];
-    char        buf[ARGBUF + 1];
     premain_fn  premain = premain_hook();
 
-    argc = 0;
-    pos  = 0;
+    a.argc = 0;
+    a.pos  = 0;
 
     if (eplist && (calltype == 0x01 || calltype == 0x0B || calltype == 0x05)
         && eplist->command) {
-        const char *s   = eplist->begin;
-        const char *end = eplist->end;
-        int         n   = namelen(eplist->command);
-
-        /* argv[0] */
-        argv[argc++] = buf + pos;
-        pos = addword(buf, pos, eplist->command, n);
+        putword(&a, eplist->command, namelen(eplist->command));
 
         if (calltype == 0x05 && eplist->list) {
-            /* the arguments of a function call, one each */
-            const char *data;
-            int         len;
-            int         i;
-
-            for (i = 0; argc < MAXPARMS; i++) {
-                data = eplist->list[i].data;
-                len  = eplist->list[i].len;
-                if ((int)data == -1) break;
-                if (len < 0) len = 0;
-                if (pos + len + 1 > ARGBUF) break;
-                argv[argc++] = buf + pos;
-                pos = addword(buf, pos, data, len);
-            }
+            listwords(&a, eplist);
         }
-        else if (s && end && end > s) {
-            /* the text of the command, in the words the user typed */
-            while (s < end && argc < MAXPARMS) {
-                int len;
-
-                while (s < end && *s == ' ') s++;
-                if (s >= end) break;
-
-                if (*s == '(' || *s == ')') {
-                    len = 1;
-                }
-                else {
-                    for (len = 0; s + len < end; len++) {
-                        if (s[len] == ' ' || s[len] == '(' || s[len] == ')') break;
-                    }
-                }
-                if (pos + len + 1 > ARGBUF) break;
-                argv[argc++] = buf + pos;
-                pos = addword(buf, pos, s, len);
-                s += len;
-            }
+        else if (eplist->begin && eplist->end) {
+            textwords(&a, eplist->begin, eplist->end);
         }
     }
     else if (plist) {
-        /* the tokens of the PLIST: 8 characters each, up to the fence */
-        const char *tok = (const char *)plist;
-
-        while (argc < MAXPARMS && (unsigned char)tok[0] != 0xFF) {
-            int n = namelen(tok);
-
-            if (pos + n + 1 > ARGBUF) break;
-            argv[argc++] = buf + pos;
-            pos = addword(buf, pos, tok, n);
-            tok += 8;
-        }
+        plistwords(&a, (const char *)plist);
     }
-    argv[argc] = NULL;
+    a.argv[a.argc] = NULL;
 
     /* the program's own startup step, if it has one (cc370#10).  Its parm
-       is the arguments joined by blanks, in what is left of buf. */
+       is the arguments joined by blanks. */
     if (premain) {
+        char    parm[ARGBUF + 1];
         char    name[9];
-        char    *text = buf + pos;
-        int     room  = ARGBUF - pos;
-        int     used  = 0;
-        int     i;
-        int     n     = argc > 0 ? strlen(argv[0]) : 0;
+        int     n = a.argc > 0 ? (int)strlen(a.argv[0]) : 0;
 
-        for (i = 1; i < argc; i++) {
-            int len = strlen(argv[i]);
-
-            if (used + len + 1 > room) break;
-            if (used) text[used++] = ' ';
-            memcpy(text + used, argv[i], len);
-            used += len;
-        }
-        text[used] = '\0';
+        joinargs(parm, &a);
 
         memset(name, ' ', 8);
-        memcpy(name, argc > 0 ? argv[0] : "", n < 8 ? n : 8);
+        memcpy(name, a.argc > 0 ? a.argv[0] : "", n < 8 ? n : 8);
         name[8] = '\0';
-        rc = premain(text, name, (void **)plist);
+        rc = premain(parm, name, (void **)plist);
         if (rc) __exit(rc);
     }
 
@@ -199,8 +226,8 @@ __start(void *plist, EPLIST *eplist, int calltype)
        here only the flags are set that let them (#564) */
     if (__rtinit()) __exita(EXIT_FAILURE);
 
-    rc = main(argc, argv);
+    rc = main(a.argc, a.argv);
 
     __exit(rc);
-    return (rc);
+    return rc;
 }

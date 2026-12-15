@@ -22,6 +22,9 @@
 *     chain to walk (see @@CRTGET).                                   *
 *   - calls @@START(plist, eplist, calltype), which does not return.  *
 *                                                                     *
+*  The layout of the block's head is CMSFRAME (maclib/), shared with  *
+*  @@EXITA.                                                           *
+*                                                                     *
 *  Without storage for the stack it types a message and returns 104   *
 *  to CMS; it cannot run C code without a stack.                      *
 *                                                                     *
@@ -30,6 +33,7 @@
          PRINT OFF
          COPY  CLIBCRT
          COPY  CLIBGRT
+         COPY  CMSFRAME
          PRINT ON
          CSECT
          ENTRY @@CRT0
@@ -49,8 +53,10 @@
 USEDFLT  DS    0H
          L     R8,=A(STKDFLT)           Default stack length
 PLUSHDR  DS    0H
-         AL    R8,=A(HDRLEN+7)          Add the header, round up to a
-         N     R8,=X'00FFFFF8'          doubleword
+         C     R8,=A(X'00FFF000')       A virtual machine has 16 MB at
+         BH    NOSTACK                  most: more is no stack, and the
+         AL    R8,=A(HDRLEN+7)          mask below must not turn it
+         N     R8,=X'00FFFFF8'          into a small one
 *
          LR    R0,R8
          SRL   R0,3                     Length in doublewords
@@ -119,27 +125,11 @@ PLUSHDR  DS    0H
          BR    R15                       Just in case @@START returns
 *
 NOSTACK  DS    0H
-         WRTERM '@@CRT0 - No storage for C stack',EDIT=NO
+         WRTERM '@@CRT0 - No storage for C stack',EDIT=YES
          LA    R15,104                  CMS's code for no storage
          L     R14,12(,R13)             R13 is still CMS's save area
          LM    R0,R12,20(R13)
          BR    R14
          LTORG
-         TITLE 'Dummy Sections'
-STACK    DSECT
-SAVEAREA DS    18F
-DUMMYPTR DS    F                 => language work area, unused in C
-THEIRSTK DS    F                 => Next Available Byte (NAB)
-STKBLEN  DS    F                 length of the DMSFREE block in bytes
-PARMLIST DS    0F                Parameter list passed to @@START
-ARGPLIST DS    F                 A(PLIST)
-ARGEPLST DS    F                 A(EPLIST)
-ARGCTYPE DS    F                 call type
-         DS    0D
-CRTAREA  DS    CL(L'CLIBCRT)     CLIBCRT of the one task
-GRTAREA  DS    CL(L'CLIBGRT)     CLIBGRT of the one process
-         DS    0D
-MAINSTK  DS    0D                stack for @@START -> main()
-HDRLEN   EQU   *-STACK
 STKDFLT  EQU   65536*4           default stack length, as on MVS
          END
