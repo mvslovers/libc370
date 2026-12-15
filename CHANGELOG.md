@@ -6,6 +6,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+- **CMS: start-up, exit, run-time anchor and storage (#791).** The first part
+  of the CMS layer `src/cms/`, which is built into `cms/lib/libc.a` by the
+  cms target (#790) and not into the MVS archive. A `-mcms` program starts from
+  CMS, gets `argc` and `argv`, calls `main()`, runs the `atexit()` chain and
+  returns its code to CMS (`Ready(00003);` for `return 3`).
+  - `@@CRT0` takes one block with `DMSFREE TYPE=USER` for the first frame,
+    CLIBCRT, CLIBGRT and the C stack (256 KB, or `@@STKLEN` as on MVS) and calls
+    `@@START`; `@@EXITA` gives it back with `DMSFRET`. The stack is not
+    checked for an overflow, as on MVS, and there is no dynamic stack: the
+    prologue is cc370's own `PDPPRLG`. A stack that cannot be had (more than
+    16 MB, or more than the virtual machine has free) types `@@CRT0 - No
+    storage for C stack` and ends with return code 104.
+  - `argv[0]` is the command name as the user typed it. The arguments are the
+    words of the text of the command, in the case typed, split at blanks, with
+    `(` and `)` as words of their own; for a function call from REXX each
+    argument of the call is one `argv` element. Call types X'0B' (typed),
+    X'01' (an extended PLIST: from an EXEC, or from any program that passes
+    one) and X'05' (function call) are decoded; any other call type gets the
+    tokens of the PLIST. `__premain()` is called as on MVS. At most 100 words
+    and 1024 characters of text are passed; the first word that does not fit
+    ends `argv`, and nothing says so (a command typed at the terminal is at
+    most 130 characters, so only a function call or an EXEC gets there).
+  - `__crtget()` and `__grtget()` return a static anchor that `@@CRT0` sets: a
+    MODULE is the image of one virtual machine and has no TCB to walk. A C
+    program that calls another C MODULE through SVC 202 is not supported.
+  - `__getm()` and `__freem()` over `DMSFREE`/`DMSFRET TYPE=USER`, rounded to
+    doublewords, the length in the prefix; a shortage is a NULL (`malloc()`
+    sets `ENOMEM` and types its `Out of memory, bytes needed=` line on the
+    terminal, as it does on MVS). `__getmsp()` ignores the subpool,
+    `__setsp()` and `__getsp()` have none.
+  - `wto()` and `wtof()` type on the terminal (a `TYPLIN` over SVC 202, built
+    on the stack, so the code stays reentrant).
+  - `lock()` and `unlock()` grant at once, `__ppaget()` returns 0.
+  The MVS `libc.a` is the same member for member (`@@ver.o` excepted).
+
 ### Changed
 - **Needs maclib370 2.0.0 or later, below 3, and allows cc370 2.x (#785).**
   maclib370 2.0.0 keeps each system in a directory of its own, and the MVS
