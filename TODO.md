@@ -1973,6 +1973,12 @@ same question for reading spooled SYSOUT.
   together with cc370 2.0.0. maclib370 3.0.0 removes the transition copy
   `macros/`; libc370 reads `mvs/macros` and needs no change for that.
 
+- **cc370 2.0.0 for the CMS target (#790).** The `cms` job of `build.yml`
+  builds cc370's `next` as `2.0.0-dev` (its `VERSION` still says 1.6.x until its
+  release commit) and needs cc370#1017 on that branch: `macros/cms` as cc370's
+  own `PDPPRLG`/`PDPEPIL`. Once cc370 2.0.0 is released: build the job's
+  compiler from the tag, and drop the `VERSION` line.
+
 ## Recently landed
 
 Pointers only. The reasoning lives in the closing comments and the PRs.

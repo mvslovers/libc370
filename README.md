@@ -146,6 +146,21 @@ After that the toolchain is self-contained:
 cc370 hello.c -o hello.xmit      # compile + assemble + link + package; runs on MVS via RECV370
 ```
 
+### The CMS target (3.0.0)
+
+The same tree builds a second library for VM/370 CMS. It needs CC/370 2.0.0
+(`cc370 -mcms`) and maclib370 with its CMS macros:
+
+```sh
+make install-cms    # build into build/cms and install <sysroot>/cms/{include,lib}
+```
+
+`<sysroot>/cms/include` holds the ISO and portable headers, `<sysroot>/cms/lib/libc.a`
+the library. The MVS library is unchanged by it. What the CMS build takes from
+`src/` and what it leaves out: `internals/cms-target.md`. The CMS layer itself
+(`src/cms/`) is under way: until it is complete, a program cannot be linked
+against this library yet.
+
 ## Layout
 
 ```
@@ -153,7 +168,8 @@ include/      C headers, installed: ISO C at the top, ext/ (portable extensions)
               mvs/ (MVS API), s370/, ibm/ (IBM data areas), POSIX sys/ netinet/ arpa/
 src/          the implementation, mirroring include/ -- src/stdio/, src/ext/time64/,
               src/mvs/jes2/, ...; assembler beside its C (the crt startups in
-              src/mvs/crt/); src/net/ is the network family, src/net/dyn75/ its
+              src/mvs/crt/); src/mvs/ is built for MVS only and src/cms/ (3.0.0)
+              for CMS only; src/net/ is the network family, src/net/dyn75/ its
               DYN75 provider; src/s370/ the 64-bit arithmetic the compiler calls;
               src/internal/ shared private headers, never installed
 attic/        code kept but never built
