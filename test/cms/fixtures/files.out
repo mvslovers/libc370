@@ -65,11 +65,14 @@ rename of a missing file: ok
 rename with a format: ok
 remove: ok
 remove of a missing file: ok
-tmpnam: $TMP0001 $TMPFILE A1 | $TMP0002 $TMPFILE A1
+tmpnam: TMP0001 TMP | TMP0002 TMP
 tmpnam names differ: ok
+tmpnam(NULL) leaves gmtime alone: ok
 tmpnam is not a file: ok
 tmpnam can be written: ok
 tmpnam can be removed: ok
+write to a * file mode: ok
+append to a * file mode: ok
 write on a read-only disk: ok
 read on a read-only disk: ok
 open many: ok

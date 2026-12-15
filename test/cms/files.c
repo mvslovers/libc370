@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 static int failed;
 
@@ -259,9 +260,28 @@ int main(int argc, char **argv)
     tmpnam(b);
     printf("tmpnam: %s | %s\n", a, b);
     check("tmpnam names differ", strcmp(a, b) != 0 && strlen(a) > 0);
+    {
+        /* tmpnam(NULL) writes into the task's buffer, which has the struct
+           tm of gmtime() behind it */
+        time_t      t0 = 86400L * 365;
+        struct tm   *tp = gmtime(&t0);
+        struct tm   before = *tp;
+        char        *c = tmpnam(NULL);
+
+        check("tmpnam(NULL) leaves gmtime alone", c != NULL && strlen(c) < 12
+            && memcmp(&before, tp, sizeof before) == 0);
+    }
     check("tmpnam is not a file", fopen(a, "r") == NULL);
     check("tmpnam can be written", put(a, "w", "temp\n"));
     check("tmpnam can be removed", remove(a) == 0);
+
+    /* a file mode of * is a search: it cannot be written */
+    errno = 0;
+    check("write to a * file mode", fopen("FILEZ DATA *", "w") == NULL
+        && errno == EINVAL);
+    errno = 0;
+    check("append to a * file mode", fopen("FILEZ DATA *", "a") == NULL
+        && errno == EINVAL);
 
     /* a disk that cannot be written */
     errno = 0;

@@ -820,7 +820,8 @@ src/internal/tskey.h	src/internal/tskey.h	shared private header, new after 2.24.
 src/internal/vsopen.h	src/internal/vsopen.h	shared private header, new after 2.24.1 (#623): the body of __vsopen() with a call before OPEN, for __vsopenx()
 src/cms/stdio/cmsio.h	src/cms/stdio/cmsio.h	area-local private header, new in 3.0.0 (#792): the FSCB, the CMS handle and the return codes of the file system commands
 src/cms/stdio/@@fssvc.asm	src/cms/stdio/@@fssvc.asm	new in 3.0.0 (#792): __fssvc(): one CMS command through SVC 202 (the FSCB of the file system commands, the plist of RENAME)
-src/cms/stdio/@@rdterm.asm	src/cms/stdio/@@rdterm.asm	new in 3.0.0 (#792): __rdterm(): one line from the stack or the terminal, RDTERM EDIT=NO
+src/cms/stdio/@@rdterm.c	src/cms/stdio/@@rdterm.c	new in 3.0.0 (#792): __rdterm(): one line from the stack or the terminal, WAITRD with EDIT=NO
+src/cms/stdio/@@wrterm.c	src/cms/stdio/@@wrterm.c	new in 3.0.0 (#792): __wrterm(): one line to the terminal, TYPLIN with EDIT=YES
 src/cms/stdio/@@cmsid.c	src/cms/stdio/@@cmsid.c	new in 3.0.0 (#792): a CMS file name as fopen() takes it: fn ft [fm [F|V [lrecl]]], CONSOLE
 src/cms/stdio/@@cmscmd.c	src/cms/stdio/@@cmscmd.c	new in 3.0.0 (#792): the file system commands as stdio uses them: command, file id, STATE, errno of a return code
 src/cms/stdio/@@aopen.c	src/cms/stdio/@@aopen.c	new in 3.0.0 (#792): __aopen() of the CMS layer: STATE, ERASE for "w", the handle; the terminal

@@ -67,6 +67,12 @@ __aopen(const char *fileid, int *mode, int *recfm, int *lrecl,
         return io;
     }
 
+    /* a file mode of * is a search, which a write cannot do (WRBUF: 4) */
+    if (io->out && id->fm[0] == '*') {
+        free(io);
+        return (void *)-EINVAL;
+    }
+
     /* a file.  To read, the name may have no file mode: the search order
        finds it.  To write it is the disk A, where CMS makes files. */
     __cmsfid(&io->fscb, id, io->out ? "A1" : "*");

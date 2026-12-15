@@ -52,7 +52,8 @@ __aread(void *handle, void *rec, size_t *len)
     cb->nbytes  = 0;
     rc = __cmscmd(cb, "RDBUF");
     if (rc == FSRC_EOF) return -1;
-    if (rc != 0 && rc != FSRC_TRUNC) return 8;
+    if (rc != 0) return 8;      /* also FSRC_TRUNC: a record longer than the
+                                   buffer that was sized at the open */
     io->active = 1;
     io->next++;
 

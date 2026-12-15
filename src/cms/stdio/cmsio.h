@@ -92,8 +92,11 @@ extern void __cmsfid(FSCB *cb, const CMSID *id, const char *fm);
 extern int  __cmscmd(FSCB *cb, const char *cmd);
 /* __fssvc() - SVC 202 with R1 = plist; R15 (src/cms/stdio/@@fssvc.asm) */
 extern int  __fssvc(void *plist);
+/* __wrterm() - one line to the terminal, TYPLIN EDIT=YES; R15
+   (src/cms/stdio/@@wrterm.c) */
+extern int  __wrterm(const char *text, int len);
 /* __rdterm() - one line from the stack or the terminal, EDIT=NO; R15,
-   *len bytes in buf (src/cms/stdio/@@rdterm.asm) */
+   *len bytes in buf (src/cms/stdio/@@rdterm.c) */
 extern int  __rdterm(char *buf, int *len);
 /* __cmsstate() - STATE: R15, and with 0 the file's facts in cb (fm,
    records, recfm, lrecl) */

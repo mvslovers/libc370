@@ -13,8 +13,6 @@
 #include "src/cms/stdio/cmsio.h"
 #include "src/internal/bsam.h"
 
-extern int __wrterm(const char *text, int len);
-
 int
 __awrite(void *handle, unsigned char **buf, size_t *sz)
 {
