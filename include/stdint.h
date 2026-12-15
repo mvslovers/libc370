@@ -146,7 +146,7 @@
 #include <limits.h>
 
 #ifndef SIZE_MAX
-# if defined (__MVS__)
+# if defined (__MVS__) || defined (__CMS__)
 #  define SIZE_MAX 4294967295UL  /* size_t is unsigned long; usable in #if */
 # else
 #  define SIZE_MAX (~(size_t)0)
@@ -432,12 +432,12 @@ typedef uint_least32_t uint_fast32_t;
 #endif
 
 /*
- *  cc370 (__MVS__): pointers are 32-bit words.  intptr_t stays int - the
+ *  cc370 (__MVS__ or __CMS__): pointers are 32-bit words.  intptr_t stays int - the
  *  ptrdiff_t the generic fallback below gave it before uintptr_t existed
  *  here (libc370 #187) - so that no consumer's intptr_t changes type.
  */
 
-#if defined (__MVS__) && !defined (STDINT_H_UINTPTR_T_DEFINED)
+#if (defined (__MVS__) || defined (__CMS__)) && !defined (STDINT_H_UINTPTR_T_DEFINED)
 # ifndef PTRDIFF_MAX
 #  define PTRDIFF_MAX LONG_MAX   /* <stddef.h>: ptrdiff_t is long (#213) */
 # endif
@@ -505,7 +505,7 @@ typedef uint_least32_t uint_fast32_t;
  *  Assumes sig_atomic_t is signed and we have a 2s complement machine.
  */
 
-#if defined (__MVS__)
+#if defined (__MVS__) || defined (__CMS__)
 /* sig_atomic_t of <signal.h> is int; this header does not include
    <signal.h>, so the limits are written without the type (#418) */
 # ifndef SIG_ATOMIC_MAX
@@ -525,7 +525,7 @@ typedef uint_least32_t uint_fast32_t;
  *  <wchar.h> defines the same values under the same guards.
  */
 
-#if defined (__MVS__)
+#if defined (__MVS__) || defined (__CMS__)
 # ifndef WCHAR_MAX
 #  define WCHAR_MAX INT_MAX
 # endif

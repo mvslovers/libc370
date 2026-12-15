@@ -7,13 +7,15 @@
 #
 #   make            build libc.a + stage headers & macros
 #   make install    install all of it into the cc370 sysroot
-#   make clean      remove build/sdk and the generated .s in src/
+#   make clean      remove build/sdk, build/cms and the generated .s in src/
 #   make test-host  build and run the host tests (test/host/run.sh)
+#   make build-cms  build the CMS target into build/cms (cc370 2.0.0, #790)
+#   make install-cms  build it and install <sysroot>/cms/{include,lib}
 #
 # The library is built with -Os (#344); LIBC370_OPT=-O1 make builds it -O1.
 PY := python3
 
-.PHONY: all build install clean test-host
+.PHONY: all build install clean test-host build-cms install-cms
 all: build
 build:
 	$(PY) sdk/mklibc.py build
@@ -21,5 +23,10 @@ install:
 	$(PY) sdk/mklibc.py all
 clean:
 	$(PY) sdk/mklibc.py clean
+	$(PY) sdk/mklibc.py clean --target cms
 test-host:
 	sh test/host/run.sh
+build-cms:
+	$(PY) sdk/mklibc.py build --target cms
+install-cms:
+	$(PY) sdk/mklibc.py all --target cms
