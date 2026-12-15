@@ -7,11 +7,13 @@
 *                                                                     *
 *  __wrterm(text, len) - one line to the terminal                     *
 *                                                                     *
-*  WRTERM with EDIT=NO, so what is in the text is what is typed: no   *
-*  end-of-line character, no tab expansion.  CMS types at most the    *
-*  line size of the terminal; the caller splits longer lines (wto()   *
-*  does, at 130).  A length of 0 types an empty line.  Returns the    *
-*  return code of the SVC 202: 0, or CMS's code.                      *
+*  WRTERM with EDIT=YES.  With EDIT=NO CMS ends no line: the next     *
+*  output, and the Ready message, follow on the same line (measured). *
+*  EDIT=YES ends the line, turns a tab into blanks and takes a new-   *
+*  line character as the end of a line, so the caller needs neither.  *
+*  CMS types at most the line size of the terminal; the caller splits *
+*  longer lines (wto() does, at 130).  A length of 0 is typed as one  *
+*  blank.  Returns the return code of the SVC 202: 0, or CMS's code.  *
 *                                                                     *
 ***********************************************************************
 @@WRTERM FUNHEAD ,
