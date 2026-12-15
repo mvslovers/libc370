@@ -1,0 +1,12 @@
+> ttime
+fixed 2001-09-09 01:46:40 Sun Sep 252
+fixed wday and yday: ok
+time() after 2026-01-01: ok
+utc <timestamp>
+local <timestamp>
+zone offset 0 seconds
+mktime(localtime) round trip: ok
+tm fields in range: ok
+difftime: ok
+time ok
+Ready;

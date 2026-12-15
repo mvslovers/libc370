@@ -1,0 +1,15 @@
+> trc
+main returns 0
+atexit second
+atexit first
+Ready;
+> trc return 3
+main returns 3
+atexit second
+atexit first
+Ready(00003);
+> trc exit 57
+exit(57)
+atexit second
+atexit first
+Ready(00057);

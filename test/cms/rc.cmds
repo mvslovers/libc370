@@ -1,0 +1,4 @@
+# rc: the return code a program leaves in the Ready line
+trc
+trc return 3
+trc exit 57

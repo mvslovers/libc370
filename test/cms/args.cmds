@@ -1,0 +1,9 @@
+# args: the same program typed at the terminal and called from an EXEC
+targs
+targs one TWO three
+targs Mixed Case (opt
+!file ARGX EXEC
+&CONTROL OFF
+TARGS from the Exec Mixed
+!end
+argx
