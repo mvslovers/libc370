@@ -833,8 +833,8 @@ src/cms/lock/@@lk.c	src/cms/lock/@@lk.c	new in 3.0.0 (#791): lock() on CMS: one 
 src/cms/lock/@@lkunlk.c	src/cms/lock/@@lkunlk.c	new in 3.0.0 (#791): unlock() on CMS: see lock()
 src/cms/wsa/@@wsaget.c	src/cms/wsa/@@wsaget.c	new in 3.0.0 (#791): __wsaget() of the CMS layer: the MVS one, taken over by include
 src/cms/wto/wto.c	src/cms/wto/wto.c	new in 3.0.0 (#791): wto() of the CMS layer: the MVS one (line splitting), taken over by include
-src/cms/wto/wtoline.c	src/cms/wto/wtoline.c	new in 3.0.0 (#791): one line of a diagnostic on CMS: the terminal, through __wrterm()
-src/cms/wto/@@wrterm.asm	src/cms/wto/@@wrterm.asm	new in 3.0.0 (#791): __wrterm(): one line to the terminal with WRTERM
+src/cms/wto/wtoline.c	src/cms/wto/wtoline.c	new in 3.0.0 (#791): one line of a diagnostic on CMS: the terminal, a TYPLIN through __fssvc()
+src/cms/stdio/@@fssvc.asm	src/cms/stdio/@@fssvc.asm	new in 3.0.0 (#792): __fssvc(): one CMS command through SVC 202 (the FSCB of the file system commands, the plist of RENAME)
 src/cms/wto/wtof.c	src/cms/wto/wtof.c	new in 3.0.0 (#791): wtof() of the CMS layer: the MVS one, taken over by include
 src/cms/wto/vwtof.c	src/cms/wto/vwtof.c	new in 3.0.0 (#791): vwtof() of the CMS layer: the MVS one, taken over by include
 src/cms/wto/@@wtofmt.c	src/cms/wto/@@wtofmt.c	new in 3.0.0 (#791): the text formatting of the diagnostics of the CMS layer: the MVS one, taken over by include

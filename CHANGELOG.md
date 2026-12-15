@@ -37,7 +37,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     sets `ENOMEM` and types its `Out of memory, bytes needed=` line on the
     terminal, as it does on MVS). `__getmsp()` ignores the subpool,
     `__setsp()` and `__getsp()` have none.
-  - `wto()` and `wtof()` type on the terminal (`WRTERM`).
+  - `wto()` and `wtof()` type on the terminal (a `TYPLIN` over SVC 202, built
+    on the stack, so the code stays reentrant).
   - `lock()` and `unlock()` grant at once, `__ppaget()` returns 0.
   The MVS `libc.a` is the same member for member (`@@ver.o` excepted).
 
