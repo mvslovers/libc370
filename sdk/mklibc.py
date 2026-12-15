@@ -137,8 +137,12 @@ VER_C = "@@ver.c"       # build-stamp TU, found by name wherever it sits (see gi
 
 
 def sources(ext):
-    """every library source with this extension, sorted by path"""
-    return sorted(glob.glob(f"{SRC_DIR}/**/*{ext}", recursive=True))
+    """every library source of the MVS build with this extension, sorted by path.
+
+    src/cms/ is the CMS layer (#791): it belongs to the cms target, not to
+    this archive."""
+    return sorted(p for p in glob.glob(f"{SRC_DIR}/**/*{ext}", recursive=True)
+                  if not p.startswith(f"{SRC_DIR}/cms/"))
 
 
 def stem_clashes():

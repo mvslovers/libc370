@@ -818,3 +818,24 @@ src/dynit/dynfree.c	src/dynit/dynfree.c	new after 2.23.0 (#52): dynfree() of <dy
 src/dynit/dynreq.h	src/dynit/dynreq.h	area-local private header, new after 2.23.0 (#52): the request of <dynit.h>
 src/internal/tskey.h	src/internal/tskey.h	shared private header, new after 2.24.0 (#693): the task's own PSW key for state the library creates on first use
 src/internal/vsopen.h	src/internal/vsopen.h	shared private header, new after 2.24.1 (#623): the body of __vsopen() with a call before OPEN, for __vsopenx()
+src/cms/crt/@@crt0.asm	src/cms/crt/@@crt0.asm	new in 3.0.0 (#791): CMS start-up: one DMSFREE block for frame, CLIBCRT, CLIBGRT and the C stack; @@START with the PLIST and EPLIST
+src/cms/crt/@@start.c	src/cms/crt/@@start.c	new in 3.0.0 (#791): CMS start-up: argc and argv from the PLIST and EPLIST (call types X'0B', X'01', X'05'), main(), __exit()
+src/cms/crt/@@exita.asm	src/cms/crt/@@exita.asm	new in 3.0.0 (#791): CMS exit: DMSFRET of the start-up block, return code in R15
+src/cms/crt/@@exit.c	src/cms/crt/@@exit.c	new in 3.0.0 (#791): __exit() of the CMS layer: the MVS one, taken over by include (nothing in it is the system's)
+src/cms/crt/@@rtinit.c	src/cms/crt/@@rtinit.c	new in 3.0.0 (#791): __rtinit() of the CMS layer: the MVS one, taken over by include
+src/cms/crt/@@crtget.asm	src/cms/crt/@@crtget.asm	new in 3.0.0 (#791): the anchor of a CMS program, @@CRTANC, and __crtget() (a MODULE is the image of one virtual machine)
+src/cms/crt/@@grtget.asm	src/cms/crt/@@grtget.asm	new in 3.0.0 (#791): __grtget() of the CMS layer, through the static anchor
+src/cms/crt/@@ppaget.asm	src/cms/crt/@@ppaget.asm	new in 3.0.0 (#791): __ppaget() of the CMS layer: CMS has no program properties area, 0
+src/cms/storage/@@getm.asm	src/cms/storage/@@getm.asm	new in 3.0.0 (#791): __getm() over DMSFREE TYPE=USER, doubleword rounding, the length in the prefix
+src/cms/storage/@@freem.asm	src/cms/storage/@@freem.asm	new in 3.0.0 (#791): __freem() over DMSFRET
+src/cms/storage/heapsp.c	src/cms/storage/heapsp.c	new in 3.0.0 (#791): __setsp(), __getsp() and __getmsp() on CMS, which has no subpools
+src/cms/lock/@@lk.c	src/cms/lock/@@lk.c	new in 3.0.0 (#791): lock() on CMS: one task, every lock is granted
+src/cms/lock/@@lkunlk.c	src/cms/lock/@@lkunlk.c	new in 3.0.0 (#791): unlock() on CMS: see lock()
+src/cms/wsa/@@wsaget.c	src/cms/wsa/@@wsaget.c	new in 3.0.0 (#791): __wsaget() of the CMS layer: the MVS one, taken over by include
+src/cms/wto/wto.c	src/cms/wto/wto.c	new in 3.0.0 (#791): wto() of the CMS layer: the MVS one (line splitting), taken over by include
+src/cms/wto/wtoline.c	src/cms/wto/wtoline.c	new in 3.0.0 (#791): one line of a diagnostic on CMS: the terminal, through __wrterm()
+src/cms/wto/@@wrterm.asm	src/cms/wto/@@wrterm.asm	new in 3.0.0 (#791): __wrterm(): one line to the terminal with WRTERM
+src/cms/wto/wtof.c	src/cms/wto/wtof.c	new in 3.0.0 (#791): wtof() of the CMS layer: the MVS one, taken over by include
+src/cms/wto/vwtof.c	src/cms/wto/vwtof.c	new in 3.0.0 (#791): vwtof() of the CMS layer: the MVS one, taken over by include
+src/cms/wto/@@wtofmt.c	src/cms/wto/@@wtofmt.c	new in 3.0.0 (#791): the text formatting of the diagnostics of the CMS layer: the MVS one, taken over by include
+src/cms/wto/@@wtotb.c	src/cms/wto/@@wtotb.c	new in 3.0.0 (#791): wto_traceback() on CMS: nothing to walk
