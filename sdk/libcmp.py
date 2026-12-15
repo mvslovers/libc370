@@ -24,6 +24,7 @@ Usage:  python3 sdk/libcmp.py [BASE]      BASE defaults to origin/next
 Exit:   0 identical, 1 not, 2 could not build
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -56,9 +57,40 @@ def listing(tree):
     return [l.rstrip() for l in r.stdout.splitlines()]
 
 
+def resolve(base):
+    """The short commit id of BASE, or "" when it is no revision.  BASE comes
+    from the command line: only a plain ref name is passed on to git."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/~^@{}-]*", base):
+        return ""
+    return run(["git", "-C", ROOT, "rev-parse", "--short", "--verify",
+                "--end-of-options", base + "^{commit}"]).stdout.strip()
+
+
+def compare(bm, hm):
+    """Print what differs between two {member: bytes} maps; -> the number of
+    problems."""
+    problems = 0
+    for m in sorted(set(bm) ^ set(hm)):
+        print(f"[libcmp] member {m}: only in {'base' if m in bm else 'tree'}")
+        problems += 1
+    same = skipped = 0
+    for m in sorted(set(bm) & set(hm)):
+        if m == STAMP:
+            skipped += 1
+        elif bm[m] == hm[m]:
+            same += 1
+        else:
+            print(f"[libcmp] member {m}: differs")
+            problems += 1
+    print(f"[libcmp] {same} members byte-identical, {skipped} skipped "
+          f"({STAMP}), {len(set(bm) & set(hm)) - same - skipped} differ, "
+          f"{len(set(bm) ^ set(hm))} only on one side")
+    return problems
+
+
 def main():
     base = sys.argv[1] if len(sys.argv) > 1 else "origin/next"
-    rev = run(["git", "-C", ROOT, "rev-parse", "--short", base]).stdout.strip()
+    rev = resolve(base)
     if not rev:
         print(f"[libcmp] no such base: {base}")
         return 2
@@ -75,23 +107,7 @@ def main():
             if not ok:
                 print(f"[libcmp] {name} does not build:\n{log[-2000:]}")
                 return 2
-        bm, hm = members(wt), members(ROOT)
-        problems = 0
-        for m in sorted(set(bm) ^ set(hm)):
-            print(f"[libcmp] member {m}: only in {'base' if m in bm else 'tree'}")
-            problems += 1
-        same = skipped = 0
-        for m in sorted(set(bm) & set(hm)):
-            if m == STAMP:
-                skipped += 1
-            elif bm[m] == hm[m]:
-                same += 1
-            else:
-                print(f"[libcmp] member {m}: differs")
-                problems += 1
-        print(f"[libcmp] {same} members byte-identical, {skipped} skipped "
-              f"({STAMP}), {len(set(bm) & set(hm)) - same - skipped} differ, "
-              f"{len(set(bm) ^ set(hm))} only on one side")
+        problems = compare(members(wt), members(ROOT))
         bl, hl = listing(wt), listing(ROOT)
         if bl != hl:
             print("[libcmp] the archive listing (members and symbols) differs")

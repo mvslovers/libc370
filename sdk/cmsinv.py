@@ -129,12 +129,17 @@ def core_sources():
 
 def cms_sources():
     """The stems of the files under src/cms/."""
+    return stems_under("cms")
+
+
+def stems_under(sub):
+    """The stems of the files under src/<sub>/."""
     return {os.path.basename(p).rsplit(".", 1)[0].lower()
             for ext in (".c", ".asm")
-            for p in glob.glob(f"{SRC}/cms/**/*{ext}", recursive=True)}
+            for p in glob.glob(f"{SRC}/{sub}/**/*{ext}", recursive=True)}
 
 
-def summary(sources):
+def summary():
     """One line for the build: what the cms target leaves out of the core and
     how much of that the CMS layer already replaces."""
     rows = listed()
@@ -146,33 +151,28 @@ def summary(sources):
             f"{len(left)}")
 
 
+def mvs_definitions(objs):
+    """{symbol: stem} for what the objects of src/mvs/ define."""
+    return {name: st for st in stems_under("mvs") if st in objs
+            for name in objs[st][0]}
+
+
 def measure(objdir):
     """-> {path: {"mvs": [symbols src/mvs/ defines], "seams": {seam: [symbols]}}}
     for every core TU of a build of the MVS target."""
-    stems = core_sources()
-    mvs_defs = {}
-    objs = {}
-    for o in glob.glob(os.path.join(objdir, "*.o")):
-        objs[os.path.basename(o)[:-2].lower()] = esd(o)
-    # which stems are src/mvs/'s: by source path
-    mvs_stems = {os.path.basename(p).rsplit(".", 1)[0].lower()
-                 for ext in (".c", ".asm")
-                 for p in glob.glob(f"{SRC}/mvs/**/*{ext}", recursive=True)}
-    for st in mvs_stems:
-        if st in objs:
-            for name in objs[st][0]:
-                mvs_defs[name] = st
+    objs = {os.path.basename(o)[:-2].lower(): esd(o)
+            for o in glob.glob(os.path.join(objdir, "*.o"))}
+    mvs_defs = mvs_definitions(objs)
     out = {}
-    for st, path in stems.items():
+    for st, path in core_sources().items():
         if st not in objs:
             continue
         direct, seams = [], defaultdict(list)
-        for name in sorted(objs[st][1]):
-            if name in mvs_defs:
-                if name in SEAM_OF:
-                    seams[SEAM_OF[name]].append(name)
-                else:
-                    direct.append(name)
+        for name in sorted(n for n in objs[st][1] if n in mvs_defs):
+            if name in SEAM_OF:
+                seams[SEAM_OF[name]].append(name)
+            else:
+                direct.append(name)
         out[st] = {"path": path, "direct": direct, "seams": dict(seams)}
     return out
 
@@ -243,19 +243,15 @@ def providers(mvs_objdir):
     own run-time (libcc370rt.a)."""
     out = {}
     rows = listed()
+    mvs_stems = stems_under("mvs")
     for o in glob.glob(os.path.join(mvs_objdir, "*.o")):
         st = os.path.basename(o)[:-2].lower()
         for name in esd(o)[0]:
-            out[name] = f"replace {st}" if st in rows else None
-    mvs_stems = {os.path.basename(p).rsplit(".", 1)[0].lower()
-                 for ext in (".c", ".asm")
-                 for p in glob.glob(f"{SRC}/mvs/**/*{ext}", recursive=True)}
-    for o in glob.glob(os.path.join(mvs_objdir, "*.o")):
-        st = os.path.basename(o)[:-2].lower()
-        if st in mvs_stems:
-            for name in esd(o)[0]:
+            if st in mvs_stems:
                 out[name] = f"seam {SEAM_OF[name]}" if name in SEAM_OF else "mvs"
-    return {n: w for n, w in out.items() if w}
+            elif st in rows:
+                out[name] = f"replace {st}"
+    return out
 
 
 def cmd_unresolved(objdir, mvs_objdir=None):

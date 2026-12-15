@@ -71,8 +71,8 @@ def load():
                 sys.exit(f"{TSV}:{n}: '{today}' is not a 1.x header name")
             if target not in KEYWORDS and not target.endswith(".h"):
                 sys.exit(f"{TSV}:{n}: target '{target}' is neither a header nor one of {KEYWORDS}")
-            rows.append(dict(today=today, target=target, users=users,
-                             systems=systems, note=note))
+            rows.append({"today": today, "target": target, "users": users,
+                         "systems": systems, "note": note})
     seen = collections.Counter(r["today"] for r in rows)
     dup = [h for h, c in seen.items() if c > 1]
     if dup:
@@ -165,8 +165,10 @@ def cmd_check():
     # the systems column is the rule ships() applies, written out per row
     for r in rows:
         t = r["target"]
-        want = "-" if t in KEYWORDS else \
-            "mvs cms" if ships(t, "cms") else "mvs"
+        if t in KEYWORDS:
+            want = "-"
+        else:
+            want = "mvs cms" if ships(t, "cms") else "mvs"
         if r["systems"] != want:
             print(f"[headermap] {r['today']}: systems '{r['systems']}', "
                   f"ships() says '{want}'")

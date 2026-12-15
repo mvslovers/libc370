@@ -126,8 +126,8 @@ def check_cms_toolchain():
     instead of 'invalid option'.  -> None, or the reason it cannot build."""
     need = package.cms_min()
     r = run([CC370, "-mcms", "-dM", "-E", "-x", "c", os.devnull])
-    macros = dict(l.split(None, 2)[1:3] for l in r.stdout.splitlines()
-                  if l.startswith("#define ") and len(l.split(None, 2)) == 3)
+    macros = {w[1]: w[2] for w in (l.split(None, 2) for l in r.stdout.splitlines()
+                                   if l.startswith("#define ")) if len(w) == 3}
     if r.returncode != 0 or "__CMS__" not in macros:
         return (f"{CC370} does not know -mcms; the cms target needs cc370 "
                 f"{need[0]} or later")
@@ -401,7 +401,7 @@ def cmd_build():
     asms = sources(".asm")
     print(f"[libc] target {TARGET}: {len(srcs)} .s + {len(asms)} .asm")
     if TARGET == "cms":
-        print("[libc] " + cmsinv.summary(sources(".c") + asms))
+        print("[libc] " + cmsinv.summary())
     if warns:
         print(f"[libc] {len(warns)} compiler warning(s):")
         for w in warns:
@@ -622,7 +622,7 @@ def cmd_install_cms():
     """install --target cms: <sysroot>/cms/include and <sysroot>/cms/lib (#790),
     beside the MVS tree, the way cc370 keeps libcc370rt.a for CMS there.  The
     CMS headers of an earlier install go first, by the manifest it wrote."""
-    triple, inc, lib = sysroot()
+    triple, inc, _ = sysroot()
     base = os.path.dirname(inc)
     if os.path.basename(inc) != "include" or os.path.basename(base) != triple:
         print(f"[install] refusing to touch {inc}: not <prefix>/{triple}/include")
