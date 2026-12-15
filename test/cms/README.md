@@ -36,7 +36,7 @@ colliding with CMS commands), and the commands in `NAME.cmds` run it.
 | `rc` | `trc`, `trc return 3`, `trc exit 57` | `Ready;`, `Ready(00003);`, `Ready(00057);`; `atexit` handlers run, last registered first |
 | `args` | typed with no, plain and mixed-case arguments, and from an EXEC | `argc` and every `argv`; `argv(argc)` is NULL |
 | `console` | from the console stack (`&STACK` in an EXEC), typed at the terminal | lines of 130, 131 and 200 characters are written whole (split over terminal lines, never cut off); `fgets(stdin)` |
-| `disk` | `tdisk`, `listfile` | `F 80` and `V` files, `"w"` replaces, `"a"` appends, `ftell`/`fseek`/`rewind` on a fixed file, binary padding, a missing file gives NULL and `errno`, `rename`, `remove`; the files' format, record length and record count |
+| `disk` | `tdisk`, `listfile` | `F 80` and `V` files, `"w"` replaces, `"a"` appends, `ftell`/`fseek`/`rewind` on a fixed file, binary padding, a missing file gives NULL and `errno`, `rename` and `remove` on a file of their own; the format, record length and record count of the files left behind (`DISKV` is a `V` file, `DISKF` and `DISKB` are `F 80`) |
 | `malloc` | twice, then `tmalloc full` | 1000 blocks, 1 MB, `calloc`, `realloc`; a second run finds all the storage back; with `full` the free storage is run out, `malloc` gives NULL and `ENOMEM` and the storage comes back |
 | `time` | `!clock`, `ttime` | a fixed instant through `gmtime` and `strftime`; the `utc` and `local` lines must be within five minutes after the guest's `CP QUERY TIME`; zone offset 0 (the guest is on GMT); `mktime(localtime(t)) == t` |
 | `system` | `tsystem` | `system(NULL)`, `QUERY SEARCH`, an unknown command, a failing command, a bad option: the return code is what CMS returns |
@@ -69,5 +69,14 @@ the layer or the fixture is wrong, and the difference is the thing to decide:
 - `malloc`: with the free storage run out, `malloc` writes its `Out of memory` line to the
   console; the fixture holds that line and no traceback.
 - `time`: `zone offset 0 seconds` and the round trip are what the guest's zone gives.
+- `disk`, binary: 100 bytes written with `"wb"` to an `F 80` file are read back as 160 bytes,
+  the second record padded with X'00'. That is what the reference runtime measured and the
+  fixture records it, but it is a decision for the 3.0.0 file layer (libc370#792): either the
+  layer pads the last record the same way, or the fixture changes to 100 bytes,
+  which needs the layer to keep the true length of a binary file somewhere.
 - `system`: `system(NULL)` returns nonzero without running a command; the unknown command
   returns -3 and a failing command its CMS return code.
+
+The fixtures belong to the `vm370-target` image: the disk label `MNT191` in the `listfile`
+output and the search order that `system` reports come from it, and a changed image changes
+them. A blank line cannot be checked, because the console log does not keep blank lines apart.

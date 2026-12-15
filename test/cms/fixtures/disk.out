@@ -13,6 +13,8 @@ V after rewrite: 1 lines
 V rewrite: ok
 write for seek: ok
 open for seek: ok
+read first line: ok
+read second line: ok
 fseek back: ok
 rewind: ok
 open wb: ok
@@ -22,6 +24,7 @@ open rb: ok
 binary: read 160 bytes, first x, byte 99 x, byte 100 0
 missing file gives NULL: ok
 missing file sets errno: ok
+write temp: ok
 rename: ok
 old name gone: ok
 new name there: ok
@@ -32,6 +35,7 @@ disk ok
 Ready;
 > listfile disk* data a ( label
 Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+DISKV    DATA     A1  V     4      1      1  <date>   <time>  MNT191
 DISKF    DATA     A1  F    80      3      1  <date>   <time>  MNT191
 DISKB    DATA     A1  F    80      2      1  <date>   <time>  MNT191
 Ready;

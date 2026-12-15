@@ -8,6 +8,8 @@
 #define FIXED "DISKF DATA A1 F 80"
 #define VAR   "DISKV DATA A1"
 #define BIN   "DISKB DATA A1 F 80"
+#define TEMP  "DISKT DATA A1"
+#define MOVED "DISKR DATA A1"
 #define NONE  "NOSUCH FILE A1"
 
 static int failed;
@@ -98,9 +100,9 @@ int main(void)
     f = fopen(FIXED, "r");
     check("open for seek", f != NULL);
     if (f != NULL) {
-        fgets(buf, sizeof buf, f);
+        check("read first line", fgets(buf, sizeof buf, f) != NULL);
         pos = ftell(f);
-        fgets(buf, sizeof buf, f);
+        check("read second line", fgets(buf, sizeof buf, f) != NULL);
         check("fseek back", fseek(f, pos, SEEK_SET) == 0
             && fgets(buf, sizeof buf, f) != NULL
             && strcmp(buf, "second line\n") == 0);
@@ -136,13 +138,14 @@ int main(void)
         fclose(f);
     }
 
-    /* remove and rename */
-    check("rename", rename(VAR, "DISKR DATA A1") == 0);
-    check("old name gone", fopen(VAR, "r") == NULL);
-    check("new name there", count_lines("DISKR DATA A1", last, sizeof last) == 1);
-    check("remove", remove("DISKR DATA A1") == 0);
-    check("removed file gone", fopen("DISKR DATA A1", "r") == NULL);
-    check("remove of a missing file fails", remove("DISKR DATA A1") != 0);
+    /* remove and rename, on a file of its own: DISKV stays for the listing */
+    check("write temp", put_lines(TEMP, "w", one, 1));
+    check("rename", rename(TEMP, MOVED) == 0);
+    check("old name gone", fopen(TEMP, "r") == NULL);
+    check("new name there", count_lines(MOVED, last, sizeof last) == 1);
+    check("remove", remove(MOVED) == 0);
+    check("removed file gone", fopen(MOVED, "r") == NULL);
+    check("remove of a missing file fails", remove(MOVED) != 0);
 
     printf("disk %s\n", failed ? "FAILED" : "ok");
     return failed ? 8 : 0;
