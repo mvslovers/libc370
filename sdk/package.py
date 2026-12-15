@@ -54,6 +54,15 @@ def requires(src=REQ):
     return lo, hi
 
 
+def cms_min(src=REQ):
+    """The cc370 the cms target needs (#790): ("2.0.0", 20000), the version and
+    the __CC370__ number cc370 predefines for it.  The MVS build and the
+    packages do not read it: they stay at requires()."""
+    lo = json.load(open(src))["min_cms"]
+    a, b, c = vtuple(lo, src)
+    return lo, a * 10000 + b * 100 + c
+
+
 def derived(kind):
     lo, hi = requires()
     mlo, mhi = requires(MACREQ)
@@ -85,6 +94,13 @@ def check_header():
               f"{derived('number')}"); bad += 1
     if f'"libc370 needs cc370 {lo} or later"' not in text:
         print(f"[cc370] {hdr}: the #error text does not name cc370 {lo}"); bad += 1
+    clo, cnum = cms_min()
+    m = re.search(r"#define __LIBC370_MIN_CC370_CMS (\d+)", text)
+    if not m or int(m.group(1)) != cnum:
+        print(f"[cc370] {hdr}: __LIBC370_MIN_CC370_CMS is "
+              f"{m.group(1) if m else 'missing'}, sdk/cc370.json says {cnum}"); bad += 1
+    if f'"libc370 for CMS needs cc370 {clo} or later"' not in text:
+        print(f"[cc370] {hdr}: the CMS #error text does not name cc370 {clo}"); bad += 1
     inc = os.path.join(ROOT, "include")
     missing = []
     for d, _, files in os.walk(inc):
@@ -96,7 +112,7 @@ def check_header():
     if missing:
         print(f"[cc370] not including <sys/_cc370.h>: {', '.join(sorted(missing))}")
         bad += 1
-    print(f"[cc370] minimum {lo} = {derived('number')}"
+    print(f"[cc370] minimum {lo} = {derived('number')}, cms {clo} = {cnum}"
           + (f"; {bad} problem(s)" if bad else "; every header checks it"))
     return bad
 
