@@ -1,0 +1,3 @@
+# time: the guest's clock before the run; the utc and local lines must follow it
+!clock
+ttime

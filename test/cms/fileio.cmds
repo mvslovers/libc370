@@ -1,0 +1,3 @@
+# fileio: three lines written to an F 80 file and read back
+tfileio
+listfile test data a ( label

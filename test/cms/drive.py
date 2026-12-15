@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""Run one test program on a throwaway VM/370 CE guest and compare the console.
+
+    drive.py setup GUEST
+    drive.py run   GUEST NAME BUILD [--update]
+
+GUEST is the instance of `vm370-target up GUEST`.  `setup` readies the guest's reader,
+punch and the CMS user.  `run` takes BUILD/NAME.vmarc (the link output of run.sh), brings
+it to the guest, unpacks it as the MODULE T<NAME>, runs the commands of NAME.cmds, and
+compares the console lines with fixtures/NAME.out.  With --update it writes the fixture
+instead; read the diff before it is checked in.
+
+The guest side is ld370/tests/cms/guest.py of the cc370 checkout CC370_DIR; the VMARC to
+DISK LOAD deck step is its vmarc.py.
+
+NAME.cmds, one guest command per line:
+
+    # comment
+    tname a b c           a CMS command; output up to the Ready line is recorded
+    !file FN FT           the lines up to !end become the F 80 file FN FT A on the guest
+    !type TEXT            (after a command) a line typed at the terminal while the program waits
+    !clock                run CP QUERY TIME, remember the time (for "utc" and "local" lines)
+
+The recorded text is made reproducible: the command echo becomes "> command", the Ready
+line loses its T= times, dates, clock times and file sizes become placeholders, and the
+reader's "RDR FILE n HAS BEEN READ" is dropped.
+"""
+import importlib.util
+import os
+import re
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CC370_DIR = os.environ.get("CC370_DIR", "")
+CMS_TEST_DIR = os.path.join(CC370_DIR, "ld370", "tests", "cms")
+
+
+def load_guest():
+    path = os.path.join(CMS_TEST_DIR, "guest.py")
+    if not os.path.isfile(path):
+        sys.exit("drive.py: %s not found; set CC370_DIR to a cc370 checkout that has "
+                 "ld370/tests/cms/guest.py" % path)
+    spec = importlib.util.spec_from_file_location("guest", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def cards(lines):
+    """80-byte EBCDIC card images of LINES."""
+    out = b""
+    for line in lines:
+        if len(line) > 80:
+            sys.exit("drive.py: a line over 80 characters in a !file block: " + line)
+        out += line.encode("cp037").ljust(80, b"\x40")
+    return out
+
+
+def deck_of_vmarc(name, vmarc):
+    deck = vmarc + ".deck"
+    r = subprocess.run([sys.executable, "-I", os.path.join(CMS_TEST_DIR, "vmarc.py"),
+                        "todeck", vmarc, name, "-o", deck], capture_output=True)
+    if r.returncode != 0:
+        sys.exit("drive.py: vmarc.py todeck failed: " + r.stderr.decode(errors="replace"))
+    with open(deck, "rb") as f:
+        return f.read()
+
+
+def send(g, deck):
+    """DECK to the reader behind the USERID card, no READCARD."""
+    g.send("USERID  MAINTC".encode("cp037").ljust(80, b"\x40") + deck)
+    time.sleep(1)
+
+
+class Guest:
+    def __init__(self, name):
+        self.g = load_guest().Guest(name)
+
+    def cms(self, command, t=120):
+        return self.g.cms(command, t)
+
+
+READY_PATTERN = r"^Ready(\([0-9]+\))?;"
+READY = re.compile(r"^Ready(\(\d+\))?;")
+CLOCK = re.compile(r"TIME IS (\d\d):(\d\d):(\d\d) GMT \w+ (\d\d)/(\d\d)/(\d\d)")
+STAMP = re.compile(r"\b(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\b")
+
+
+def unescape(text):
+    """The Hercules web console writes & < > as HTML entities and pads each with a NUL."""
+    return re.sub(r"&(amp|lt|gt);\x00?", lambda m: {"amp": "&", "lt": "<", "gt": ">"}[m.group(1)], text)
+
+
+def normalize(text):
+    """The console lines of one command as stable fixture lines.
+
+    The console's translation drops [ ] and ^ (they come out as blanks), so the test
+    programs print none of them."""
+    out = []
+    text = unescape(text)
+    for line in text.splitlines():
+        line = line.rstrip()
+        if not line or re.match(r"^RDR FILE \d+ HAS BEEN READ", line):
+            continue
+        m = re.match(r"^/\(\d+\) (.*)$", line)
+        if m:
+            out.append("> " + m.group(1))
+            continue
+        m = READY.match(line)
+        if m:
+            line = "Ready%s;" % (m.group(1) or "")
+        if line.startswith(("utc ", "local ")):
+            line = STAMP.sub("<timestamp>", line)
+        elif not line.startswith("fixed "):
+            line = re.sub(r"\b\d\d/\d\d/\d\d\b", "<date>", line)
+            line = re.sub(r"\b\d\d:\d\d(:\d\d)?\b", "<time>", line)
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
+def stamp_seconds(m):
+    """Seconds of a YYYY-MM-DD HH:MM:SS match, as a plain count (no zone, no leap handling)."""
+    import calendar
+    y, mo, d, h, mi, s = (int(x) for x in m.groups())
+    return calendar.timegm((y, mo, d, h, mi, s, 0, 0, 0))
+
+
+def clock_seconds(text):
+    import calendar
+    m = CLOCK.search(text)
+    if not m:
+        return None
+    h, mi, s, mo, d, y = (int(x) for x in m.groups())
+    return calendar.timegm((2000 + y, mo, d, h, mi, s, 0, 0, 0))
+
+
+def read_cmds(path):
+    """The commands of a .cmds file: ("cmd", text), ("file", fn, ft, lines) or ("clock",)."""
+    steps = []
+    lines = open(path).read().splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        if not line.strip() or line.startswith("#"):
+            continue
+        if line.startswith("!file "):
+            fn, ft = line.split()[1:3]
+            body = []
+            while i < len(lines) and lines[i] != "!end":
+                body.append(lines[i])
+                i += 1
+            i += 1
+            steps.append(("file", fn, ft, body))
+        elif line.strip() == "!clock":
+            steps.append(("clock",))
+        elif line.startswith("!type "):
+            steps[-1] = steps[-1] + (line[len("!type "):],)
+        else:
+            steps.append(("cmd", line.strip()))
+    return steps
+
+
+def setup(name):
+    Guest(name).g.setup()
+
+
+def run(name, test, build, update):
+    tag = "T" + test.upper()
+    vmarc = os.path.join(build, test + ".vmarc")
+    cmds = os.path.join(HERE, test + ".cmds")
+    fixture = os.path.join(HERE, "fixtures", test + ".out")
+    steps = read_cmds(cmds)
+    g = Guest(name)
+    clock = None
+
+    send(g.g, deck_of_vmarc(tag, vmarc))
+    out = g.cms("erase %s module a" % tag, 30) + g.cms("disk load", 120)
+    if "ERROR: timed out" in out:
+        sys.exit("FAIL %s: the archive did not load: %s" % (test, out))
+    out = g.cms("vmarc unpack %s vmarc a" % tag, 120)
+    if "MODULE" not in out or "ERROR: timed out" in out:
+        sys.exit("FAIL %s: VMARC UNPACK: %s" % (test, out))
+
+    got = ""
+    timestamps = []
+    for step in steps:
+        if step[0] == "file":
+            _, fn, ft, body = step
+            send(g.g, cards(body))
+            text = g.cms("readcard %s %s a" % (fn, ft), 60)
+            if "ERROR: timed out" in text:
+                sys.exit("FAIL %s: READCARD %s %s: %s" % (test, fn, ft, text))
+            continue
+        if step[0] == "clock":
+            text = g.cms("cp query time", 30)
+            clock = clock_seconds(text)
+            if clock is None:
+                sys.exit("FAIL %s: CP QUERY TIME not understood: %s" % (test, text))
+            continue
+        if len(step) > 2:
+            # typed input: start the command, let the program reach its read, then type
+            text = g.g.hc("/" + step[1], "ZZZ-never", 8)
+            for typed in step[2:]:
+                text += g.g.hc("/" + typed, READY_PATTERN if typed is step[-1] else "ZZZ-never", 60 if typed is step[-1] else 4)
+            text = re.sub(r"^ERROR: timed out waiting for 'ZZZ-never'\n?", "", text, flags=re.M)
+        else:
+            text = g.cms(step[1], 180)
+        if "ERROR: timed out" in text:
+            got += normalize(text)
+            sys.stdout.write(got)
+            g.cms("begin", 20)
+            sys.exit("FAIL %s: no Ready line after %r (the guest was cut loose with BEGIN)" % (test, step[1]))
+        for line in unescape(text).splitlines():
+            m = STAMP.search(line)
+            if m and line.startswith(("utc ", "local ")):
+                timestamps.append((m.group(0), stamp_seconds(m)))
+        got += normalize(text)
+
+    if clock is not None:
+        # the program's "now" lines against CP QUERY TIME on the guest, taken before the run
+        if not timestamps:
+            sys.exit("FAIL %s: !clock without a timestamp in the output" % test)
+        for text, secs in timestamps:
+            if not 0 <= secs - clock <= 300:
+                sys.exit("FAIL %s: %s is not within 5 minutes after CP QUERY TIME" % (test, text))
+
+    if update:
+        os.makedirs(os.path.dirname(fixture), exist_ok=True)
+        open(fixture, "w").write(got)
+        print("wrote", fixture)
+        return 0
+    want = open(fixture).read() if os.path.exists(fixture) else ""
+    if want == got:
+        print("ok   %s: console identical to fixtures/%s.out" % (test, test))
+        return 0
+    open(os.path.join(build, test + ".got"), "w").write(got)
+    print("FAIL %s: console differs from fixtures/%s.out" % (test, test))
+    subprocess.run(["diff", "-u", fixture, os.path.join(build, test + ".got")])
+    return 1
+
+
+def main(argv):
+    if len(argv) >= 3 and argv[1] == "setup":
+        setup(argv[2])
+        return 0
+    if len(argv) >= 5 and argv[1] == "run":
+        return run(argv[2], argv[3], argv[4], "--update" in argv[5:])
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
