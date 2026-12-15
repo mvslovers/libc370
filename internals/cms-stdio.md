@@ -116,7 +116,10 @@ Other measurements the code rests on:
 - `WRTERM` with `EDIT=YES` ends the line and cuts it at 130 characters;
   `EDIT=NO` ends no line.  `RDTERM` with `EDIT=NO` gives the line in the case
   it has and its length in R0, the program stack first.  See
-  `src/cms/wto/@@wrterm.asm` and `src/cms/stdio/@@rdterm.asm`.
+  `src/cms/stdio/@@wrterm.c` (a `TYPLIN` list on the stack) and
+  `src/cms/stdio/@@rdterm.c`: the latter makes the `WAITRD` list by hand on the
+  stack (the macro, given a register for the buffer, stores into its own list in the module's text, which a reentrant
+  module must not); the length is the halfword at +14 of the list.
 
 ## What the library does
 
@@ -131,9 +134,16 @@ Other measurements the code rests on:
   starts again.  `a` writes after the last record, of a file that is made if
   it is not there.
 - Errors: `EINVAL` for a name that is not a name, `ENAMETOOLONG` over 8
-  characters, `ENODEV` for `PRINTER`, `PUNCH` and `READER` (3.1), `EROFS` for
-  a file on a disk that cannot be written, `EBUSY` for one that is active the
-  other way.
+  characters, `ENODEV` for `PRINTER`, `PUNCH` and `READER` (3.1), `EINVAL`
+  also for a file mode of `*` with `w` or `a` (a search cannot be written
+  to), `EROFS` for an existing file on a disk that cannot be written (the
+  erase of `w` fails).  A file that is new on a disk that cannot be written,
+  and one that is active the other way, open without a sign: STATE says only
+  that the file is not there, and the error comes at the first write as `EIO`
+  (the file system answers 12 or 9, the stream turns every such answer into
+  its own I/O error).  A read that meets a record longer than the buffer (a
+  stream appended a longer one to a V file after this stream's open, which
+  sized the buffer) is `EIO` too, not a cut record.
 - Not in 3.0.0: the `+` modes and `,record` (`EINVAL`), `tmpfile()` (it asks
   for `wb+`).
 
@@ -154,8 +164,9 @@ again and reading to the place, as on MVS; a writing stream stays where it is.
 
 `remove()` is `ERASE`, `rename()` is `RENAME` on the disk the file is on.  CMS
 does not replace a file that has the new name and neither does `rename()`
-(`EEXIST`).  `tmpnam()` is `$TMPnnnn $TMPFILE A1`, a name no file of the disk A
-has; there are no temporary files that go away on their own, so whoever opens
+(`EEXIST`).  `tmpnam()` is `TMPnnnn TMP`, a name no file on any disk has (it is 11
+characters: the task's buffer of `tmpnam(NULL)` has 12 bytes, and it is
+written to the disk A); there are no temporary files that go away on their own, so whoever opens
 the name removes it.
 
 An empty file does not exist: `fopen("x y", "w")` followed by `fclose()` with
