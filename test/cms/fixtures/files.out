@@ -78,17 +78,20 @@ close many: ok
 open FILEU: ok
 files ok
 Ready;
-> listfile file* data a ( label
+> listfile filef data a ( label
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+FILEF    DATA     A1  F    20      4      1  <date>   <time>  MNT191
+Ready;
+> listfile filev data a ( label
 Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
 FILEV    DATA     A1  V     4      5      1  <date>   <time>  MNT191
-FILEF    DATA     A1  F    20      4      1  <date>   <time>  MNT191
+Ready;
+> listfile fileu data a ( label
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
 FILEU    DATA     A1  F    10      1      1  <date>   <time>  MNT191
 Ready;
-> tfiles eof
-> first typed line
-line 1: <first typed line>
-> Second Typed Line
-line 2: <Second Typed Line>
-> <eof>
+> eofx
+line 1: <first stacked line>
+line 2: <Second Stacked Line>
 end of input after 2 lines, feof 1
 Ready;
