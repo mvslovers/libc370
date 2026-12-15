@@ -20,17 +20,33 @@ Usage:  python3 sdk/mklibc.py build      # compile/assemble/archive into build/s
         python3 sdk/mklibc.py stage DIR  # the same tree into DIR/{include,lib,macros}
         python3 sdk/mklibc.py clean      # remove build/sdk + the generated .s
         python3 sdk/mklibc.py all
+
+A second target, VM/370 CMS (3.0.0, #790), is built from the same tree:
+
+        python3 sdk/mklibc.py build --target cms     # build/cms/libc.a
+        python3 sdk/mklibc.py install --target cms   # <sysroot>/cms/{include,lib}
+        python3 sdk/mklibc.py stage DIR --target cms # DIR/{include,lib}
+
+--target mvs is the default and builds what it always built.  What the cms
+target takes from src/ and include/ is internals/cms-target.md.
 """
 import os, re, sys, glob, subprocess, shutil, collections, concurrent.futures as cf
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dupscan                    # duplicate-external gate, see #151
+import cmsinv                     # object-deck reader, the cms replacement list (#790)
+import headermap                  # which headers a target ships (#790)
+import package                    # the cc370 minimum, for the cms target
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # libc370 repo root
 CC370 = "cc370"                    # the toolchain driver, on PATH
 AS370 = "as370"                    # the installed tools, by name -- no repo path baked in
 AR370 = "ar370"
 BUILD = f"{ROOT}/build/sdk"
+# the targets (#790): mvs is what libc370 always was; cms is VM/370 CMS, built
+# with cc370 -mcms into build/cms.  use_target() switches the whole script.
+TARGETS = ("mvs", "cms")
+TARGET = "mvs"
 VERSION = open(f"{ROOT}/VERSION").read().strip() if os.path.exists(f"{ROOT}/VERSION") else "1.0.11-dev"
 
 # library sources: every .c and .asm under src/, where src/ mirrors include/
@@ -38,6 +54,10 @@ VERSION = open(f"{ROOT}/VERSION").read().strip() if os.path.exists(f"{ROOT}/VERS
 # attic/, outside src/.  All objects share one directory and the archive
 # member is <stem>.o, so a stem may exist only once -- sources() enforces it.
 SRC_DIR = f"{ROOT}/src"
+# a source directory that belongs to one target only: src/mvs/ is MVS, src/cms/
+# is CMS (#790); every other directory is built for both, except the TUs
+# sdk/target-cms.tsv takes out of the cms build
+TARGET_DIRS = {"mvs": "mvs", "cms": "cms"}
 # -Os since #344: 2.9% less text than -O1 (284,430 -> 276,313 bytes), and the
 # MVS test series ran identically with either (libc370 55/55, rexx370 and
 # brexx370 suites against it too).  LIBC370_OPT=-O1 builds the old way, should
@@ -61,6 +81,9 @@ if not re.fullmatch(r"-O[0123s]", OPT):
 CFLAGS = [OPT, "-std=gnu99", "-trigraphs", "-Wall", "-Wno-missing-braces",
           "-Wuninitialized", f'-DVERSION="{VERSION}"',
           f"-I{ROOT}/include", f"-I{ROOT}"]   # private headers: "src/internal/x.h" (D10)
+# -mcms is the one flag that makes cc370 and as370 a CMS toolchain: it defines
+# __CMS__, picks the CMS prologue macros and the CMS macro directories (#790)
+CMS_FLAGS = ["-mcms"]
 # assembler macros, in search order: libc370's own (maclib/), the five JES2
 # mappings from HASPSRC (hasp/), then SYS1.MACLIB and SYS1.AMODGEN from
 # maclib370 (#494, its 2.x layout since #785; maclib370_dirs()).  Up to 2.7.x
@@ -78,6 +101,41 @@ STALE_STARTFILES = ("crt0.o", "crt1.o", "crtm.o")
 
 def run(cmd, cwd=None):
     return subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)
+
+
+def use_target(name):
+    """Switch the script to a target: where it builds, what it builds with."""
+    global TARGET, BUILD
+    if name not in TARGETS:
+        sys.exit(f"--target {name}: want one of {', '.join(TARGETS)}")
+    TARGET = name
+    BUILD = f"{ROOT}/build/sdk" if name == "mvs" else f"{ROOT}/build/{name}"
+
+
+def target_flags():
+    """The flags cc370 and as370 take for this target, before everything else."""
+    return CMS_FLAGS if TARGET == "cms" else []
+
+
+def check_cms_toolchain():
+    """The cms target needs a cc370 that knows -mcms, which is 2.0.0 (#790, D7).
+
+    Asked of the compiler itself, as the header is: -mcms must define __CMS__,
+    and __CC370__ must reach sdk/cc370.json's min_cms.  Not the version text, so
+    a pre-release of 2.0.0 passes and a 1.x compiler fails with this message
+    instead of 'invalid option'.  -> None, or the reason it cannot build."""
+    need = package.cms_min()
+    r = run([CC370, "-mcms", "-dM", "-E", "-x", "c", os.devnull])
+    macros = dict(l.split(None, 2)[1:3] for l in r.stdout.splitlines()
+                  if l.startswith("#define ") and len(l.split(None, 2)) == 3)
+    if r.returncode != 0 or "__CMS__" not in macros:
+        return (f"{CC370} does not know -mcms; the cms target needs cc370 "
+                f"{need[0]} or later")
+    have = int(macros.get("__CC370__", "0"))
+    if have < need[1]:
+        return (f"{CC370} is __CC370__ {have}; the cms target needs cc370 "
+                f"{need[0]} or later ({need[1]})")
+    return None
 
 
 def maclib370_dirs():
@@ -122,23 +180,85 @@ def maclib370_dirs():
              "maclib370 tree or checkout (#785)")
 
 
-_asminc = None
+def maclib370_cms_dirs():
+    """The directories holding maclib370's CMS members (#790), in search order.
+
+    The CMS libraries (CMSLIB, DMSGPI, OSMACRO) are one directory once
+    installed, <sysroot>/maclib370/cms/macros, the first library supplying a
+    member of a name.  A checkout or an unpacked tree keeps them apart and
+    names the order in cms/SEARCH; the same order is given to as370 here.
+
+    Never mvs/: CMS ships its own OS macros, and an MVS one standing in for
+    one of them would assemble a program that a CMS guest cannot run.
+    """
+    env = os.environ.get("MACLIB370")
+    if env:
+        cms = os.path.join(env, "cms")
+        if os.path.isdir(os.path.join(cms, "macros")):
+            return [os.path.join(cms, "macros")]
+        search = os.path.join(cms, "SEARCH")
+        if os.path.isfile(search):
+            libs = [l.strip() for l in open(search, encoding="utf-8")
+                    if l.strip() and not l.startswith("#")]
+            dirs = [os.path.join(cms, l) for l in libs]
+            if dirs and all(os.path.isdir(d) for d in dirs):
+                return dirs
+        sys.exit(f"MACLIB370={env}: neither cms/macros/ nor cms/SEARCH with "
+                 f"the libraries it names; the cms target needs maclib370 "
+                 f"with its cms/ layer")
+    exe = shutil.which(AS370)
+    if exe:
+        d = os.path.join(os.path.dirname(os.path.realpath(exe)), "..",
+                         "maclib370", "cms", "macros")
+        if os.path.isdir(d):
+            return [os.path.normpath(d)]
+    sys.exit("maclib370 with its cms/ layer not found: install it beside "
+             "cc370 (<sysroot>/maclib370/cms/macros) or set MACLIB370 to a "
+             "maclib370 tree or checkout (#790)")
+
+
+_asminc = {}
 
 
 def asminc():
-    global _asminc
-    if _asminc is None:
-        _asminc = [a for d in OWN_MACLIBS + tuple(maclib370_dirs())
-                   for a in ("-I", d)]
-    return _asminc
+    if TARGET not in _asminc:
+        # the JES2 mappings of hasp/ are MVS's; libc370's own maclib/ is both
+        own = OWN_MACLIBS if TARGET == "mvs" else (f"{ROOT}/maclib",)
+        dirs = maclib370_dirs() if TARGET == "mvs" else maclib370_cms_dirs()
+        _asminc[TARGET] = [a for d in own + tuple(dirs) for a in ("-I", d)]
+    return _asminc[TARGET]
 
 
 VER_C = "@@ver.c"       # build-stamp TU, found by name wherever it sits (see gitrev)
 
 
-def sources(ext):
-    """every library source with this extension, sorted by path"""
-    return sorted(glob.glob(f"{SRC_DIR}/**/*{ext}", recursive=True))
+def sources(ext, everything=False):
+    """every library source of this target with this extension, sorted by path.
+
+    src/mvs/ is MVS's and src/cms/ is CMS's (#790).  For cms, a core TU that
+    sdk/target-cms.tsv lists is left out as well; the file of the same stem
+    under src/cms/, once there is one, stands in for it.  everything: every
+    file, for what has to see all of them (clean)."""
+    out = []
+    listed = cmsinv.listed() if TARGET == "cms" else ()
+    for p in sorted(glob.glob(f"{SRC_DIR}/**/*{ext}", recursive=True)):
+        if not everything:
+            top = os.path.relpath(p, SRC_DIR).split(os.sep)[0]
+            if top in TARGET_DIRS.values() and top != TARGET_DIRS[TARGET]:
+                continue
+            if top != "cms" and os.path.basename(p).rsplit(".", 1)[0].lower() in listed:
+                continue
+        out.append(p)
+    return out
+
+
+def gen_s(cfile):
+    """Where the compiler's .s of a .c goes.  MVS: beside the .c, as ever
+    (sdk/gate.py reads them there).  Other targets: under their build
+    directory, so that two targets built in one tree never share a file."""
+    if TARGET == "mvs":
+        return cfile[:-2] + ".s"
+    return os.path.join(BUILD, "s", os.path.relpath(cfile, SRC_DIR)[:-2] + ".s")
 
 
 def stem_clashes():
@@ -195,7 +315,8 @@ def compile_c(cfile, sfile, extra=(), warnings=None):
     checkouts never built the same library and sdk/gate.py could not compare
     them (#256).
     """
-    r = run([CC370] + CFLAGS + list(extra) +
+    os.makedirs(os.path.dirname(sfile), exist_ok=True)
+    r = run([CC370] + target_flags() + CFLAGS + list(extra) +
             ["-S", os.path.relpath(cfile, ROOT), "-o", os.path.relpath(sfile, ROOT)],
             cwd=ROOT)
     if not os.path.exists(sfile) or os.path.getsize(sfile) == 0:
@@ -211,7 +332,7 @@ def compile_c(cfile, sfile, extra=(), warnings=None):
 
 
 def assemble(src, ofile):
-    r = run([AS370] + asminc() + ["-o", ofile, src])
+    r = run([AS370] + target_flags() + asminc() + ["-o", ofile, src])
     # as370 writes an object file even when it flagged statements (rc=8 for an
     # undefined operation code), so "the .o exists" is NOT success: a missing
     # macro silently drops the instruction and ships a wrong object.  That is
@@ -241,6 +362,11 @@ def defines_main(ofile):
 
 
 def cmd_build():
+    if TARGET == "cms":
+        why = check_cms_toolchain()
+        if why:
+            print(f"[libc] {why}")
+            return 1
     os.makedirs(BUILD, exist_ok=True)
     odir = f"{BUILD}/obj"; os.makedirs(odir, exist_ok=True)
     # 1. compile every .c -> .s, collect them + the hand-written .asm
@@ -255,7 +381,7 @@ def cmd_build():
     # list of .s come out as a serial build gives them; every failure is
     # reported, not only the first.
     def comp(c):
-        s = c[:-2] + ".s"
+        s = gen_s(c)
         extra = [f'-DLIBC370_REV="{rev}"'] if os.path.basename(c) == VER_C else ()
         w = []
         return (s, compile_c(c, s, extra, w), w)
@@ -273,7 +399,9 @@ def cmd_build():
             print("  " + f)
         return 1
     asms = sources(".asm")
-    print(f"[libc] {len(srcs)} .s + {len(asms)} .asm")
+    print(f"[libc] target {TARGET}: {len(srcs)} .s + {len(asms)} .asm")
+    if TARGET == "cms":
+        print("[libc] " + cmsinv.summary(sources(".c") + asms))
     if warns:
         print(f"[libc] {len(warns)} compiler warning(s):")
         for w in warns:
@@ -322,6 +450,12 @@ def cmd_build():
         print("[libc] ar370 failed:", r.stderr); return 1
     nmem = sum(1 for l in run([AR370, "t", libc]).stdout.splitlines() if l.strip().endswith("bytes"))
     print(f"[libc] OK -> {libc} ({nmem} members, {os.path.getsize(libc)} bytes, {OPT})")
+    if TARGET == "cms":
+        # what the archive still asks of the CMS layer; not an error until the
+        # layer is written (#791 to #793), but never silent
+        open_ = cmsinv.unresolved(objs)
+        print(f"[libc] cms: {len(open_)} external reference(s) no member of the "
+              f"archive defines; sdk/cmsinv.py unresolved lists them")
     return 0
 
 
@@ -330,15 +464,16 @@ def cmd_build():
 HDR_MANIFEST = "include-files.txt"
 
 
-def shipped_headers():
-    """The headers of this tree, relative to include/, sorted."""
+def shipped_headers(target=None):
+    """The headers of this tree that the target ships, relative to include/,
+    sorted.  cms ships the portable ones (sdk/headermap.py ships())."""
     src_inc = f"{ROOT}/include"
     out = []
     for d, _, files in os.walk(src_inc):
         for f in files:
             if f.endswith(".h"):
                 out.append(os.path.relpath(os.path.join(d, f), src_inc))
-    return sorted(out)
+    return sorted(h for h in out if headermap.ships(h, target or TARGET))
 
 
 def copy_headers(inc):
@@ -381,7 +516,7 @@ def known_headers():
     wrote no manifest (before #636): this tree's, the 1.x and 2.x header
     names of sdk/headermap.tsv, and the headers sdk/names-1.x.tsv and
     sdk/names.tsv name."""
-    names = set(shipped_headers())
+    names = set(shipped_headers("mvs"))
     names |= tsv_headers(f"{ROOT}/sdk/headermap.tsv", (0, 1))
     names |= tsv_headers(f"{ROOT}/sdk/names-1.x.tsv", (1,))
     names |= tsv_headers(f"{ROOT}/sdk/names.tsv", (1,))
@@ -407,22 +542,27 @@ def remove_headers(inc, names):
 
 
 def stage(inc, lib, mac):
-    """Copy headers, libc.a and macros into three directories.
+    """Copy headers, libc.a and macros into three directories; for cms, the
+    headers and libc.a into two (mac is None: CMS has no macros of libc370's
+    to install).
     Copies only, never deletes: shared by install (into the sysroot) and by
     sdk/package.py (into a staging tree, #326)."""
     libc = f"{BUILD}/libc.a"
     if not os.path.exists(libc):
         print("[stage] build first (no", libc + ")"); return None
     for d in (inc, lib, mac):
-        os.makedirs(d, exist_ok=True)
+        if d:
+            os.makedirs(d, exist_ok=True)
     n = copy_headers(inc)
     # the list of them, for the next install (#636); share/ goes into the
     # tarball and the packages as well
-    share = os.path.join(os.path.dirname(mac), "share", "libc370")
+    share = os.path.join(os.path.dirname(mac or inc), "share", "libc370")
     os.makedirs(share, exist_ok=True)
     shutil.copy(write_manifest(), share)
     # libc.a, with the C startup @@CRT0 in it
     shutil.copy(libc, f"{lib}/libc.a")
+    if TARGET == "cms":
+        return n, 0
     # assembler macros: hasp/ (the JES2 mappings) and maclib/ (libc370's own)
     # -> one dir as370 finds by default (<exedir>/../macros).  The IBM macros
     # are maclib370's, in <sysroot>/maclib370/mvs/macros (#494, #785).
@@ -443,9 +583,13 @@ def cmd_stage(prefix):
     """Stage <prefix>/{include,lib,macros} - the sysroot's layout, anywhere."""
     if os.path.exists(prefix) and os.listdir(prefix):
         print(f"[stage] {prefix} is not empty"); return 1
-    r = stage(f"{prefix}/include", f"{prefix}/lib", f"{prefix}/macros")
+    r = stage(f"{prefix}/include", f"{prefix}/lib",
+              f"{prefix}/macros" if TARGET == "mvs" else None)
     if r is None:
         return 1
+    if TARGET == "cms":
+        print(f"[stage] cms: {r[0]} headers, libc.a -> {prefix}")
+        return 0
     print(f"[stage] {r[0]} headers, libc.a, {r[1]} macro files -> {prefix}")
     return 0
 
@@ -462,7 +606,7 @@ def install_into(inc, lib, mac):
     the previous install wrote into share/libc370/include-files.txt; before
     that list existed, every header name libc370 has shipped stands in.
     -> (headers, removed, kept, macro files)."""
-    manifest = os.path.join(os.path.dirname(mac), "share", "libc370", HDR_MANIFEST)
+    manifest = os.path.join(os.path.dirname(mac or inc), "share", "libc370", HDR_MANIFEST)
     if os.path.isfile(manifest):
         old = {l.strip() for l in open(manifest, encoding="utf-8")
                if l.strip() and not l.startswith("#")}
@@ -474,7 +618,29 @@ def install_into(inc, lib, mac):
     return n, removed, kept, m
 
 
+def cmd_install_cms():
+    """install --target cms: <sysroot>/cms/include and <sysroot>/cms/lib (#790),
+    beside the MVS tree, the way cc370 keeps libcc370rt.a for CMS there.  The
+    CMS headers of an earlier install go first, by the manifest it wrote."""
+    triple, inc, lib = sysroot()
+    base = os.path.dirname(inc)
+    if os.path.basename(inc) != "include" or os.path.basename(base) != triple:
+        print(f"[install] refusing to touch {inc}: not <prefix>/{triple}/include")
+        return 1
+    if not os.path.exists(f"{BUILD}/libc.a"):
+        print("[install] build first (no", f"{BUILD}/libc.a" + ")"); return 1
+    cinc, clib = os.path.join(base, "cms", "include"), os.path.join(base, "cms", "lib")
+    n, stale, kept, _ = install_into(cinc, clib, None)
+    print(f"[install] target {triple}, cms")
+    print(f"[install] {n} headers -> {cinc} ({stale} libc370 headers of the"
+          f" previous install removed, {kept} other files kept)")
+    print(f"[install] libc.a -> {clib}")
+    return 0
+
+
 def cmd_install():
+    if TARGET == "cms":
+        return cmd_install_cms()
     triple, inc, lib = sysroot()
     # macros go in the sysroot beside include/lib; as370's real binary lives in
     # <sysroot>/bin, so its default macro path <exedir>/../macros resolves here.
@@ -530,24 +696,35 @@ def cmd_clean():
     the build would ignore it anyway).
     """
     n = 0
-    for c in sources(".c"):
-        s = c[:-2] + ".s"
-        if os.path.exists(s):
-            os.remove(s); n += 1
+    if TARGET == "mvs":         # the other targets keep their .s under BUILD
+        for c in sources(".c", everything=True):
+            s = c[:-2] + ".s"
+            if os.path.exists(s):
+                os.remove(s); n += 1
     shutil.rmtree(BUILD, ignore_errors=True)
     print(f"[clean] {n} generated .s removed, {BUILD} gone")
     return 0
 
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "all"
+    argv = sys.argv[1:]
+    if "--target" in argv:                  # --target NAME, or --target=NAME
+        i = argv.index("--target")
+        if i + 1 >= len(argv):
+            sys.exit("--target needs mvs or cms")
+        use_target(argv[i + 1])
+        del argv[i:i + 2]
+    for a in [a for a in argv if a.startswith("--target=")]:
+        use_target(a.split("=", 1)[1])
+        argv.remove(a)
+    cmd = argv[0] if argv else "all"
     rc = 0
     if cmd == "clean":
         sys.exit(cmd_clean())
     if cmd == "stage":
-        if len(sys.argv) != 3:
-            sys.exit("usage: python3 sdk/mklibc.py stage DIR")
-        sys.exit(cmd_stage(sys.argv[2]))
+        if len(argv) != 2:
+            sys.exit("usage: python3 sdk/mklibc.py stage DIR [--target mvs|cms]")
+        sys.exit(cmd_stage(argv[1]))
     if cmd in ("build", "all"):
         rc = cmd_build()
     if rc == 0 and cmd in ("install", "all"):

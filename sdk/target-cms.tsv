@@ -1,0 +1,94 @@
+# Core TUs the cms target does not build from src/ (#790).  One row per TU.
+#
+# The cms build takes every TU of src/ except src/mvs/ (MVS only) and src/cms/
+# (CMS only, added beside it).  The TUs below are core TUs, in the directories
+# both targets share, that call an MVS service themselves or are MVS's by
+# definition.  The build leaves them out: a file of the same stem under src/cms/
+# stands in for a "replace" row, nothing stands in for a "drop" row.
+#
+#   tu      stem of the source (the archive member), without .c or .asm
+#   action  replace | drop
+#   by      the libc370 issue that writes the replacement; - for drop
+#   reach   what reaches MVS
+#
+# A core TU that reaches MVS only through a seam (@@CRTGET, @@GRTGET, __flock,
+# wtof, __getm and __freem, __exit, getenv: the SEAMS of sdk/cmsinv.py) is not
+# here: it is built for both targets, and the CMS layer defines the seam.
+# Part of the list is measured on the objects, part is read from the source
+# (assembler, and TUs that are MVS's with no external to show for it); how
+# each was found is internals/cms-target.md.  `python3 sdk/cmsinv.py check`
+# fails when a core TU reaches an MVS service by an external and is not here.
+# tu	action	by	reach
+@@aclose	replace	#792	asm: BSAM/QSAM OPEN, CLOSE, READ, WRITE, NOTE, POINT and GETMAIN on a DCB (the __aopen contract of src/internal/bsam.h)
+@@adisc	replace	#792	asm: BSAM/QSAM OPEN, CLOSE, READ, WRITE, NOTE, POINT and GETMAIN on a DCB (the __aopen contract of src/internal/bsam.h)
+@@aline	replace	#792	asm: BSAM/QSAM OPEN, CLOSE, READ, WRITE, NOTE, POINT and GETMAIN on a DCB (the __aopen contract of src/internal/bsam.h)
+@@anote	replace	#792	asm: BSAM/QSAM OPEN, CLOSE, READ, WRITE, NOTE, POINT and GETMAIN on a DCB (the __aopen contract of src/internal/bsam.h)
+@@aopen	replace	#792	asm: BSAM/QSAM OPEN, CLOSE, READ, WRITE, NOTE, POINT and GETMAIN on a DCB (the __aopen contract of src/internal/bsam.h)
+@@apoint	replace	#792	asm: BSAM/QSAM OPEN, CLOSE, READ, WRITE, NOTE, POINT and GETMAIN on a DCB (the __aopen contract of src/internal/bsam.h)
+@@aread	replace	#792	asm: BSAM/QSAM OPEN, CLOSE, READ, WRITE, NOTE, POINT and GETMAIN on a DCB (the __aopen contract of src/internal/bsam.h)
+@@atrout	replace	#792	asm: BSAM/QSAM OPEN, CLOSE, READ, WRITE, NOTE, POINT and GETMAIN on a DCB (the __aopen contract of src/internal/bsam.h)
+@@awrite	replace	#792	asm: BSAM/QSAM OPEN, CLOSE, READ, WRITE, NOTE, POINT and GETMAIN on a DCB (the __aopen contract of src/internal/bsam.h)
+@@fgetc	replace	#792	inline asm: TGET, the TSO terminal read inside the shared buffer logic
+@@fflush	replace	#792	inline asm: TPUT, the TSO terminal write inside the shared buffer logic
+@@fildef	replace	#792	SVC 99 (@@SVC99)
+@@fdclr	replace	#792	SVC 99 unallocation (@@SVC99)
+@@fpfree	replace	#792	SVC 99 unallocation (@@SVC99, @@TX*)
+@@fpnew	replace	#792	SVC 99 allocation of a new data set (@@SVC99, @@TX*)
+@@fpold	replace	#792	SVC 99 allocation of an old data set (@@SVC99, @@TX*)
+@@fpshr	replace	#792	SVC 99 allocation, DISP=SHR (@@SVC99, @@TX*)
+@@fpstar	replace	#792	SVC 99 allocation of the terminal, TSO foreground (@@SVC99, @@TX*, @@PPAGET)
+@@fptmp	replace	#792	SVC 99 allocation of a temporary data set (@@SVC99, @@TX*)
+@@irallc	replace	#792	SVC 99 allocation of SYSOUT (@@SVC99, @@TX*)
+@@ddbusy	replace	#792	DD busy test through the DSAB (@@GTDSAB)
+@@dddum	replace	#792	DUMMY test through the DSAB (@@GTDSAB)
+@@fpopen	replace	#792	JFCB of the DD (@@RDJFCB), DD:, DSN and member syntax
+@@fpopn	replace	#792	TSO prefix for a data set name (@@GETPFX), DD:, DSN and member syntax
+@@fpswt	replace	#792	turns a DCB from input to output on the same DD (src/internal/bsam.h); semantic
+@@stdlz	replace	#792	opens the DDs SYSIN, SYSPRINT and SYSTERM (dd:, *) as the standard streams; semantic
+@@gtin	replace	#792	anchor of stdin, opened by @@stdlz; listed in the inventory of #790
+@@gtout	replace	#792	anchor of stdout, opened by @@stdlz; listed in the inventory of #790
+@@gterr	replace	#792	anchor of stderr, opened by @@stdlz; listed in the inventory of #790
+remove	replace	#792	PDS member delete (@@DELMEM) and IDCAMS DELETE
+rename	replace	#792	PDS member rename (@@RENMEM) and IDCAMS ALTER
+tmpnam	replace	#792	names a temporary data set, &&TMPnnnnn; semantic
+@@system	replace	#793	asm: ATTACH of a load module, EXTRACT of the PSCB, SVC 99 parameter lists
+setenv	replace	#793	environment loaded from the SYSENV DD (@@ENVLZ); listed in the inventory of #790
+unsetenv	replace	#793	environment loaded from the SYSENV DD (@@ENVLZ); listed in the inventory of #790
+putenv	replace	#793	environment loaded from the SYSENV DD (@@ENVLZ); listed in the inventory of #790
+@@gettz	replace	#793	asm: time zone from the CVT (CVTTZ)
+gettzoff	replace	#793	asm: time zone from the CVT (CVTTZ)
+sleep	drop	-	STIMER and a timed ECB (@@ECBTW); not in 3.0.0, unistd.h is not installed for CMS
+usleep	drop	-	STIMER and a timed ECB (@@ECBTW); not in 3.0.0, unistd.h is not installed for CMS
+@@dynrq	drop	-	dynalloc()/dynfree(): SVC 99 request blocks; not in 3.0.0, dynit.h is not installed for CMS
+dynalloc	drop	-	dynalloc()/dynfree(): SVC 99 request blocks; not in 3.0.0, dynit.h is not installed for CMS
+dynfree	drop	-	dynalloc()/dynfree(): SVC 99 request blocks; not in 3.0.0, dynit.h is not installed for CMS
+@@inaddr	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@inaton	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@inntoa	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@inntop	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@inpton	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@soadd	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@sodel	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@sofind	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@soupd	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75acce	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75bind	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75clos	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75conn	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75gabn	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75ghba	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75ghbn	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75init	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75ioct	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75list	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75pnam	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75recv	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75sele	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75selx	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75send	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75snam	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75sock	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+@@75vect	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+asc2ebc	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
+ebc2asc	drop	-	sockets (dyn75, the address tables of the socket layer); not in 3.0.0
