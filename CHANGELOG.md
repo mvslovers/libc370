@@ -24,6 +24,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   the CMS library. `<stdint.h>` now gives CMS the limits it gives MVS (`SIZE_MAX`,
   `PTRDIFF_MAX`, `SIG_ATOMIC_*`, `WCHAR_*`, `WINT_*`).
 
+- **stdio on CMS: files, the terminal, `remove()`, `rename()`, `tmpnam()` (#792).**
+  The CMS layer under `src/cms/stdio/` is the file system commands of CMS
+  (`STATE`, `RDBUF`, `WRBUF`, `FINIS`, `ERASE`, `RENAME`) and `RDTERM`/`WRTERM`
+  behind the same seam stdio has on MVS, so the core of stdio (buffers,
+  `fgets`, `printf`, `fseek`) is one source for both. `fopen()` takes
+  `"fn ft [fm [F|V [lrecl]]]"` and `"CONSOLE"`; an F record is filled to the
+  record length, a text line loses the blanks at its end on the way in, a
+  new file is V unless it says F. stdin, stdout and stderr are the terminal:
+  output in lines of at most 130 characters (a longer line is several), input
+  from the program stack and then the keyboard, in the case it was typed.
+  `internals/cms-stdio.md` has the measurements and the rules. Not in 3.0.0:
+  the `+` modes, `,record`, `tmpfile()`, the unit record devices.
+
 ### Changed
 - **`sdk/headermap.tsv` has a `systems` column** that says which build targets
   install a header (`mvs cms`, `mvs`, or `-`). The files that read it are

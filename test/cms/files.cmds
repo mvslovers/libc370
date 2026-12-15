@@ -1,0 +1,8 @@
+# files: the edges of fopen(), rename, remove and tmpnam on files of the A disk
+tfiles
+listfile file* data a ( label
+# the end of input on the terminal
+tfiles eof
+!type first typed line
+!type Second Typed Line
+!type <eof>

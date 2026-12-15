@@ -1,0 +1,94 @@
+> tfiles
+no name: ok
+no type: ok
+name too long: ok
+bad character: ok
+bad file mode: ok
+bad format: ok
+bad length: ok
+words after the length: ok
+printer: ok
+update: ok
+missing: ok
+missing, any disk: ok
+write in lower case: ok
+read without a file mode: ok
+read in upper case: ok
+write F 20: ok
+F 20, 43 and 5 characters: 4 lines <20,20,3,5>
+F 20 splits: ok
+write with empty lines: ok
+V, a, empty, b and blanks, empty: 4 lines <1,0,1,0>
+empty lines stay: ok
+append to V: ok
+V grew: ok
+append makes the file: ok
+append to F: ok
+F grew: ok
+rewrite F: ok
+rewrite is the file: ok
+open w: ok
+close empty: ok
+an empty file is no file: ok
+write 5000 to V: ok
+V, 5000 characters: 2 lines <4096,904>
+V default splits: ok
+write 5000 to V 6000: ok
+V 6000 does not: ok
+open wb V 100: ok
+fwrite 250: ok
+fclose wb: ok
+open rb: ok
+binary V 100: 250 bytes
+V 100 records join: ok
+write ten lines: ok
+open for seek: ok
+ten lines read: ok
+seek to line 7: ok
+seek back to line 2: ok
+seek forward to line 9: ok
+end of file: ok
+open twice: ok
+first reads l0: ok
+first reads l1: ok
+second reads l0: ok
+first reads l2: ok
+open w: ok
+read while written: ok
+close w: ok
+read after close: ok
+rename: ok
+old name gone: ok
+new name there: ok
+rename onto a file: ok
+rename of a missing file: ok
+rename with a format: ok
+remove: ok
+remove of a missing file: ok
+tmpnam: $TMP0001 $TMPFILE A1 | $TMP0002 $TMPFILE A1
+tmpnam names differ: ok
+tmpnam is not a file: ok
+tmpnam can be written: ok
+tmpnam can be removed: ok
+write on a read-only disk: ok
+read on a read-only disk: ok
+open many: ok
+close many: ok
+3000 lines back: ok
+open FILEU: ok
+files ok
+Ready;
+> listfile file* data a ( label
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+FILEV    DATA     A1  V     4      5      1  <date>   <time>  MNT191
+FILEF    DATA     A1  F    20      4      1  <date>   <time>  MNT191
+FILEU    DATA     A1  F    10      1      1  <date>   <time>  MNT191
+Ready;
+> tfiles eof
+> first typed line
+line 1: <first typed line>
+> Second Typed Line
+line 2: <Second Typed Line>
+> <eof>
+end of input after 2 lines, feof 1
+Ready;
