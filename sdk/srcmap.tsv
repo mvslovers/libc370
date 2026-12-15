@@ -818,3 +818,22 @@ src/dynit/dynfree.c	src/dynit/dynfree.c	new after 2.23.0 (#52): dynfree() of <dy
 src/dynit/dynreq.h	src/dynit/dynreq.h	area-local private header, new after 2.23.0 (#52): the request of <dynit.h>
 src/internal/tskey.h	src/internal/tskey.h	shared private header, new after 2.24.0 (#693): the task's own PSW key for state the library creates on first use
 src/internal/vsopen.h	src/internal/vsopen.h	shared private header, new after 2.24.1 (#623): the body of __vsopen() with a call before OPEN, for __vsopenx()
+src/cms/stdio/cmsio.h	src/cms/stdio/cmsio.h	area-local private header, new in 3.0.0 (#792): the FSCB, the CMS handle and the return codes of the file system commands
+src/cms/stdio/@@fssvc.asm	src/cms/stdio/@@fssvc.asm	new in 3.0.0 (#792): __fssvc(): one CMS command through SVC 202 (the FSCB of the file system commands, the plist of RENAME)
+src/cms/stdio/@@rdterm.asm	src/cms/stdio/@@rdterm.asm	new in 3.0.0 (#792): __rdterm(): one line from the stack or the terminal, RDTERM EDIT=NO
+src/cms/stdio/@@cmsid.c	src/cms/stdio/@@cmsid.c	new in 3.0.0 (#792): a CMS file name as fopen() takes it: fn ft [fm [F|V [lrecl]]], CONSOLE
+src/cms/stdio/@@cmscmd.c	src/cms/stdio/@@cmscmd.c	new in 3.0.0 (#792): the file system commands as stdio uses them: command, file id, STATE, errno of a return code
+src/cms/stdio/@@aopen.c	src/cms/stdio/@@aopen.c	new in 3.0.0 (#792): __aopen() of the CMS layer: STATE, ERASE for "w", the handle; the terminal
+src/cms/stdio/@@aread.c	src/cms/stdio/@@aread.c	new in 3.0.0 (#792): __aread() of the CMS layer: RDBUF by record number, blanks off a text record; a line of the stack or the keyboard
+src/cms/stdio/@@awrite.c	src/cms/stdio/@@awrite.c	new in 3.0.0 (#792): __awrite() of the CMS layer: WRBUF by record number, F filled to LRECL; the terminal in lines of 130
+src/cms/stdio/@@aclose.c	src/cms/stdio/@@aclose.c	new in 3.0.0 (#792): __aclose() of the CMS layer: FINIS
+src/cms/stdio/@@fpopen.c	src/cms/stdio/@@fpopen.c	new in 3.0.0 (#792): __fpopen() of the CMS layer: the stream of a file or the terminal
+src/cms/stdio/@@fpopn.c	src/cms/stdio/@@fpopn.c	new in 3.0.0 (#792): __fpopn() of the CMS layer: the name, the mode, the FILE
+src/cms/stdio/fopen.c	src/cms/stdio/fopen.c	new in 3.0.0 (#792): fopen() of the CMS layer
+src/cms/stdio/@@fpswt.c	src/cms/stdio/@@fpswt.c	new in 3.0.0 (#792): __fpswt() and __fpupc() of the CMS layer: no "+" streams in 3.0.0
+src/cms/stdio/@@fpfree.c	src/cms/stdio/@@fpfree.c	new in 3.0.0 (#792): __fpfree() of the CMS layer: no DD to free
+src/cms/stdio/@@flock.c	src/cms/stdio/@@flock.c	new in 3.0.0 (#792): __flock() of the CMS layer: one task, no lock
+src/cms/stdio/@@stdlz.c	src/cms/stdio/@@stdlz.c	new in 3.0.0 (#792): __stdlz() of the CMS layer: the standard streams are the terminal
+src/cms/stdio/tmpnam.c	src/cms/stdio/tmpnam.c	new in 3.0.0 (#792): tmpnam() of the CMS layer: $TMPnnnn $TMPFILE A1
+src/cms/stdio/remove.c	src/cms/stdio/remove.c	new in 3.0.0 (#792): remove() of the CMS layer: ERASE
+src/cms/stdio/rename.c	src/cms/stdio/rename.c	new in 3.0.0 (#792): rename() of the CMS layer: RENAME

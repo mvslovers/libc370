@@ -5,8 +5,10 @@
 #include <errno.h>
 #include <stddef.h>
 #include "src/internal/bsam.h"
+#ifndef __CMS__
 #include <ibm/mvs/dcbd.h>
 #include <ibm/mvs/ihadecb.h>
+#endif
 
 #define begwrite(fp, len)   (lenwrite = (len), dptr = (fp)->asmbuf)
 #define finwrite(fp)        (__awrite((fp)->dcb, &dptr, &lenwrite))
@@ -15,7 +17,9 @@ static int flushrec(FILE *fp, int newline);
 static int updrec(FILE *fp);
 static int fixflush(FILE *fp, int fill);
 static int varflush(FILE *fp);
+#ifndef __CMS__
 static int tso_putline(char *buf, unsigned len);
+#endif
 
 /* __fflush() - write what is pending; with nothing pending, write nothing.
    This is what fflush(), fclose(), fseek() and freopen() need. */
@@ -40,7 +44,9 @@ __asm__("\n&FUNC    SETC 'flushrec'");
 static int
 flushrec(FILE *fp, int newline)
 {
+#ifndef __CMS__
 	DCB				*dcb 	= fp->dcb;
+#endif
     int             err     = 0;
     int             fill;
 
@@ -73,7 +79,9 @@ flushrec(FILE *fp, int newline)
         goto reset;
     }
 
-	/* This is new code to support TSO terminals */
+#ifndef __CMS__
+	/* This is new code to support TSO terminals.  On CMS the terminal is
+	   a handle like any other: __awrite() types the record. */
 	if (!(fp->xflags & (_FILE_XFLAG_PUTLINE | _FILE_XFLAG_GETLINE))
         && dcb->dcbdevt == DCBDVTRM) {
 		/* DCB refers to terminal */
@@ -85,6 +93,7 @@ flushrec(FILE *fp, int newline)
 		err = tso_putline(fp->buf, len);
 		goto reset;
 	}
+#endif
 
 
     switch(fp->recfm & _FILE_RECFM_TYPE) {
@@ -269,6 +278,7 @@ varflush(FILE *fp)
     return err;
 }
 
+#ifndef __CMS__
 static int
 tso_putline(char *buf, unsigned len)
 {
@@ -301,3 +311,4 @@ quit:
 	// wtof("%s: exit rc=%d", __func__, 0);
 	return 0;
 }
+#endif /* __CMS__ */
