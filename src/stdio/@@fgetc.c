@@ -7,15 +7,19 @@
 #include <errno.h>
 #include <stddef.h>
 #include "src/internal/bsam.h"
+#ifndef __CMS__
 #include <ibm/mvs/dcbd.h>
 #include <ibm/mvs/ihadecb.h>
 
 static unsigned char *tso_getline(unsigned char *buf, size_t len);
+#endif
 
 int
 __fgetc(FILE *fp)
 {
+#ifndef __CMS__
 	DCB				*dcb = fp->dcb;
+#endif
     int             c   = EOF;
     size_t          lenread;
     size_t          read;
@@ -57,7 +61,10 @@ __fgetc(FILE *fp)
 
     if (fp->upto < fp->endbuf) goto dogetc;
 
-	/* This is new code to support TSO terminals */
+#ifndef __CMS__
+	/* This is new code to support TSO terminals.  On CMS the terminal is
+	   a handle like any other: __aread() takes a line of the stack or the
+	   keyboard. */
 	if (!(fp->xflags & (_FILE_XFLAG_PUTLINE | _FILE_XFLAG_GETLINE))
         && dcb->dcbdevt == DCBDVTRM) {
 		dptr = tso_getline(fp->asmbuf, fp->lrecl-1);
@@ -74,6 +81,7 @@ __fgetc(FILE *fp)
 		if (strcmp(dptr, "<EOF>")==0) goto quit;
 		goto success;
 	}
+#endif
 
 	/* a record overwritten in place goes back before the next is read:
 	   __awrite() replaces the record __aread() returned last (#189) */
@@ -117,7 +125,9 @@ __fgetc(FILE *fp)
 		}
 	} while (read < 0);
 
+#ifndef __CMS__
 success:
+#endif
     /* successful read of dataset */
     if (read > 0) {
         if (!(fp->flags & _FILE_FLAG_BINARY)) {
@@ -153,6 +163,7 @@ quit:
     return c;
 }
 
+#ifndef __CMS__
 static unsigned char *
 tso_getline(unsigned char *buf, size_t len)
 {
@@ -203,3 +214,4 @@ tso_getline(unsigned char *buf, size_t len)
 quit:
 	return buf;
 }
+#endif /* __CMS__ */
