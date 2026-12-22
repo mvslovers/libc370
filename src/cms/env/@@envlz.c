@@ -12,4 +12,5 @@
 void
 __envlz(void)
 {
+    /* nothing to load: the array is empty until a program fills it */
 }

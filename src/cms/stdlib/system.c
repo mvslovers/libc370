@@ -71,11 +71,9 @@ wordend(const char *s)
 static void
 token(char *tok, const char *word, size_t len)
 {
-    size_t i;
-
     memset(tok, ' ', TOKLEN);
     if (len > TOKLEN) len = TOKLEN;
-    for (i = 0; i < len; i++) {
+    for (size_t i = 0; i < len; i++) {
         tok[i] = (char)toupper((unsigned char)word[i]);
     }
 }
