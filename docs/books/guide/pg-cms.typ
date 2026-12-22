@@ -223,8 +223,8 @@ call as a function from REXX gives each argument of the call as one #cmd("argv")
 element, whatever it contains. Any other call gives the tokens of the parameter
 list, which CMS has made upper case and cut to eight characters.
 
-At most 100 words (the command name included) and 1024 characters of text are
-passed. The first word that does not fit ends #cmd("argv"), and nothing says so.
+At most 100 words (the command name included) are passed, and the words and
+the null character that ends each of them take 1024 bytes together. The first word that does not fit ends #cmd("argv"), and nothing says so.
 A command typed at the terminal is at most 130 characters long, so only a function
 call or a command from an EXEC can reach the limit.
 

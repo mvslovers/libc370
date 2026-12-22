@@ -115,7 +115,7 @@ list of core TUs that reach an MVS service are `internals/cms-target.md`.)
 with it a first drawing of the seam. `src/cms/` defines again, for CMS, the
 names `src/mvs/` defines: the run-time anchors (`@@CRTGET`, `@@GRTGET`,
 `@@PPAGET`, `@@WSAGET`), storage (`@@GETM`, `@@FREEM`), exit (`@@EXIT`), the
-console (`WTO`, `WTOF`), the lock (`@@LK`, `@@LKUNLK`), `@@ISSUP` and the
+console (`WTO`, `WTOF`), the lock (`@@LK`, `@@LKUNLK`) and the
 environment (`GETENV`, `@@ENVLZ`, `@@FINDEN`); stdio is shared over the
 `__aopen()` family of `src/internal/bsam.h`. A core TU that reaches MVS only
 through one of these names is the same TU in both archives. The core TUs that

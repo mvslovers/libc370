@@ -104,7 +104,7 @@ targets. A seam is a name `src/mvs/` defines and `src/cms/` defines again:
 | `exit` | `@@EXIT` | #791: return to CMS with the return code in R15 |
 | `wto` | `WTO`, `WTOF`, `@@WF*`, `@@WTOTB` | #791: the console |
 | `lock` | `@@LK`, `@@LKUNLK` | #792: one task, no lock |
-| `apf` | `@@ISSUP` | #792: not supervisor state |
+| `apf` | `@@ISSUP` | not defined on CMS: no TU of the cms archive calls it |
 | `env` | `GETENV`, `@@ENVLZ`, `@@FINDEN` | #793: the array in the GRT, nothing loaded (`src/cms/env/`); `setenv`, `putenv` and `unsetenv` are the same TUs for both |
 
 `python3 sdk/cmsinv.py unresolved` lists every external the cms archive still
