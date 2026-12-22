@@ -22,8 +22,12 @@ __cmstz(void)
     CPID    id;
     int     zone;
 
+    /* CP stores at most 40 bytes, the zone word the last of them.  A VM/370
+       without the extended identification (APAR HRC700DK) stores less, and
+       what it leaves unstored in buf is not CP's: the system is then taken to
+       be on GMT, the zone 0. */
     memset(&id, 0, sizeof(id));
-    __diag0(id.b, sizeof(id.b));
+    if (__diag0(id.b, sizeof(id.b)) > 0) return 0;
     memcpy(&zone, id.b + ZONE_OFFSET, sizeof(zone));
     return zone;
 }

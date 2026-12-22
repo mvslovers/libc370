@@ -79,9 +79,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     takes it when there is no `TZ` (on MVS it reads `CVTTZ`; that block is
     `#ifndef __CMS__`). `__gettz()` gives it in the units of `CVTTZ`.
   - `system()` runs a CMS command through SVC 202: a PLIST of upper-case
-    8-character tokens and an EPLIST that points into the string as written,
-    call type X'01'. The value is R15: 0, the command's code, -3 for a command
-    CMS does not know; -1 for an empty string or more than 100 words
+    8-character tokens (`(` and `)` a token of their own each, as at the
+    terminal) and an EPLIST that points into the string as written, call type
+    X'01'. The value is R15: 0, the command's code, -3 for a command CMS does
+    not know; -1 for an empty string (`EINVAL`) or more than 100 words
     (`E2BIG`). `system(NULL)` is nonzero. A CP command is written in upper case.
   - `getenv()`, `setenv()`, `putenv()` and `unsetenv()` work on the array in the
     GRT, empty at the start; nothing is loaded from a file (`GLOBALV` later).

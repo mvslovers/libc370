@@ -6,8 +6,9 @@
 **
 **   PLIST   8-byte tokens, blank padded and upper case, ended by 8 bytes
 **           of X'FF': the command, then one token for each word of the
-**           arguments.  A word over 8 characters is cut to 8 and "(" is
-**           a token of its own, as CMS's own scanner makes them.
+**           arguments.  A word over 8 characters is cut to 8; "(" and
+**           ")" are a token of their own each, as CMS's own scanner
+**           makes them.
 **   EPLIST  four words: A(the command line), A(the first byte of the
 **           argument text), A(the byte after it), 0.  The three addresses
 **           point into the caller's string, which is the command line:
@@ -21,8 +22,9 @@
 **
 ** The value is R15 of the SVC: 0, the code of the command, or CMS's own,
 ** -3 for a command it does not know.  -1 is a command that could not be
-** started: an empty string, or more words than the list takes (errno is
-** E2BIG).  system(NULL) is nonzero: there is a command processor.
+** started: an empty string (errno is EINVAL), or more words than the list
+** takes (errno is E2BIG).  system(NULL) is nonzero: there is a command
+** processor.
 */
 #include <ctype.h>
 #include <errno.h>
@@ -48,13 +50,19 @@ typedef union plist {
     char        tok[(MAXTOK + 1) * TOKLEN];
 } PLIST;
 
-/* the end of the word that starts at s: a blank, "(" or the end of the
-   string.  "(" is a word of its own, one character long. */
+/* the end of the word that starts at s: a blank, "(", ")" or the end of the
+   string.  "(" and ")" are words of their own, one character long. */
+static int
+delimiter(char c)
+{
+    return c == '(' || c == ')';
+}
+
 static const char *
 wordend(const char *s)
 {
-    if (*s == '(') return s + 1;
-    while (*s != '\0' && *s != ' ' && *s != '(') s++;
+    if (delimiter(*s)) return s + 1;
+    while (*s != '\0' && *s != ' ' && !delimiter(*s)) s++;
     return s;
 }
 
@@ -86,7 +94,10 @@ system(const char *string)
 
     s = string;
     while (*s == ' ') s++;
-    if (*s == '\0') return -1;
+    if (*s == '\0') {
+        errno = EINVAL;
+        return -1;
+    }
 
     eplist.command = s;                 /* the line: the name, then the rest */
     e = wordend(s);

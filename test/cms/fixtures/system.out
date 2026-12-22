@@ -10,6 +10,8 @@ NOSUCHCMD returned -3
 STATE NOSUCH FILE returned 28
 Invalid option: SEARCH specified.
 a bad option returned 24
+TSYSTEM
+an option in parentheses returned 0
 MNT191  191  A    R/W
 CMSDSK  190  S    R/O
 MNT19C  19C  T    R/W
@@ -23,6 +25,7 @@ MNT29D  19D  U/S  R/O
 MNT19E  19E  Y/S  R/O
 blanks returned 0
 empty returned -1
+errno is EINVAL
 blank returned -1
 <time>
 MSG FROM MAINTC  :  Hello World, Mixed Case

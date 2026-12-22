@@ -24,11 +24,17 @@ int main(void)
     run("STATE NOSUCH FILE", "STATE NOSUCH FILE A");
     run("a bad option", "query search (nosuchoption");
 
+    /* "(" and ")" are each a token of their own: the option reaches the
+       command as FNAME, not as "FNAME)" */
+    run("an option in parentheses", "listfile tsystem module a (fname)");
+
     /* the command is read as the terminal reads it: upper or lower case,
        blanks in front, between and behind */
     run("lower case", "query search");
     run("blanks", "   Query    SEARCH   ");
+    errno = 0;
     run("empty", "");
+    printf("errno is %s\n", errno == EINVAL ? "EINVAL" : "something else");
     run("blank", "    ");
 
     /* the argument text reaches the command as it was written: CP takes

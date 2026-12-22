@@ -27,12 +27,19 @@ seconds east of GMT, negative to the west.  `as370` does not know `DIAG`, so
 the instruction is built by hand, `X'83'`, the two registers, base and
 displacement 0.  CP stores a doubleword at a time; the buffer is a doubleword
 on the stack.  The value is whole seconds, so a zone with minutes is exact (the
-`CVTTZ` of MVS is in units of 1.048576 seconds and needs rounding).
+`CVTTZ` of MVS is in units of 1.048576 seconds and needs rounding).  What the
+instruction leaves in Ry is the count of bytes of the buffer it did not store,
+not the count it stored: len 8, 32, 36 and 40 give 0, len 48 gives 8, len 56
+gives 16, len 64 gives 24 and len 128 gives 88, and no byte past +39 is
+changed.  `__diag0()` returns that count; `__cmstz()` asks for 40 bytes
+and takes the zone as 0 when the result is above 0, as GCCLIB's `@@ZONE` does,
+which is the case of a VM/370 without the extended identification (APAR
+HRC700DK).
 `__gettz()` (`@@gettz.c`) gives it in those units, as the MVS routine does, for
 a caller that has one.  `gettzoff()` of MVS (`CVTTZ` rounded to a minute, not
 declared in any header, not called) is left out of the CMS archive.
 
-Measured on the guest: `DIAGNOSE X'00'` stores 56 bytes, the system name
+Measured on the guest: `DIAGNOSE X'00'` stores 40 bytes, the system name
 `VM/370` first and the user id (`MAINTC`) at +16; the word at +32 is 0, which
 is the zone of this guest (GMT).  `localtime()` agrees with `CP QUERY TIME`
 (`test/cms/time`), `mktime(localtime(t)) == t`.  **Not measured:** a zone other
@@ -50,13 +57,13 @@ The command line, as CMS wants it (`internals/vm-cms.md` of cc370, section 7):
 
 | | what | made of |
 |---|---|---|
-| R1 | A(PLIST), X'01' in the high byte | one 8-byte token for each word: upper case, blank padded, cut at 8, `(` a token of its own; ended by 8 bytes of X'FF'. At most 100 tokens. |
+| R1 | A(PLIST), X'01' in the high byte | one 8-byte token for each word: upper case, blank padded, cut at 8, `(` and `)` a token of their own each; ended by 8 bytes of X'FF'. At most 100 tokens. |
 | R0 | A(EPLIST), four words | A(the command line), A(the first byte of the arguments), A(the byte after them), 0. All three point into the caller's string, so the name and the text are one buffer, as the terminal's are. The text is as written. |
 
 The value is R15: 0, the command's own code, or CMS's, -3 for a command it does
 not know (`NOSUCHCMD`, and a name over eight characters is cut to eight).  -1
-is a command that could not be started: an empty string or one of blanks, or
-more than 100 words (`errno` is `E2BIG`).  The address after the `SVC` is the
+is a command that could not be started: an empty string or one of blanks
+(`errno` is `EINVAL`), or more than 100 words (`errno` is `E2BIG`).  The address after the `SVC` is the
 error return and is the next instruction (`@@svc202.asm`), so the code is the
 same on both paths.
 
