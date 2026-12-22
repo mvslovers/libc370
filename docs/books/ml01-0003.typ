@@ -21,7 +21,8 @@
     Comments on this book may be addressed to the issue tracker of
     the mvslovers/libc370 repository on GitHub.
 
-    © Copyright Mike Großmann 2026. All rights reserved.
+    © Copyright Mike Großmann 2026. This book is part of LIBC/370 and is
+    distributed under the BSD 2-Clause License.
   ],
 )
 
