@@ -1,0 +1,5 @@
+&CONTROL OFF
+&STACK first line
+&STACK Second Line, Mixed Case
+&STACK //
+TLINES

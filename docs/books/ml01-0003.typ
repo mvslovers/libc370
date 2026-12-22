@@ -45,6 +45,10 @@ LIBC/370 is built with, and only with, the CC/370 (cc370) toolchain. Every heade
 checks the compiler: compiled with a CC/370 older than 1.6.0 it stops with
 #cmd("#error \"libc370 needs cc370 1.6.0 or later\"").
 
+From 3.0.0 the library is built for a second system, VM/370 CMS, from the same
+source, and Chapter 14 describes that target. The rest of the book is about
+MVS.
+
 == Who Should Use This Book
 
 This book is for programmers who write C programs that run on MVS 3.8j. It
@@ -67,6 +71,7 @@ data sets, DD statements, job steps and load modules.
   [Chapter 11], [“Programs under TSO and ISPF”.],
   [Chapter 12], [“Calling Between C and Assembler”.],
   [Chapter 13], [“Porting Programs to MVS”.],
+  [Chapter 14], [“Programs for CMS”.],
   [Appendix A], [“Migrating from crent370 and LIBC/370 1.x”.],
 )
 
@@ -95,6 +100,7 @@ data sets, DD statements, job steps and load modules.
 #part("pg-tso.html", include "guide/pg-tso.typ")
 #part("pg-asm.html", include "guide/pg-asm.typ")
 #part("pg-porting.html", include "guide/pg-porting.typ")
+#part("pg-cms.html", include "guide/pg-cms.typ")
 
 #show: appendices
 #part("pg-migrate.html", include "guide/pg-migrate.typ")

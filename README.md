@@ -157,9 +157,12 @@ make install-cms    # build into build/cms and install <sysroot>/cms/{include,li
 
 `<sysroot>/cms/include` holds the ISO and portable headers, `<sysroot>/cms/lib/libc.a`
 the library. The MVS library is unchanged by it. What the CMS build takes from
-`src/` and what it leaves out: `internals/cms-target.md`. The CMS layer itself
-(`src/cms/`) is under way: until it is complete, a program cannot be linked
-against this library yet.
+`src/` and what it leaves out: `internals/cms-target.md`. The CMS layer
+(`src/cms/`: start-up, storage, files and the terminal, time zone, `system()`,
+the environment) is complete for 3.0.0; a program built with `cc370 -mcms` links
+against it and runs on CMS as a `MODULE`. Chapter 14 of the *LIBC/370 Programmer's
+Guide* (ML01-0003, `docs/books/`) describes it for a programmer, including what
+is not in 3.0.0.
 
 ## Layout
 

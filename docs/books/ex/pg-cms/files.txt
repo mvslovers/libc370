@@ -1,0 +1,24 @@
+> tfiles
+notes: <first line>
+notes: <second line, a little longer>
+nosuch: No such file or directory
+long name: File name too long
+printer: No such device
+r+: Invalid argument
+tmpnam: <TMP0001 TMP>
+rename: 0
+remove: 0
+remove again: -1, No such file or directory
+Ready;
+> listfile notes data a ( label
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+NOTES    DATA     A1  F    40      2      1  12/22/26   15:18  MNT191
+Ready;
+> listfile log data a ( label
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+LOG      DATA     A1  V     3      2      1  12/22/26   15:18  MNT191
+Ready;
+> type notes data a
+first line
+second line, a little longer
+Ready;

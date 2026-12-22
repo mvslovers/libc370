@@ -174,6 +174,10 @@ was chosen:
     instead.],
 )
 
+These are the directories for MVS. Since 3.0.0 the library can also be installed
+for CMS, into #cmd("cc370/cms/include") and #cmd("cc370/cms/lib") beside them
+(@pg-cms-install); a program built for MVS does not look there.
+
 #idx("-I option", "and libc370 headers")
 A program needs no option to find any of this. The compiler searches
 #cmd("cc370/include") for #cmd("#include <...>") after the directories

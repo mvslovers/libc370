@@ -1,0 +1,10 @@
+> tcmd
+MNT191  191  A    R/W
+CMSDSK  190  S    R/O
+MNT19C  19C  T    R/W
+MNT29D  19D  U/S  R/O
+MNT19E  19E  Y/S  R/O
+system("QUERY SEARCH") = 0
+system("STATE NOSUCH FILE A") = 28
+system("NOSUCHCMD") = -3
+Ready;
