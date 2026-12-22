@@ -858,3 +858,12 @@ src/cms/stdio/@@stdlz.c	src/cms/stdio/@@stdlz.c	new in 3.0.0 (#792): __stdlz() o
 src/cms/stdio/tmpnam.c	src/cms/stdio/tmpnam.c	new in 3.0.0 (#792): tmpnam() of the CMS layer: TMPnnnn TMP
 src/cms/stdio/remove.c	src/cms/stdio/remove.c	new in 3.0.0 (#792): remove() of the CMS layer: ERASE
 src/cms/stdio/rename.c	src/cms/stdio/rename.c	new in 3.0.0 (#792): rename() of the CMS layer: RENAME
+src/cms/env/getenv.c	src/cms/env/getenv.c	new in 3.0.0 (#793): getenv() of the CMS layer: the MVS one, taken over by include (the GRT's array, nothing loaded)
+src/cms/env/@@finden.c	src/cms/env/@@finden.c	new in 3.0.0 (#793): __findenv() of the CMS layer: the MVS one, taken over by include
+src/cms/env/@@envlz.c	src/cms/env/@@envlz.c	new in 3.0.0 (#793): __envlz() of the CMS layer: nothing to load, the environment is the array in the GRT
+src/cms/time/@@diag0.asm	src/cms/time/@@diag0.asm	new in 3.0.0 (#793): __diag0(): DIAGNOSE X'00', the extended identification of CP
+src/cms/time/@@cmstz.c	src/cms/time/@@cmstz.c	new in 3.0.0 (#793): __cmstz(): the time zone of the system, the word at +32 of the identification, seconds east of GMT
+src/cms/time/@@gettz.c	src/cms/time/@@gettz.c	new in 3.0.0 (#793): __gettz() of the CMS layer: the zone in the units of CVTTZ, from __cmstz()
+src/cms/stdlib/@@svc202.asm	src/cms/stdlib/@@svc202.asm	new in 3.0.0 (#793): __svc202(): a CMS command through SVC 202 with PLIST, EPLIST and call type
+src/cms/stdlib/system.c	src/cms/stdlib/system.c	new in 3.0.0 (#793): system() of the CMS layer: the string made a PLIST and an EPLIST, SVC 202, R15
+src/internal/cmstz.h	src/internal/cmstz.h	area-local private header, new in 3.0.0 (#793): __diag0() and __cmstz()

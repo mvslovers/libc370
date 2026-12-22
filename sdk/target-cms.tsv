@@ -50,12 +50,10 @@ fopen	replace	#792	calls __fpopn() with the handlers of MVS names: TSO streams, 
 @@flock	replace	#792	reads the TCB tree (PSATOLD) to see whether another task can reach the stream
 @@fpget	drop	-	"*GETLINE": GETLINE of the TSO terminal monitor program; MVS only
 @@fpput	drop	-	"*PUTLINE": PUTLINE of the TSO terminal monitor program; MVS only
-@@system	replace	#793	asm: ATTACH of a load module, EXTRACT of the PSCB, SVC 99 parameter lists
-setenv	replace	#793	environment loaded from the SYSENV DD (@@ENVLZ); listed in the inventory of #790
-unsetenv	replace	#793	environment loaded from the SYSENV DD (@@ENVLZ); listed in the inventory of #790
-putenv	replace	#793	environment loaded from the SYSENV DD (@@ENVLZ); listed in the inventory of #790
+@@system	drop	-	asm: ATTACH of a load module, EXTRACT of the PSCB, SVC 99 parameter lists; system() of CMS runs the command itself
+system	replace	#793	links or attaches a load module (@@SYSTEM, the TSO flag of the GRT); CMS runs a command through SVC 202
 @@gettz	replace	#793	asm: time zone from the CVT (CVTTZ)
-gettzoff	replace	#793	asm: time zone from the CVT (CVTTZ)
+gettzoff	drop	-	asm: time zone from the CVT (CVTTZ); nothing calls it and no header declares it
 sleep	drop	-	STIMER and a timed ECB (@@ECBTW); not in 3.0.0, unistd.h is not installed for CMS
 usleep	drop	-	STIMER and a timed ECB (@@ECBTW); not in 3.0.0, unistd.h is not installed for CMS
 @@dynrq	drop	-	dynalloc()/dynfree(): SVC 99 request blocks; not in 3.0.0, dynit.h is not installed for CMS
