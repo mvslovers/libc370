@@ -510,6 +510,14 @@ A pointer to the value, or #cmd("NULL") if no variable of that name exists.
 
 The JCL in @std-stdlib-env-fig runs this program.
 
+=== On CMS
+
+On CMS the environment is an array in the storage of the program, and it is
+empty at the start: there is no #cmd("SYSENV"), and nothing is loaded.
+#cmd("getenv()") finds a variable only after the program has set it.
+#cmd("getenvi()") is not in the library for CMS. See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "The
+Environment".
+
 === Related
 
 #cmd("setenv()") (@std-stdlib-setenv).
@@ -879,6 +887,14 @@ always returns 0.
 - The functions do not change the time zone: call #cmd("tzset()") after
   setting #cmd("TZ") (see @std-time).
 
+=== On CMS
+
+On CMS the environment is an array in the storage of the program, and it is
+empty at the start: there is no #cmd("SYSENV"), and nothing is loaded. The
+functions fill and change the array\; a variable does not leave the program.
+#cmd("setenvi()") is not in the library for CMS. See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "The
+Environment".
+
 === Related
 
 #cmd("getenv()") (@std-stdlib-getenv).
@@ -1074,6 +1090,16 @@ The completion code of the subtask, as follows:
 === Example
 
 #code(read("../ex/std-stdlib/system.c"))
+
+=== On CMS
+
+On CMS #cmd("system()") runs a CMS command, as the terminal runs it, and not a
+load module. It returns 0 when the command ended with return code 0, the
+return code of the command when it is not 0, and -3 when CMS does not know the
+command. It returns -1 when the string is empty (#cmd("errno") is
+#cmd("EINVAL")) or has more than 100 words (#cmd("E2BIG")). The output of
+the command goes to the terminal. #cmd("system(NULL)") returns a value that is
+not 0. See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "Running a Command with system()".
 
 === Related
 

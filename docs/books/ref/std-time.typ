@@ -133,6 +133,11 @@ is not available.
 #cmd("CLOCKS_PER_SEC") is defined (1000), but no function uses it. To measure
 elapsed time, call #cmd("time()") twice\; the resolution is one second.
 
+=== On CMS
+
+On CMS #cmd("clock()") returns #cmd("(clock_t)-1") as on MVS. See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_,
+section "Time and the Time Zone".
+
 === Related
 
 #cmd("time()") (@std-time-time).
@@ -560,6 +565,13 @@ run-time environment.
 - The offset does not change with daylight saving time. A program that
   needs it sets the offset itself with #cmd("__tzset()").
 - #cmd("__tzset()") and #cmd("__tzget()") are extensions of libc370.
+
+=== On CMS
+
+On CMS #cmd("tzset()") reads the variables #cmd("tz") and #cmd("TZ") as it
+does on MVS. If neither is set, it asks CP for the time zone of the system, in
+whole seconds, and takes the zone 0 when CP does not give it. There is no
+#cmd("CVTTZ"). See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "Time and the Time Zone".
 
 === Related
 

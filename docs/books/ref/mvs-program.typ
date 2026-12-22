@@ -423,6 +423,12 @@ message.
 === Example
 #code(read("../ex/mvs-program/env.c"))
 
+=== On CMS
+
+#cmd("loadenv()") is not in the library for CMS, and the header #cmd("<mvs/env.h>")
+is not installed for it. On CMS the environment is empty at the start and is
+held in storage. See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "The Environment".
+
 === Related
 @mvs-program-getenvi, #cmd("getenv()"), #cmd("setenv()") in @std-stdlib
 
@@ -448,6 +454,12 @@ the program has no process anchor.
 The value belongs to the environment. It stays valid until the variable is
 set again or removed.
 
+=== On CMS
+
+#cmd("getenvi()") is not in the library for CMS, and the header #cmd("<mvs/env.h>")
+is not installed for it. On CMS the environment is empty at the start and is
+held in storage. See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "The Environment".
+
 === Related
 @mvs-program-__findenv, #cmd("getenv()") in @std-stdlib
 
@@ -468,6 +480,12 @@ Sets the environment variable #var("name") to the decimal representation of
 
 === Returns
 The value #cmd("setenv()") returns: 0 on success, nonzero on failure.
+
+=== On CMS
+
+#cmd("setenvi()") is not in the library for CMS, and the header #cmd("<mvs/env.h>")
+is not installed for it. On CMS the environment is empty at the start and is
+held in storage. See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "The Environment".
 
 === Related
 #cmd("setenv()") in @std-stdlib
