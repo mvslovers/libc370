@@ -1983,6 +1983,13 @@ same question for reading spooled SYSOUT.
 
 Pointers only. The reasoning lives in the closing comments and the PRs.
 
+- **2026-12-22, on `next`, for 3.0.0:**
+  - #791 (PR #798) - CMS start-up and exit, the run-time anchor, storage and
+    the console diagnostics.
+  - #793 (PR #806) - CMS time zone by `DIAGNOSE X'00'`, `system()` through
+    SVC 202 with PLIST and EPLIST, `getenv`/`setenv`/`putenv` in memory;
+    `internals/cms-system.md`. `test/cms/` `time`, `system`, `env`.
+
 - **2026-12-15, on `next`, for 3.0.0:**
   - #794 part 1 (PR #799) - `test/cms/`: nine CMS programs, their fixtures and
     the guest driver; `test/cms/README.md` lists the fixture lines still to be

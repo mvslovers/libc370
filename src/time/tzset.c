@@ -7,16 +7,23 @@
 #include "mvs/env.h"
 #include "mvs/crt.h"
 #include "src/internal/wtofmt.h"
+#ifdef __CMS__
+#include "src/internal/cmstz.h"
+#endif
 
 void
 tzset(void)
 {
+#ifndef __CMS__
     int 	*cvt;
+#endif
     char	*tz;
     char    *p;
     CLIBCRT *crt;
     int     tzoffset;
+#ifndef __CMS__
 	int		rem;
+#endif
 	int		neg;
 	int		tmp;
 
@@ -82,11 +89,19 @@ tzset(void)
 			wto(msg);
 			i = 0;
 			wtofmt_str(msg, &i, sizeof(msg),
+#ifdef __CMS__
+				"tzset: Defaulting to the time zone of the system");
+#else
 				"tzset: Defaulting to time zone offset calculated from CVTTZ");
+#endif
 			wto(msg);
 		}
     }
 
+#ifdef __CMS__
+	/* the zone of the system, from CP (DIAGNOSE X'00'), whole seconds */
+    tzoffset = __cmstz();
+#else
 	/* calculate time zone offset from system CVTTZ value */
     cvt = *(int**)16;                      		/* get CVT pointer from PSA */
     tzoffset = (int)(cvt[0x130/4] * 1.0485765); /* convert CVTTZ to seconds from UTC */
@@ -107,6 +122,7 @@ tzset(void)
 		if (rem) tzoffset += (10 - rem); /* correct tzoffset */
 		/* wtof("%s: tzoffset=%d", __func__, tzoffset); */
 	}
+#endif
 
 done:
     __tzset(tzoffset);

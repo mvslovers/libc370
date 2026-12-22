@@ -24,7 +24,7 @@
 #
 # The programs are started by hand; mbt does not run this suite.
 
-PROGRAMS="hello fileio rc args console disk files malloc time system"
+PROGRAMS="hello fileio rc args console disk files malloc time system env"
 
 HERE=$(cd "$(dirname "$0")" && pwd) || exit 2
 ROOT=$(cd "$HERE/../.." && pwd) || exit 2

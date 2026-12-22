@@ -1,10 +1,11 @@
 # The cms target of libc370 3.0.0
 
 Status: the build target (#790). The CMS layer under `src/cms/` is written in
-#791 (start-up, exit, run-time anchor, storage), #792 (stdio, written:
-`internals/cms-stdio.md`) and #793 (time zone, `system()`, environment); until those land the cms archive builds but a
-program cannot be linked against it. `python3 sdk/cmsinv.py unresolved` says
-what is still missing.
+#791 (start-up, exit, run-time anchor, storage), #792 (stdio:
+`internals/cms-stdio.md`) and #793 (time zone, `system()`, environment:
+`internals/cms-system.md`). With those the cms archive is complete: what
+`python3 sdk/cmsinv.py unresolved` still lists is the compiler's run-time
+(`libcc370rt.a`, which the link adds) and `MAIN`, which the program has.
 
 libc370 is built for two systems from one tree: MVS 3.8j (`--target mvs`, the
 default, what libc370 always was) and VM/370 CMS (`--target cms`, new in
@@ -72,17 +73,19 @@ themselves, or are MVS's by definition. Three ways of reaching MVS:
    `gettzoff.asm`, `TGET` in `@@fgetc.c`, `TPUT` in `@@fflush.c`, `STIMER` in
    `usleep.c` and `src/net/dyn75/`. Read from the sources; every inline
    assembler template of the core was listed for this, and these are the
-   services in them.
+   services in them. #793 found one more, in C: `tzset()` reads `CVTTZ` through
+   the PSA (`*(int**)16`). It has no row; the block is `#ifndef __CMS__`.
 3. **MVS by definition,** with no external to show for it: `tmpnam()` names a
    temporary data set (`&&TMPnnnnn`), `__stdlz()` opens the DDs `SYSIN`,
    `SYSPRINT` and `SYSTERM` as the standard streams (and `__gtin`/`__gtout`/
    `__gterr`, which only call it, go with it as the inventory of #790 lists
-   them), `setenv()`/`unsetenv()`/`putenv()` load the environment from the
-   `SYSENV` DD, `__fpswt()` turns a DCB round.
+   them), `__fpswt()` turns a DCB round. (`setenv()`, `unsetenv()` and
+   `putenv()` load the environment from the `SYSENV` DD, but only through
+   `__envlz()`; #790 listed them, #793 took the rows out and defined the seam.)
 
-`replace` rows are written by #792 (stdio) and #793 (`system()`, time zone,
-environment); `drop` rows (`sleep`, `usleep`, `dynalloc`, the socket layer) are
-not in 3.0.0.
+`replace` rows are written by #792 (stdio) and #793 (`system()` and the time
+zone; the environment needs none, see Seams); `drop` rows (`sleep`, `usleep`,
+`dynalloc`, the socket layer) are not in 3.0.0.
 
 `python3 sdk/cmsinv.py check` (CI) fails when a core TU reaches an `src/mvs/`
 external that no seam covers and is not in the list, when a row names a TU
@@ -102,7 +105,7 @@ targets. A seam is a name `src/mvs/` defines and `src/cms/` defines again:
 | `wto` | `WTO`, `WTOF`, `@@WF*`, `@@WTOTB` | #791: the console |
 | `lock` | `@@LK`, `@@LKUNLK` | #792: one task, no lock |
 | `apf` | `@@ISSUP` | #792: not supervisor state |
-| `env` | `GETENV`, `@@ENVLZ`, `@@FINDEN` | #793: in memory, nothing loaded |
+| `env` | `GETENV`, `@@ENVLZ`, `@@FINDEN` | #793: the array in the GRT, nothing loaded (`src/cms/env/`); `setenv`, `putenv` and `unsetenv` are the same TUs for both |
 
 `python3 sdk/cmsinv.py unresolved` lists every external the cms archive still
 asks for and who defines it on MVS: a seam, a replaced TU, or the compiler's
