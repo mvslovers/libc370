@@ -2,6 +2,9 @@
 #include "src/internal/fileio.h"
 #include <stdio.h>
 #include <errno.h>
+#ifdef __CMS__
+#include <string.h>
+#endif
 
 static int plusseek(FILE *fp, long offset, int whence);
 
@@ -109,12 +112,17 @@ __fseek(FILE *fp, long int offset, int whence)
 
     if (newpos < oldpos) {
         /* we need to reopen the file */
+#ifdef __CMS__
+        /* the name the file was opened with, as __fpopn() made it */
+        strcpy(fnm, fp->dataset);
+#else
         if (fp->member[0] > ' ') {
             sprintf(fnm, "dd:%s(%s)", fp->ddname, fp->member);
         }
         else {
             sprintf(fnm, "dd:%s", fp->ddname);
         }
+#endif
         if (__reopen(fnm, fp->mode, fp) == NULL) goto quit;
         oldpos = 0;
     }

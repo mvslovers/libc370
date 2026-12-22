@@ -1,8 +1,8 @@
 # The cms target of libc370 3.0.0
 
 Status: the build target (#790). The CMS layer under `src/cms/` is written in
-#791 (start-up, exit, run-time anchor, storage), #792 (stdio) and #793 (time
-zone, `system()`, environment); until those land the cms archive builds but a
+#791 (start-up, exit, run-time anchor, storage), #792 (stdio, written:
+`internals/cms-stdio.md`) and #793 (time zone, `system()`, environment); until those land the cms archive builds but a
 program cannot be linked against it. `python3 sdk/cmsinv.py unresolved` says
 what is still missing.
 
@@ -111,13 +111,18 @@ only the run-time is left.
 
 ### Shared TUs that name the DCB
 
-Eleven TUs that stay in both archives still mention the DCB or the DD in the
+Eleven TUs that were in both archives still mention the DCB or the DD in the
 `FILE` they work on: `@@fpget`, `@@fpmode`, `@@fpput`, `@@fpterm`, `@@fputc`,
-`@@fread`, `@@fseek`, `@@fwrite`, `@@reopen`, `fclose`, `fopen`. They reach MVS
+`@@fread`, `@@fseek`, `@@fwrite`, `@@reopen`, `fclose`, `fopen`. (`@@fpget` and
+`@@fpput`, the TSO streams, are not in the CMS archive, and `fopen` has a CMS
+source of its own; the other eight are the same TU for both.) They reach MVS
 through the `__aopen` family (`src/internal/bsam.h`) and the flags of `FILE`,
-not through a service, so they are not in the list. #792 reviews them first:
-whether the stdio core can be shared over the `@@AOPEN` seam, or CMS needs its
-own, is the decision after the first week of that issue.
+not through a service, so they are not in the list. #792 reviewed them: the
+stdio core is shared over the `@@AOPEN` seam and CMS needs no stdio of its own.
+The CMS layer shows the core a file as a stream of RECFM=U records and a
+handle in place of the DCB (`internals/cms-stdio.md`); `@@fgetc` and
+`@@fflush` keep their MVS terminal path under `#ifndef __CMS__`, and `@@fseek`
+reopens a CMS file by the name it was opened with.
 
 ## The MVS archive does not change
 
