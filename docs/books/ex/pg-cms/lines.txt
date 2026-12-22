@@ -1,0 +1,11 @@
+> ldemo
+1: 10 characters <first line>
+2: 23 characters <Second Line, Mixed Case>
+end of input after 2 lines
+Ready;
+> tlines
+> Typed Text, mixed Case
+1: 22 characters <Typed Text, mixed Case>
+> //
+end of input after 1 lines
+Ready;

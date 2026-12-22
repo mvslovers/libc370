@@ -1,0 +1,15 @@
+> targs
+argv(0) = <targs>
+Ready;
+> targs one TWO (opt
+argv(0) = <targs>
+argv(1) = <one>
+argv(2) = <TWO>
+argv(3) = <(>
+argv(4) = <opt>
+Ready(00004);
+> targs a b
+argv(0) = <targs>
+argv(1) = <a>
+argv(2) = <b>
+Ready(00002);

@@ -1984,6 +1984,9 @@ same question for reading spooled SYSOUT.
 Pointers only. The reasoning lives in the closing comments and the PRs.
 
 - **2026-12-22, on `next`, for 3.0.0:**
+  - #795 - the book chapter "Programs for CMS" (ML01-0003, chapter 14), the
+    CHANGELOG entry of the CMS target and the state of phase 4 in
+    `internals/design-2.0.md`. The edition notices of the books are the release's.
   - #791 (PR #798) - CMS start-up and exit, the run-time anchor, storage and
     the console diagnostics.
   - #793 (PR #806) - CMS time zone by `DIAGNOSE X'00'`, `system()` through

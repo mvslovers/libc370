@@ -2,7 +2,10 @@
 
 **Status: in progress, 2026-09-30.** Umbrella issue: #245. Phase 1 is done on
 the integration branch `2.0` (#256), phase 2 is under way (#274). This document
-is the plan; each phase gets its own issue when it starts.
+is the plan; each phase gets its own issue when it starts. **Phase 4, 2026-12-22:**
+phases 0 to 3 and the 2.0.0 release are done (#245 closed 2026-10-19). Phase 4,
+the OS seam, is #607. libc370 3.0.0 draws the seam where its second target
+needed one (see "VM/CMS" below); the rest of #607 is open.
 
 ## Why
 
@@ -108,6 +111,26 @@ already shared.
 (3.0.0, #790: the second target, its source and header selection and the
 list of core TUs that reach an MVS service are `internals/cms-target.md`.)
 
+**State of phase 4 after 3.0.0 (#790 to #795).** The CMS layer exists, and
+with it a first drawing of the seam. `src/cms/` defines again, for CMS, the
+names `src/mvs/` defines: the run-time anchors (`@@CRTGET`, `@@GRTGET`,
+`@@PPAGET`, `@@WSAGET`), storage (`@@GETM`, `@@FREEM`), exit (`@@EXIT`), the
+console (`WTO`, `WTOF`), the lock (`@@LK`, `@@LKUNLK`), `@@ISSUP` and the
+environment (`GETENV`, `@@ENVLZ`, `@@FINDEN`); stdio is shared over the
+`__aopen()` family of `src/internal/bsam.h`. A core TU that reaches MVS only
+through one of these names is the same TU in both archives. The core TUs that
+reach MVS by themselves are not behind a seam: `sdk/target-cms.tsv` lists
+them, and the CMS build takes each out and puts a TU of `src/cms/` in its
+place (`replace`) or has none (`drop`). The MVS code behind the seam was not
+reworked: the MVS archive is unchanged member for member (`sdk/libcmp.py`,
+`@@ver.o` excepted), and the places in the shared source that differ are under
+`#ifdef __CMS__`. What #607 still has to do is turn the `replace` rows into
+interfaces, so that a TU does not have to be exchanged as a whole: the
+standard streams and the DD names of `@@stdlz`, `fopen()`, `remove()`,
+`rename()`, `tmpnam()`, `system()` and the time zone are the cases in the list.
+The user-facing description of the CMS target is chapter 14 of the
+LIBC/370 Programmer's Guide (ML01-0003).
+
 ## What 2.0 is, and what it is not
 
 **2.0.0 is the interface cut.** It carries phases 1 and 2 (new header paths,
@@ -141,7 +164,7 @@ other item. Header moves and parallel fix PRs would also collide on the same
 | — | **migration script** (`docs/migration-2.x.md`), tried on httpd, mvsMF, ftpd | it resolves every consumer include |
 | — | **prerelease `v2.0.0-rc.N`** on the branch `2.0`; a first consumer (ftpd) migrated and tested on MVS against it | the consumer green and working on MVS |
 | — | **release 2.0.0**; one migration PR per consumer | each consumer green against 2.0.0 |
-| 4 | the OS seam: core calls a narrow internal interface, not MVS services | per change, tests |
+| 4 | the OS seam: core calls a narrow internal interface, not MVS services (#607). Drawn so far by the cms target of 3.0.0, see "State of phase 4"; the `replace` rows of `sdk/target-cms.tsv` are what is left | per change, tests; the MVS `libc.a` unchanged member for member (`sdk/libcmp.py`) |
 
 Before phase 1, cheap preparation that makes the move safer: restore the five
 host tests CI cannot run (#241, #251), remove the live duplicate header (#140),

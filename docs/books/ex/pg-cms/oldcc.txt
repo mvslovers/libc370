@@ -1,0 +1,1 @@
+[libc] cc370 does not know -mcms; the cms target needs cc370 2.0.0 or later

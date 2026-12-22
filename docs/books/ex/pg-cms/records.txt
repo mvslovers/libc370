@@ -1,0 +1,15 @@
+> trecords
+line <abc>
+line <>
+line <0123456789>
+line <ABCDE>
+blob: 20 bytes, the last is X'00'
+Ready;
+> listfile wide data a ( label
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+WIDE     DATA     A1  F    10      4      1  12/22/26   15:17  MNT191
+Ready;
+> listfile blob data a ( label
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+BLOB     DATA     A1  F    10      2      1  12/22/26   15:17  MNT191
+Ready;

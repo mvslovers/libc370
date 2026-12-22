@@ -7,6 +7,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Added
+- **LIBC/370 builds for VM/370 CMS: the CMS target of 3.0.0 (#790 to #795).**
+  `cc370 -mcms` programs link against `cms/lib/libc.a` and run on CMS as a
+  `MODULE`. The target is made of four parts, described below, and a test suite
+  and a book chapter:
+  - the build target and the header set (#790): `mklibc.py build|install
+    --target cms`, `<sysroot>/cms/include` and `<sysroot>/cms/lib`;
+  - start-up, `argc` and `argv`, the return code, storage and the console
+    messages (#791);
+  - stdio: files by the CMS file system commands (`fopen("fn ft [fm [F|V
+    [lrecl]]]")`, `remove()`, `rename()`, `tmpnam()`) and the terminal for
+    `stdin`, `stdout` and `stderr` (#792);
+  - the time zone from CP, `system()` as a CMS command and the environment
+    in storage (#793).
+  `test/cms/` (#794) holds eleven programs that run on a VM/370 Community
+  Edition guest and are compared with their console output; the book chapter
+  "Programs for CMS" of the *LIBC/370 Programmer's Guide* (ML01-0003) describes
+  the target for a programmer (#795), and `internals/design-2.0.md` records
+  what the target did for phase 4 of the 2.0 plan (#607). **Not in 3.0.0:**
+  `PRINTER`, `PUNCH` and `READER` as streams, the program stack as a facility of
+  the program, the value of a function called from REXX, `GLOBALV` and an
+  environment file, the `+` modes of `fopen()` and `tmpfile()`, `sleep()`,
+  `usleep()`, the socket layer and the services of MVS (their headers are not
+  installed), recovery from an abend, and a library the CMS command `LOAD` can
+  search (`libc.a` is an archive of `ar370`, linked on the workstation). The
+  MVS `libc.a` is the same member for member (`@@ver.o` excepted) in every
+  change of the target.
 - **A second build target, VM/370 CMS (#790).** `python3 sdk/mklibc.py build
   --target cms` (or `make build-cms`) builds `build/cms/libc.a` with
   `cc370 -mcms` and `as370 -mcms`, and `install --target cms` puts the headers
@@ -19,9 +45,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   translation units that call an MVS service themselves are listed in
   `sdk/target-cms.tsv`, with how each reaches MVS (`sdk/cmsinv.py` measures it);
   the CMS build leaves them out. The CMS layer that takes their place
-  (`src/cms/`: start-up, storage, files and console, time zone) follows in the
-  next changes, and until it is complete a program cannot be linked against
-  the CMS library. `<stdint.h>` now gives CMS the limits it gives MVS (`SIZE_MAX`,
+  (`src/cms/`: start-up, storage, files and console, time zone) is described in
+  the entries that follow (#791 to #793). `<stdint.h>` now gives CMS the limits it gives MVS (`SIZE_MAX`,
   `PTRDIFF_MAX`, `SIG_ATOMIC_*`, `WCHAR_*`, `WINT_*`).
 - **CMS: start-up, exit, run-time anchor and storage (#791).** The first part
   of the CMS layer `src/cms/`, which is built into `cms/lib/libc.a` by the

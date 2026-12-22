@@ -1,0 +1,5 @@
+> tmem
+100 KB:  got it
+Out of memory, bytes needed=67108864
+64 MB:   NULL, errno: Out of memory
+Ready;
