@@ -1991,10 +1991,9 @@ Pointers only. The reasoning lives in the closing comments and the PRs.
     `internals/cms-system.md`. `test/cms/` `time`, `system`, `env`.
 
 - **2026-12-15, on `next`, for 3.0.0:**
-  - #794 part 1 (PR #799) - `test/cms/`: nine CMS programs, their fixtures and
-    the guest driver; `test/cms/README.md` lists the fixture lines still to be
-    decided. **#794 stays open** until the CMS layer (#790-#793) stands and
-    the nine programs pass against it.
+  - #794 (PR #799 and the closing PR) - `test/cms/`: eleven CMS programs, their
+    fixtures and the guest driver, all matching on the CMS layer of #790-#793;
+    `test/cms/README.md` lists the decisions the fixtures hold.
   - #792 (PR #800, on #797) - stdio on CMS: files by the file system commands, the
     terminal by `RDTERM`/`WRTERM`, `remove`/`rename`/`tmpnam`, behind the `@@AOPEN`
     seam; `internals/cms-stdio.md`. Open: the `+` modes, `,record` and `tmpfile()`

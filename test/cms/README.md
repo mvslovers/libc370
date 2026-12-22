@@ -58,30 +58,31 @@ The console the tests read has two limits, and the programs keep within them: it
 
 The normaliser has a host test that needs no guest: `python3 test/cms/test_normalize.py`.
 
-## Where the fixtures are not final
+## Decisions the fixtures hold
 
-These lines say what 3.0.0 is to do and were not produced by the CMS build of the library,
-which did not exist when the suite was written. Where a line differs when the CMS layer lands,
-the layer or the fixture is wrong, and the difference is the thing to decide:
+Where the CMS layer of 3.0.0 had a choice to make, the fixture holds the choice, and a
+difference means the layer or the fixture is wrong. All eleven programs match them on the
+layer of #790 to #793.
 
 - `args`: a typed command takes its arguments from the EPLIST text, so the case is kept; the
-  command name keeps the case it was typed or written in. `(` is a token of its own, so
-  `Mixed Case (opt` is five arguments.
+  command name keeps the case it was typed or written in. `(` and `)` are tokens of their
+  own, so `Mixed Case (opt` is five arguments.
 - `console`: a line of 131 or 200 characters continues on a second terminal line after 130
   characters; the case of the stacked and typed lines is kept (an EXEC squeezes blanks it
-  stacks, which is why the fixture shows one). The CMS layer of #792 does both, and the
-  fixture stands as it was.
+  stacks, which is why the fixture shows one).
 - `malloc`: with the free storage run out, `malloc` writes its `Out of memory` line to the
   console; the fixture holds that line and no traceback.
 - `time`: `zone offset 0 seconds` and the round trip are what the guest's zone gives (the
-  CMS layer of #793 asks CP for it; the guest is on GMT, so a zone other than 0 is not
-  measured here, `env` measures `TZ`).
-- `disk`, binary: 100 bytes written with `"wb"` to an `F 80` file are read back as 160 bytes,
-  the second record padded with X'00'. The CMS layer of #792 does that (an F record is filled
-  to its record length, X'00' on a binary stream); the fixture stands as it was.
-- `system`: `system(NULL)` returns nonzero without running a command; the unknown command
-  returns -3 and a failing command its CMS return code. The CMS layer of #793 does that; the
-  fixture stands as it was, and the lines for what #793 added are measured.
+  guest is on GMT, so a zone other than 0 is not measured here; `env` measures `TZ`).
+- `disk`: 100 bytes written with `"wb"` to an `F 80` file are read back as 160 bytes, the
+  second record padded with X'00' (an F record is filled to its record length, X'00' on a
+  binary stream); `ftell`, `fseek` and `rewind` work on an F file.
+- `system`: `system(NULL)` returns nonzero without running a command; an unknown command
+  returns -3 and a failing command its CMS return code.
+
+The console log carries the emulator's own messages (`HHC`, two letters, three digits, then a severity letter; a five-digit id is
+accepted too) at
+any moment; `drive.py` drops those lines and no others.
 
 The fixtures belong to the `vm370-target` image: the disk label `MNT191` in the `listfile`
 output and the search order that `system` reports come from it, and a changed image changes
