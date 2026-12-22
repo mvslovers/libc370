@@ -84,6 +84,9 @@ class Guest:
 
 READY_PATTERN = r"^Ready(\([0-9]+\))?;"
 READY = re.compile(r"^Ready(\(\d+\))?;")
+# The image runs Hercules 3.07 (HHCCP011I, three digits after two letters); the
+# five-digit form is the newer Hercules's, kept in case the image changes.
+HHC = re.compile(r"^HHC(?:[A-Z]{2}\d{3}|\d{5})[A-Z] ")
 CLOCK = re.compile(r"TIME IS (\d\d):(\d\d):(\d\d) GMT \w+ (\d\d)/(\d\d)/(\d\d)")
 # LISTFILE ... ( LABEL pads an hour before 10 with a blank (" 8:27:15"); the blank goes with it
 CLOCK_TIME = re.compile(r"(?<!\d)(?: (?=\d:\d\d)\d|\d\d):\d\d(:\d\d)?\b")
@@ -106,7 +109,7 @@ def normalize(text):
         line = line.rstrip()
         if not line or re.match(r"^RDR FILE \d+ HAS BEEN READ", line):
             continue
-        if re.match(r"^HHC\d{5}[A-Z] ", line):
+        if HHC.match(line):
             continue            # a message of the emulator itself, at any moment
         m = re.match(r"^/\(\d+\) (.*)$", line)
         if m:

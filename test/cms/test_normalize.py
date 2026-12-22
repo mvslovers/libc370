@@ -28,10 +28,15 @@ class NormalizeTime(unittest.TestCase):
 
 class NormalizeEmulator(unittest.TestCase):
     def test_emulator_message_is_dropped(self):
+        # the image's Hercules 3.07 names its messages HHC, two letters, three digits
+        self.assertEqual(drive.normalize("HHCCP011I CPU0000: Disabled wait state"), "\n")
+        self.assertEqual(drive.normalize("HHCAO001I Hercules Automatic Operator thread started"), "\n")
+
+    def test_emulator_message_of_a_newer_hercules_is_dropped(self):
         self.assertEqual(drive.normalize("HHC00007I Previous message from DIAG8 repeated 1 times"), "\n")
 
     def test_program_line_starting_with_hhc_is_kept(self):
-        # only HHC, five digits and a severity letter are the emulator's
+        # only HHC, an id and a severity letter are the emulator's
         self.assertEqual(drive.normalize("HHC is not a message"), "HHC is not a message\n")
         self.assertEqual(drive.normalize("HHCOUNT 5"), "HHCOUNT 5\n")
 

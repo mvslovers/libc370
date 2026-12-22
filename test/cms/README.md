@@ -80,7 +80,8 @@ layer of #790 to #793.
 - `system`: `system(NULL)` returns nonzero without running a command; an unknown command
   returns -3 and a failing command its CMS return code.
 
-The console log carries the emulator's own messages (`HHC` and five digits, then a letter) at
+The console log carries the emulator's own messages (`HHC`, two letters, three digits, then a severity letter; a five-digit id is
+accepted too) at
 any moment; `drive.py` drops those lines and no others.
 
 The fixtures belong to the `vm370-target` image: the disk label `MNT191` in the `listfile`
