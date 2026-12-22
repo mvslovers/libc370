@@ -71,6 +71,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `internals/cms-stdio.md` has the measurements and the rules. Not in 3.0.0:
   the `+` modes, `,record`, `tmpfile()`, the unit record devices.
 
+- **CMS: time zone, `system()` and the environment (#793).** The last part of
+  the CMS layer; with it the cms archive has nothing left that a program cannot
+  link but the compiler's own run-time.
+  - The zone comes from CP: `DIAGNOSE X'00'` stores the identification of the
+    system and the word at +32 is the zone in seconds east of GMT. `tzset()`
+    takes it when there is no `TZ` (on MVS it reads `CVTTZ`; that block is
+    `#ifndef __CMS__`). `__gettz()` gives it in the units of `CVTTZ`.
+  - `system()` runs a CMS command through SVC 202: a PLIST of upper-case
+    8-character tokens and an EPLIST that points into the string as written,
+    call type X'01'. The value is R15: 0, the command's code, -3 for a command
+    CMS does not know; -1 for an empty string or more than 100 words
+    (`E2BIG`). `system(NULL)` is nonzero. A CP command is written in upper case.
+  - `getenv()`, `setenv()`, `putenv()` and `unsetenv()` work on the array in the
+    GRT, empty at the start; nothing is loaded from a file (`GLOBALV` later).
+  `internals/cms-system.md` has the measurements. The guest's zone is GMT, so a
+  zone other than 0 from CP is not measured; `TZ` is. The MVS `libc.a` is the
+  same member for member (`@@ver.o` excepted).
+
 ### Changed
 - **`sdk/headermap.tsv` has a `systems` column** that says which build targets
   install a header (`mvs cms`, `mvs`, or `-`). The files that read it are

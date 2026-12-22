@@ -1,6 +1,6 @@
 # test/cms: the CMS programs on a VM/370 guest
 
-Ten small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
+Eleven small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
 (`<sysroot>/cms/include` and `cms/lib/libc.a`), run on a throwaway VM/370 Community Edition
 guest, and their console output compared with the files in `fixtures/`. They are started by
 hand; mbt does not run them.
@@ -40,7 +40,8 @@ colliding with CMS commands), and the commands in `NAME.cmds` run it.
 | `files` | `tfiles`, `listfile` | the edges of `fopen()`: names that are refused, lines longer than the record, empty lines, append, binary V, two streams on one file, `rename` onto a file, `remove`, `tmpnam`, a read-only disk; the format, record length and record count of `FILEF` (`F 20`) and `FILEV` (`V`) |
 | `malloc` | twice, then `tmalloc full` | 1000 blocks, 1 MB, `calloc`, `realloc`; a second run finds all the storage back; with `full` the free storage is run out, `malloc` gives NULL and `ENOMEM` and the storage comes back |
 | `time` | `!clock`, `ttime` | a fixed instant through `gmtime` and `strftime`; the `utc` and `local` lines must be within five minutes after the guest's `CP QUERY TIME`; zone offset 0 (the guest is on GMT); `mktime(localtime(t)) == t` |
-| `system` | `tsystem` | `system(NULL)`, `QUERY SEARCH`, an unknown command, a failing command, a bad option: the return code is what CMS returns |
+| `system` | `tsystem` | `system(NULL)`, `QUERY SEARCH`, an unknown command, a failing command, a bad option: the return code is what CMS returns; lower case and blanks; an empty string; `CP MSG` keeps the case of its text; 100 words go to CMS, 101 give -1 and `E2BIG` |
+| `env` | `tenv` | `putenv`, `getenv`, `setenv` with and without rewrite, `unsetenv`, an empty value; `TZ=2:30` and `TZ=-5` move `localtime()` |
 
 ## NAME.cmds and the fixtures
 
@@ -72,12 +73,15 @@ the layer or the fixture is wrong, and the difference is the thing to decide:
   fixture stands as it was.
 - `malloc`: with the free storage run out, `malloc` writes its `Out of memory` line to the
   console; the fixture holds that line and no traceback.
-- `time`: `zone offset 0 seconds` and the round trip are what the guest's zone gives.
+- `time`: `zone offset 0 seconds` and the round trip are what the guest's zone gives (the
+  CMS layer of #793 asks CP for it; the guest is on GMT, so a zone other than 0 is not
+  measured here, `env` measures `TZ`).
 - `disk`, binary: 100 bytes written with `"wb"` to an `F 80` file are read back as 160 bytes,
   the second record padded with X'00'. The CMS layer of #792 does that (an F record is filled
   to its record length, X'00' on a binary stream); the fixture stands as it was.
 - `system`: `system(NULL)` returns nonzero without running a command; the unknown command
-  returns -3 and a failing command its CMS return code.
+  returns -3 and a failing command its CMS return code. The CMS layer of #793 does that; the
+  fixture stands as it was, and the lines for what #793 added are measured.
 
 The fixtures belong to the `vm370-target` image: the disk label `MNT191` in the `listfile`
 output and the search order that `system` reports come from it, and a changed image changes
