@@ -47,6 +47,17 @@
 #
 # next (#786) is the integration branch for 3.0.0 and builds on push too, so
 # the merge result is checked and not only the head of each PR.
+#
+# 3.0.0 builds a second target, VM/370 CMS (#790).  Two things follow on next:
+#
+# MVS libc.a unchanged (a step of build)  a PR into next must leave the MVS
+#   archive the same, member for member (sdk/libcmp.py, @@ver.o excepted).
+#
+# cms (Linux)  builds the cms target with cc370 from its next branch: -mcms and
+#   cc370's CMS macros exist there and in no release.  Until cc370 2.0.0 is
+#   released that branch still reports 1.6.x, which the headers refuse under
+#   __CMS__ (__CC370__ >= 20000), so the job builds it as 2.0.0-dev.  It runs
+#   on pushes to next and on PRs into next only.
 
 name: Build
 
@@ -161,6 +172,14 @@ jobs:
           esac
           echo "MACLIB370=$HOME/maclib370" >> "$GITHUB_ENV"
 
+      # first, so that the build below, the one that is kept and packaged, is
+      # made with the real assembly date and time and not libcmp's fixed ones
+      - name: MVS libc.a unchanged (PRs into next)
+        if: github.event_name == 'pull_request' && github.base_ref == 'next'
+        run: |
+          set -o pipefail
+          python3 sdk/libcmp.py ${{ github.event.pull_request.base.sha }} 2>&1 | tee libcmp.log
+
       - name: Build libc370
         run: |
           set -o pipefail
@@ -196,6 +215,100 @@ jobs:
               echo "#### gate"
               echo '```'
               cat gate.log
+              echo '```'
+            fi
+            if [ -f libcmp.log ]; then
+              echo "#### MVS libc.a against the base"
+              echo '```'
+              cat libcmp.log
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  cms:
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/next'
+      || github.event_name == 'pull_request' && github.base_ref == 'next'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Clone cc370 (next)
+        id: cc370
+        run: |
+          git clone --depth 1 --branch next \
+            https://github.com/mvslovers/cc370.git /tmp/cc370
+          echo "sha=$(git -C /tmp/cc370 rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore cc370
+        id: cc370-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.local
+          key: cc370-cms-${{ runner.os }}-${{ steps.cc370.outputs.sha }}
+
+      # cc370's next reports its last release plus -dev; -mcms is 2.0.0's.
+      - name: Build and install cc370 as 2.0.0-dev
+        if: steps.cc370-cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bison flex
+          echo 2.0.0-dev > /tmp/cc370/VERSION
+          make -C /tmp/cc370 install PREFIX="$HOME/.local"
+
+      - name: Save cc370
+        if: steps.cc370-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.local
+          key: cc370-cms-${{ runner.os }}-${{ steps.cc370.outputs.sha }}
+
+      - name: Add cc370 to PATH
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      # the CMS macros (cms/) are on maclib370's next as well
+      - name: maclib370
+        run: |
+          git clone --depth 1 --branch next \
+            https://github.com/mvslovers/maclib370.git "$HOME/maclib370"
+          echo "- maclib370: branch next $(git -C "$HOME/maclib370" rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "MACLIB370=$HOME/maclib370" >> "$GITHUB_ENV"
+
+      - name: Build libc370 for CMS
+        run: |
+          set -o pipefail
+          python3 sdk/mklibc.py build --target cms 2>&1 | tee build-cms.log
+
+      - name: Headers for CMS under -Wall -Werror
+        run: python3 sdk/hdrcheck.py --target cms
+
+      - name: Install into a sysroot
+        run: |
+          python3 sdk/mklibc.py install --target cms
+          prefix=$(dirname "$(dirname "$(readlink -f "$(command -v cc370)")")")/cc370
+          test -f "$prefix/cms/lib/libc.a"
+          test -f "$prefix/cms/include/stdio.h"
+          ! test -e "$prefix/cms/include/mvs"
+
+      # the replacement list is complete and true, on the objects of the MVS build
+      - name: Replacement list (sdk/target-cms.tsv)
+        run: |
+          python3 sdk/mklibc.py build
+          python3 sdk/cmsinv.py check
+          python3 sdk/cmsinv.py unresolved | tee unresolved.log
+
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo "### libc370 build for CMS"
+            echo "- cc370: \`$(cc370 --version | head -1)\` (next, ${{ steps.cc370.outputs.sha }})"
+            grep -E '^\[libc\] (cms|OK|no duplicate)' build-cms.log 2>/dev/null | sed 's/^/- /'
+            if [ -f unresolved.log ]; then
+              echo "#### still asked of the CMS layer"
+              echo '```'
+              cat unresolved.log
               echo '```'
             fi
           } >> "$GITHUB_STEP_SUMMARY"

@@ -54,6 +54,15 @@ def requires(src=REQ):
     return lo, hi
 
 
+def cms_min(src=REQ):
+    """The cc370 the cms target needs (#790): ("2.0.0", 20000), the version and
+    the __CC370__ number cc370 predefines for it.  The MVS build and the
+    packages do not read it: they stay at requires()."""
+    lo = json.load(open(src))["min_cms"]
+    a, b, c = vtuple(lo, src)
+    return lo, a * 10000 + b * 100 + c
+
+
 def derived(kind):
     lo, hi = requires()
     mlo, mhi = requires(MACREQ)
@@ -71,21 +80,26 @@ def derived(kind):
     }[kind]
 
 
-def check_header():
-    """#315: include/sys/_cc370.h carries sdk/cc370.json's minimum, and every
-    public header includes it.  Called from sdk/headermap.py check (CI)."""
-    hdr = os.path.join(ROOT, "include", "sys", "_cc370.h")
-    text = open(hdr, encoding="latin-1").read()
-    bad = 0
-    lo, _ = requires()
-    m = re.search(r"#define __LIBC370_MIN_CC370 (\d+)", text)
-    if not m or int(m.group(1)) != derived("number"):
-        print(f"[cc370] {hdr}: __LIBC370_MIN_CC370 is "
-              f"{m.group(1) if m else 'missing'}, sdk/cc370.json says "
-              f"{derived('number')}"); bad += 1
-    if f'"libc370 needs cc370 {lo} or later"' not in text:
-        print(f"[cc370] {hdr}: the #error text does not name cc370 {lo}"); bad += 1
-    inc = os.path.join(ROOT, "include")
+def _check_min(text, hdr, macro, want):
+    """One minimum in _cc370.h: the #define carries WANT; -> problems."""
+    m = re.search(rf"#define {macro} (\d+)", text)
+    if m and int(m.group(1)) == want:
+        return 0
+    print(f"[cc370] {hdr}: {macro} is {m.group(1) if m else 'missing'}, "
+          f"sdk/cc370.json says {want}")
+    return 1
+
+
+def _check_error_text(text, hdr, quoted, label):
+    """The #error text names the version; -> problems."""
+    if quoted in text:
+        return 0
+    print(f"[cc370] {hdr}: the {label}#error text does not name it")
+    return 1
+
+
+def _headers_without_guard(inc, hdr):
+    """Public headers that do not include <sys/_cc370.h>."""
     missing = []
     for d, _, files in os.walk(inc):
         for f in files:
@@ -93,10 +107,27 @@ def check_header():
             if f.endswith(".h") and p != hdr and \
                     "#include <sys/_cc370.h>" not in open(p, encoding="latin-1").read():
                 missing.append(os.path.relpath(p, inc))
+    return missing
+
+
+def check_header():
+    """#315: include/sys/_cc370.h carries sdk/cc370.json's minimum, and every
+    public header includes it.  Called from sdk/headermap.py check (CI)."""
+    hdr = os.path.join(ROOT, "include", "sys", "_cc370.h")
+    text = open(hdr, encoding="latin-1").read()
+    lo, _ = requires()
+    clo, cnum = cms_min()
+    bad = _check_min(text, hdr, "__LIBC370_MIN_CC370", derived("number"))
+    bad += _check_error_text(text, hdr, f'"libc370 needs cc370 {lo} or later"', "")
+    bad += _check_min(text, hdr, "__LIBC370_MIN_CC370_CMS", cnum)
+    bad += _check_error_text(text, hdr,
+                             f'"libc370 for CMS needs cc370 {clo} or later"', "CMS ")
+    inc = os.path.join(ROOT, "include")
+    missing = _headers_without_guard(inc, hdr)
     if missing:
         print(f"[cc370] not including <sys/_cc370.h>: {', '.join(sorted(missing))}")
         bad += 1
-    print(f"[cc370] minimum {lo} = {derived('number')}"
+    print(f"[cc370] minimum {lo} = {derived('number')}, cms {clo} = {cnum}"
           + (f"; {bad} problem(s)" if bad else "; every header checks it"))
     return bad
 
