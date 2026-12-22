@@ -12,3 +12,29 @@ listfile fileu data a ( label
 TFILES EOF
 !end
 eofx
+# the other lines that end the input: <EOF>, // and a slash with an asterisk; what is
+# stacked behind the marker is not read
+!file EOFY EXEC
+&CONTROL OFF
+&STACK first stacked line
+&STACK <EOF>
+&STACK behind the end
+TFILES EOF
+!end
+eofy
+!file EOFZ EXEC
+&CONTROL OFF
+&STACK first stacked line
+&STACK //
+&STACK behind the end
+TFILES EOF
+!end
+eofz
+!file EOFW EXEC
+&CONTROL OFF
+&STACK first stacked line
+&STACK /*
+&STACK behind the end
+TFILES EOF
+!end
+eofw

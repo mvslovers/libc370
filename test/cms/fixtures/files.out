@@ -98,3 +98,15 @@ line 1: <first stacked line>
 line 2: <Second Stacked Line>
 end of input after 2 lines, feof 1
 Ready;
+> eofy
+line 1: <first stacked line>
+end of input after 1 lines, feof 1
+Ready;
+> eofz
+line 1: <first stacked line>
+end of input after 1 lines, feof 1
+Ready;
+> eofw
+line 1: <first stacked line>
+end of input after 1 lines, feof 1
+Ready;
