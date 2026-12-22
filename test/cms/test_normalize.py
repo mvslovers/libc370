@@ -26,5 +26,15 @@ class NormalizeTime(unittest.TestCase):
         self.assertEqual(drive.normalize("at  8:27 now"), "at <time> now\n")
 
 
+class NormalizeEmulator(unittest.TestCase):
+    def test_emulator_message_is_dropped(self):
+        self.assertEqual(drive.normalize("HHC00007I Previous message from DIAG8 repeated 1 times"), "\n")
+
+    def test_program_line_starting_with_hhc_is_kept(self):
+        # only HHC, five digits and a severity letter are the emulator's
+        self.assertEqual(drive.normalize("HHC is not a message"), "HHC is not a message\n")
+        self.assertEqual(drive.normalize("HHCOUNT 5"), "HHCOUNT 5\n")
+
+
 if __name__ == "__main__":
     unittest.main()

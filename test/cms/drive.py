@@ -106,7 +106,7 @@ def normalize(text):
         line = line.rstrip()
         if not line or re.match(r"^RDR FILE \d+ HAS BEEN READ", line):
             continue
-        if re.match(r"^HHC[A-Z0-9]+[A-Z] ", line):
+        if re.match(r"^HHC\d{5}[A-Z] ", line):
             continue            # a message of the emulator itself, at any moment
         m = re.match(r"^/\(\d+\) (.*)$", line)
         if m:
