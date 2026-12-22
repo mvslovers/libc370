@@ -74,6 +74,12 @@ when the timer could not be set. #cmd("usleep()") always returns 0.
 
 #code(read("../ex/std-unistd/sleep.c"))
 
+=== On CMS
+
+#cmd("sleep()") and #cmd("usleep()") are not in the library for CMS, and the
+header #cmd("<unistd.h>") is not installed for it: a program that includes it
+does not compile. See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "What Is Not in 3.0.0".
+
 === Related
 
 #cmd("time()") in @std-time\; the timed event waits in @mvs-sync.

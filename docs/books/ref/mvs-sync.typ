@@ -450,6 +450,14 @@ when the task did not hold it.
   ```
 - For a recursive lock use a mutex (@mvs-sync-mutex).
 
+=== On CMS
+
+On CMS the header #cmd("<mvs/lock.h>") is not installed. The library has
+#cmd("lock()") and #cmd("unlock()") for its own use, and both return 0 at
+once, because a virtual machine runs one task and nothing else can hold the
+lock. #cmd("trylock()") and #cmd("testlock()") are not in the library for CMS.
+See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "What Is Not in 3.0.0".
+
 === Related
 @mvs-sync-syslock, @mvs-sync-lock_res, @mvs-sync-mutex
 

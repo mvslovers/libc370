@@ -947,6 +947,18 @@ with this JCL:
 and open its streams with #cmd("fopen(\"DD:INPUT\", \"r\")") and
 #cmd("fopen(\"DD:OUTLIB(JAN)\", \"w\")").
 
+=== On CMS
+
+On CMS #cmd("fopen()") opens a CMS file. The name is
+#cmd("\"fn ft [fm [F|V [lrecl]]]\""): a file name, a file type, optionally a
+file mode, and for a new file its record format and record length\; the
+terminal is #cmd("\"CONSOLE\""). There are no data sets, DDs or members. The
+modes are #cmd("\"r\""), #cmd("\"w\"") and #cmd("\"a\""), with #cmd("b")\;
+the modes with a #cmd("+") and the option #cmd("record") fail with
+#cmd("EINVAL"). The failures set #cmd("errno") (#cmd("ENOENT"),
+#cmd("EINVAL"), #cmd("ENAMETOOLONG"), #cmd("ENODEV"), #cmd("EROFS") and
+others), which they do not on MVS. See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "Files".
+
 === Related
 
 @std-stdio-fclose, @std-stdio-freopen, @mvs-datasets, @mvs-dynalloc.
@@ -1499,6 +1511,14 @@ IDCAMS could not be called.
   one of the same name on another volume, is deleted with
   #cmd("__scratch()"), a member of it with #cmd("__delmemv()").
 
+=== On CMS
+
+On CMS #cmd("remove()") is the CMS command #cmd("ERASE") of the file that
+#var("filename") names, in the form #cmd("\"fn ft [fm]\""). It returns 0, or
+-1 with #cmd("errno") set: #cmd("ENOENT") for a file that is not there,
+#cmd("EINVAL") for a name that has a record format or a record length in it.
+See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "Removing, Renaming and Temporary Names".
+
 === Related
 
 @std-stdio-rename, @mvs-datasets-scratch, @mvs-dynalloc.
@@ -1539,6 +1559,15 @@ when IDCAMS could not be called.
 The names are read as for #cmd("remove()"). A data set that is not
 cataloged is renamed with #cmd("__renamev()"), a member of it with
 #cmd("__renmemv()").
+
+=== On CMS
+
+On CMS #cmd("rename()") is the CMS command #cmd("RENAME") of
+#cmd("\"fn ft [fm]\"") to another such name. A new name without a file mode
+stays on the disk of the old file. It returns 0, or -1 with #cmd("errno")
+set: #cmd("EEXIST") when a file with the new name exists, #cmd("ENOENT") when
+#var("old") does not, #cmd("EINVAL") for a name that has a record format or a
+record length in it. See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "Removing, Renaming and Temporary Names".
 
 === Related
 
@@ -1600,6 +1629,12 @@ A pointer to the stream, or #cmd("NULL").
 Up to LIBC/370 2.4 the stream was opened #cmd("\"wb\"") and could only be
 written.
 
+=== On CMS
+
+On CMS #cmd("tmpfile()") returns #cmd("NULL") with #cmd("errno") set to
+#cmd("EINVAL"): it opens the file with #cmd("\"wb+\""), and CMS does not have
+the modes with a #cmd("+"). See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "Files".
+
 === Related
 
 @std-stdio-tmpnam.
@@ -1633,6 +1668,14 @@ not set up.
 === Notes
 
 After 99999 names the numbers start again at 1.
+
+=== On CMS
+
+On CMS #cmd("tmpnam()") makes a name of the form #cmd("TMPnnnn TMP"), a file
+name and a file type, that no file on any disk has. The name is 11 characters
+long, and #var("s") must have room for 12 with the null character. CMS has no
+temporary files that the system removes: the program that makes a file under
+the name removes it. See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "Removing, Renaming and Temporary Names".
 
 === Related
 
