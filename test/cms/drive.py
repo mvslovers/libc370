@@ -85,6 +85,8 @@ class Guest:
 READY_PATTERN = r"^Ready(\([0-9]+\))?;"
 READY = re.compile(r"^Ready(\(\d+\))?;")
 CLOCK = re.compile(r"TIME IS (\d\d):(\d\d):(\d\d) GMT \w+ (\d\d)/(\d\d)/(\d\d)")
+# LISTFILE ... ( LABEL pads an hour before 10 with a blank (" 8:27:15"); the blank goes with it
+CLOCK_TIME = re.compile(r"(?<!\d)(?: (?=\d:\d\d)\d|\d\d):\d\d(:\d\d)?\b")
 STAMP = re.compile(r"\b(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\b")
 
 
@@ -117,7 +119,7 @@ def normalize(text):
             line = STAMP.sub("<timestamp>", line)
         elif not line.startswith("fixed "):
             line = re.sub(r"\b\d\d/\d\d/\d\d\b", "<date>", line)
-            line = re.sub(r"\b\d\d:\d\d(:\d\d)?\b", "<time>", line)
+            line = CLOCK_TIME.sub("<time>", line)
         out.append(line)
     return "\n".join(out) + "\n"
 

@@ -55,6 +55,8 @@ The console the tests read has two limits, and the programs keep within them: it
 `[`, `]` and `^` to blanks, so no program prints them; it HTML-escapes `&`, `<` and `>`, which
 `drive.py` undoes.
 
+The normaliser has a host test that needs no guest: `python3 test/cms/test_normalize.py`.
+
 ## Where the fixtures are not final
 
 These lines say what 3.0.0 is to do and were not produced by the CMS build of the library,
