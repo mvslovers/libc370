@@ -1,0 +1,5 @@
+> tcrtdemo
+other: errno was 0, crtapp1 was clear
+mine:  errno is EDOM: yes
+mine:  crtapp1 is "my context"
+Ready;
