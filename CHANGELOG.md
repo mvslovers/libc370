@@ -75,7 +75,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   TXTLIB`, it resolves what a TEXT deck leaves open for `LOAD` and `RESLIB
   LOAD`, so a program linked or loaded resident there carries no copy of the
   library. The compiler's run-time members are not in it. `test/cms/stack.c`
-  and `test/cms/txtlib.c` show both on a VM/370 Community Edition guest.
+  and `test/cms/txtlib.c` show both on a VM/370 Community Edition guest, and
+  the *LIBC/370 Programmer's Guide* and *Library Reference* describe them
+  (#822).
 - **A second build target, VM/370 CMS (#790).** `python3 sdk/mklibc.py build
   --target cms` (or `make build-cms`) builds `build/cms/libc.a` with
   `cc370 -mcms` and `as370 -mcms`, and `install --target cms` puts the headers

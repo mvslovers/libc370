@@ -1,0 +1,9 @@
+> tstacks
+3 lines on the stack
+read <first>, 2 left
+read <middle>, 1 left
+read <last>, 0 left
+131 characters: rc=-1, errno is EINVAL: yes, 0 stacked
+an empty line: rc=0, 1 stacked
+read 0 characters before the end of line, 0 stacked
+Ready;

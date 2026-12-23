@@ -130,6 +130,7 @@ A part that has nothing to say is left out.
 #part("cms.html", include "ref/cms.typ")
 #part("cms-stdio.html", include "ref/cms-stdio.typ")
 #part("cms-crt.html", include "ref/cms-crt.typ")
+#part("cms-console.html", include "ref/cms-console.typ")
 
 #show: appendices
 #part("apx-cblocks.html", include "ref/apx-cblocks.typ")

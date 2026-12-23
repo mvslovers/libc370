@@ -11,7 +11,9 @@ the single-user operating system of VM/370. The source is the same. It is built 
 second time, with #cmd("cc370 -mcms"), into a second library and a second set of
 headers; the build for MVS is not changed by it. A program that is compiled with
 #cmd("-mcms") is linked on a workstation with the CMS library and runs on CMS as a
-#cmd("MODULE"), a command that you start by typing its name.
+#cmd("MODULE"), a command that you start by typing its name. A program can also
+be linked on the CMS system itself, with the library as a #cmd("TXTLIB")
+(@pg-cms-txtlib).
 
 This chapter describes what the library does on CMS: how to install it, how a
 program starts, how it reaches files, the terminal and the clock, and what is not
@@ -52,7 +54,8 @@ systems. What touches the system is written twice. @pg-cms-diff-tab lists it.
     [text read], [a fixed record keeps its trailing blanks],
       [the blanks at the end of a record are not part of the line],
     [terminal], [TPUT and TGET under TSO, SYSPRINT and SYSIN in a job],
-      [the screen and the keyboard, and the program stack (@pg-cms-terminal)],
+      [the screen and the keyboard, and the program stack
+      (@pg-cms-terminal, @pg-cms-stack)],
     [time zone], [the CVT], [CP, or the variable #cmd("TZ") (@pg-cms-time)],
     [#cmd("system()")], [#cmd("LINK") or #cmd("ATTACH") of a load module],
       [a CMS command (@pg-cms-system)],
@@ -105,36 +108,99 @@ stands for the installation prefix of CC/370.
   #screen(raw(read("../ex/pg-cms/install.txt")))
 ] <pg-cms-install-fig>
 
-The first line counts the sources of the build: 364 files of C and 15 of
+The first line counts the sources of the build: 377 files of C and 18 of
 assembler. The library is made of the same translation units as the one for MVS,
 except those that call a service of MVS. The second line says that 70 of them are
-left out, and that CMS versions take the place of 16 of them. The archive has 379
-members. The last line of the build says that seven external references remain
+left out, and that CMS versions take the place of 16 of them. The archive has 395
+members. The fifth line says that seven external references remain
 open. They are the 64-bit arithmetic that #cmd("libcc370rt.a") of CC/370
 supplies, and #cmd("MAIN"), which the program defines; the link of a program
-closes them.
+closes them. The sixth line is the same members once more, written as a
+#cmd("TXTLIB") of 5370 records of 80 bytes (@pg-cms-txtlib).
 
 #cmd("install --target cms") writes two directories next to the ones for MVS and
 changes nothing in them:
 
 #deflist(width: 1.7in,
-  [#cmd("cc370/cms/include")], [the 32 headers that CMS has (@pg-cms-headers).
+  [#cmd("cc370/cms/include")], [the 35 headers that CMS has (@pg-cms-headers).
     The headers of an earlier install of the library for CMS are removed first.
     Other files in the directory stay.],
   [#cmd("cc370/cms/lib/libc.a")], [the library for CMS, an archive of
     #cmd("ar370"). It holds the start-up routine #cmd("@@CRT0") as a member, so a
-    program needs no start file.],
+    program needs no start file. #cmd("cc370 -mcms") links against it on the
+    workstation.],
+  [#cmd("cc370/cms/lib/libc.txtlib")], [the same members as a #cmd("TXTLIB"),
+    the library of a program that is linked on the CMS system
+    (@pg-cms-txtlib). It is called #cmd("LIBC TXTLIB") there.],
 )
 
 #cmd("cc370 -mcms") takes its headers and its library from these directories and
 those of MVS are not looked at. #cmd("python3 sdk/mklibc.py stage DIR --target
 cms") writes the same two directories as #cmd("DIR/include") and
-#cmd("DIR/lib") for someone who packs the library.
+#cmd("DIR/lib") for someone who packs the library; #cmd("DIR/lib") then holds
+both files.
 
-#note[The library for CMS is an archive of #cmd("ar370") and not a #cmd("TXTLIB").
-A program is linked on the workstation and the #cmd("MODULE") it makes holds all
-the members of the library that it needs; CMS does not search the library when
-the program runs.]
+A program that is linked on the workstation with #cmd("cc370 -mcms") needs neither
+#cmd("libc.txtlib") nor anything of the next section. The #cmd("MODULE") it makes
+holds all the members of the library that it needs; CMS does not search a library
+when the program runs.
+
+== Linking on the CMS System <pg-cms-txtlib>
+
+#idx("CMS", "TXTLIB")#idx("TXTLIB")#idx("libc.txtlib")#idx("GLOBAL TXTLIB")
+#idx("LOAD")#idx("RESLIB")
+The CMS command #cmd("LOAD") reads a TEXT deck and resolves the names that the
+deck leaves open against the libraries named by #cmd("GLOBAL TXTLIB"). A C program
+compiled with #cmd("cc370 -mcms -c") is such a deck. It leaves open #cmd("@@CRT0"),
+the start-up routine, and every function of the library that it calls.
+#cmd("libc.txtlib") is the library that closes them, so that a program loaded on
+CMS carries no copy of the library in its deck. The same holds for #cmd("RESLIB
+LOAD"), which makes a routine of the resident library of a deck.
+
+Two files are needed besides the TEXT deck:
+
+- #cmd("LIBC TXTLIB"), the file #cmd("cc370/cms/lib/libc.txtlib") of the
+  installation (@pg-cms-install).
+- A #cmd("TXTLIB") with the members of the compiler's run-time library, which the
+  compiled code and the library call: the 64-bit division of
+  @pg-cms-txdemo does, for example. They are not in #cmd("libc.txtlib"), because
+  they belong to CC/370 and change with it. #cmd("cc370/cms/lib/libcc370rt.a")
+  holds them as an archive of #cmd("ar370"), which #cmd("LOAD") cannot search, and
+  CC/370 does not yet install them as a #cmd("TXTLIB") (cc370\#1037). Until it
+  does, make one from the archive in the source tree of LIBC/370. The first
+  argument is the file to write, the second the archive:
+
+```
+python3 test/cms/drive.py txtlib cc370rt.txtlib $PREFIX/cc370/cms/lib/libcc370rt.a
+```
+
+  The file is called #cmd("CC370RT TXTLIB") in the session below. Any name will
+  do: #cmd("GLOBAL TXTLIB") names the files.
+
+Both files, and the TEXT deck, have 80-byte records. The session below starts with
+them on the disk A. The test of the library sends each one to the reader of the
+guest and reads it with #cmd("READCARD"); the _CC/370 User's Guide_, chapter
+"Building Programs for CMS", shows another way to carry a file to a CMS system.
+@pg-cms-txdemo is the program, compiled with #cmd("cc370 -mcms -c") into
+#cmd("TXDEMO TEXT"). Its division of a 64-bit number needs the run-time library.
+
+#fig(caption: [TXDEMO, a program that is linked on the CMS system])[
+  #code(read("../ex/pg-cms/txdemo.c"), numbers: true)
+] <pg-cms-txdemo>
+
+@pg-cms-txdemo-out starts with the TEXT deck and #cmd("LIBC TXTLIB") on the disk A.
+With no library in #cmd("GLOBAL TXTLIB") #cmd("LOAD") names the three names that
+the deck leaves open and ends with return code 4: #cmd("GLOBAL TXTLIB") must name
+#cmd("LIBC") before #cmd("LOAD") or #cmd("RESLIB LOAD") runs. #cmd("GLOBAL TXTLIB LIBC
+CC370RT") names the two libraries, #cmd("LOAD") finds all three, and
+#cmd("GENMOD") writes the #cmd("MODULE") #cmd("TXDEMO"), which runs with its
+arguments. #cmd("RESLIB LOAD") resolves against the same libraries and makes the
+deck a routine of the resident library, called #cmd("TXDRES") here, which runs as
+a command too.
+
+#fig(caption: [The run of TXDEMO])[
+  #screen(raw(read("../ex/pg-cms/txdemo.txt")))
+] <pg-cms-txdemo-out>
 
 == Headers <pg-cms-headers>
 
@@ -155,8 +221,8 @@ architecture headers and headers of its own in #cmd("include/cms/"):
     [#cmd("cms/")], [#cmd("crt.h"), the runtime anchor
       (@pg-cms-anchor)\; #cmd("call.h"): how CMS called the program and the value
       returned to REXX (@pg-cms-call)\; #cmd("console.h"): the program stack
-      and the terminal\; #cmd("stdio.h"): the records of a file behind a stream
-      (@pg-cms-recfun). Installed for CMS only.],
+      and the terminal (@pg-cms-stack)\; #cmd("stdio.h"): the records of a file
+      behind a stream (@pg-cms-recfun). Installed for CMS only.],
     [#cmd("ext/")], [#cmd("array.h"), #cmd("int64.h"), #cmd("strutil.h"),
       #cmd("time64.h"), #cmd("version.h")],
     [#cmd("s370/")], [#cmd("atomic.h"), #cmd("ccw.h"), #cmd("savearea.h")],
@@ -898,7 +964,8 @@ as a line with one blank.
 keyboard when the stack is empty: the program waits until a line is typed. The
 line comes in the case it was typed or stacked, without the end of line. That is
 what an EXEC uses to feed a program: it puts lines on the stack with
-#cmd("&STACK") and starts the program.
+#cmd("&STACK") and starts the program. A program can put lines on the stack
+itself (@pg-cms-stack).
 
 There is no key for the end of the input on the terminal. The input ends, as on
 the terminal of the library for TSO, with a line that is #cmd("<eof>"),
@@ -924,6 +991,106 @@ keyboard. The lines that are typed are echoed with a leading #cmd(">").
 A stream opened with #cmd("fopen(\"console\", \"w\")") writes to the screen, and
 one opened with #cmd("\"r\"") reads from the stack and the keyboard, as the
 standard streams do.
+
+=== The Program Stack <pg-cms-stack>
+
+#idx("program stack")#idx("stack", "program stack")#idx("<cms/console.h>")
+#idx("console_stack")#idx("console_stacked")#idx("console_read")
+#idx("CONSOLE_LIFO")#idx("CONSOLE_FIFO")#idx("CONSOLE_LINE")#idx("&STACK")
+The program stack is a queue of lines that CMS keeps in front of the terminal.
+Every read of #cmd("stdin") takes the first line of the queue, and waits at the
+keyboard only when the queue is empty. The header #cmd("<cms/console.h>")
+puts the stack at the disposal of a program, so that it can set lines up for
+its own reads, hand a command to CMS and ask the terminal a question while
+lines are waiting. The header is installed for CMS only, in the directory
+#cmd("cms/"), the counterpart of #cmd("mvs/") for MVS (@pg-cms-headers).
+
+#tab(caption: [The functions of #cmd("<cms/console.h>")])[
+  #table(columns: (2.3in, 1fr),
+    [Function], [Does],
+    [#cmd("console_stack(line, len, order)")], [puts a line on the stack, in
+      front of the queue or behind it.],
+    [#cmd("console_stacked()")], [counts the lines on the stack.],
+    [#cmd("console_read(buf, size)")], [reads a line from the terminal and
+      leaves the stack alone.],
+  )
+] <pg-cms-stack-tab>
+
+The _LIBC/370 Library Reference_ has an entry for each of them in the chapter
+#cmd("<cms/console.h>").
+
+*Putting lines on the stack.* #cmd("console_stack()") takes the line as
+#var("len") characters, with no end of string, and #var("order"). #cmd("CONSOLE_LIFO")
+puts the line in front of the queue, so that the next read gets it.
+#cmd("CONSOLE_FIFO") puts it behind the last line. A line has at most
+#cmd("CONSOLE_LINE") characters, 130, the length of a line of the terminal. A longer
+line is refused: the function returns -1 and sets #cmd("errno") to #cmd("EINVAL")
+and nothing is stacked. CMS would take 130 characters of it and drop the rest
+without a word. An empty line is a line: it is stacked, counted and read back as a
+line of no characters. The function returns 0 when CMS took the line.
+
+#cmd("console_stacked()") returns the number of lines on the stack, 0 when it is
+empty. @pg-cms-stacks stacks two lines behind and one in front of the queue and
+reads them with #cmd("fgets()"). It then offers 131 characters and an empty line.
+
+#fig(caption: [STACKS, lines on the program stack])[
+  #code(read("../ex/pg-cms/stacks.c"), numbers: true)
+] <pg-cms-stacks>
+
+#fig(caption: [The run of STACKS])[
+  #screen(raw(read("../ex/pg-cms/stacks.txt")))
+] <pg-cms-stacks-out>
+
+The lines come back in the order first, middle, last: the line stacked last in
+front of the queue is read first, the lines stacked behind it keep their order. The
+line of 131 characters is refused and the stack stays empty. The empty line makes
+the count one, and #cmd("fgets()") reads it back.
+
+*Reading past the stack.* A read through #cmd("stdin") takes a stacked line before
+it asks the terminal, so while lines are stacked #cmd("fgets()") on #cmd("stdin")
+never reaches the keyboard. #cmd("console_read()")
+reads a line from the terminal and leaves the stack as it is. The line is stored
+in #var("buf") without an end of line, in the case it was typed, cut to
+#var("size") - 1 characters and ended by a zero byte. A line of the terminal has at
+most #cmd("CONSOLE_LINE") characters, so a buffer of #cmd("CONSOLE_LINE") + 1 bytes
+takes any line whole. The function returns the number of characters stored. It
+does not touch #cmd("stdin"): a program that reads with #cmd("console_read()") and
+with #cmd("fgets()") sees every line once. @pg-cms-ask puts a line on the stack and
+then asks the terminal.
+
+#fig(caption: [ASK, a line from the terminal while a line is stacked])[
+  #code(read("../ex/pg-cms/ask.c"), numbers: true)
+] <pg-cms-ask>
+
+#fig(caption: [The run of ASK])[
+  #screen(raw(read("../ex/pg-cms/ask.txt")))
+] <pg-cms-ask-out>
+
+The program waits for the line that is typed, here #cmd("Ada Lovelace"), and does not
+take the stacked line. The stack still holds that line afterwards, and #cmd("fgets()")
+reads it next.
+
+*A line left on the stack.* A line that is still on the stack when the program ends
+is read by CMS, which takes it for its next command. A program can use this to hand
+a command to CMS. @pg-cms-leave stacks #cmd("QUERY SEARCH") and ends. A program that
+stacks lines for itself reads them all back before it ends, or CMS runs what is
+left.
+
+#fig(caption: [LEAVE, a command left on the stack])[
+  #code(read("../ex/pg-cms/leave.c"), numbers: true)
+] <pg-cms-leave>
+
+#fig(caption: [The run of LEAVE])[
+  #screen(raw(read("../ex/pg-cms/leave.txt")))
+] <pg-cms-leave-out>
+
+The prompt #cmd("Ready;") of the program comes first. The command that the program left
+runs after it, and its output follows, with a #cmd("Ready;") of its own.
+
+The functions report two errors. #cmd("EINVAL") is a line over 130 characters, an
+order that is neither #cmd("CONSOLE_LIFO") nor #cmd("CONSOLE_FIFO"), and a buffer of
+0 bytes. #cmd("EIO") is a call that CMS refused or did not answer, and a read that
+failed.
 
 == Time and the Time Zone <pg-cms-time>
 
@@ -1025,9 +1192,8 @@ storage as it left them.
 
 This holds for an entry that CMS does not load again. The case that the tests of the
 library run is a routine of the resident library: it is made with #cmd("RESLIB LOAD") from a
-TEXT deck and a #cmd("TXTLIB") that holds the library (the library is not
-delivered as one, @pg-cms-missing\; the test of the library makes it from the
-members of #cmd("libc.a")), and CMS calls the one copy
+TEXT deck and the #cmd("TXTLIB")s of the library and of the compiler's run-time
+(@pg-cms-txtlib), and CMS calls the one copy
 of its code by name for every entry, also for the one that the routine starts
 itself through #cmd("system()"). That copy has one set of static variables for all
 its entries. What a program keeps for one entry belongs in the areas of the anchor,
@@ -1161,9 +1327,6 @@ it tries.
     [What], [What happens],
     [the unit record devices as streams: #cmd("PRINTER"), #cmd("PUNCH"),
       #cmd("READER")], [#cmd("fopen()") returns #cmd("NULL") with #cmd("ENODEV").],
-    [the program stack as a facility of the program (putting a line on it,
-      asking how many there are)], [Not provided. #cmd("stdin") reads the lines
-      that are on it, as @pg-cms-terminal describes.],
     [#cmd("GLOBALV") and an environment file], [Not provided. The environment
       starts empty (@pg-cms-env).],
     [the services of MVS: dynamic allocation, VSAM, SMF, the console of MVS,
@@ -1182,7 +1345,5 @@ it tries.
       image, itself or another (@pg-cms-anchor).],
     [#cmd("sleep()"), #cmd("usleep()")], [Not provided, as #cmd("<unistd.h>") is
       not installed.],
-    [a library as a #cmd("TXTLIB") that CMS can search], [The library is
-      linked on the workstation (@pg-cms-install).],
   )
 ] <pg-cms-missing-tab>
