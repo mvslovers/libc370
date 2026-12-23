@@ -96,8 +96,9 @@ extern int  __fssvc(void *plist);
    (src/cms/stdio/@@wrterm.c) */
 extern int  __wrterm(const char *text, int len);
 /* __rdterm() - one line from the stack or the terminal, EDIT=NO; R15,
-   *len bytes in buf (src/cms/stdio/@@rdterm.c) */
-extern int  __rdterm(char *buf, int *len);
+   *len bytes in buf.  direct: from the terminal, past the stack
+   (src/cms/stdio/@@rdterm.c) */
+extern int  __rdterm(char *buf, int *len, int direct);
 /* __cmsstate() - STATE: R15, and with 0 the file's facts in cb (fm,
    records, recfm, lrecl) */
 extern int  __cmsstate(FSCB *cb, unsigned *nrec, int *lrecl);

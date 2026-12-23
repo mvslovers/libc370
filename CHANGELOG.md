@@ -26,13 +26,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   the target for a programmer (#795), and `internals/design-2.0.md` records
   what the target did for phase 4 of the 2.0 plan (#607). **Not in 3.0.0:**
   `PRINTER`, `PUNCH` and `READER` as streams, the program stack as a facility of
-  the program, the value of a function called from REXX, `GLOBALV` and an
-  environment file, the `+` modes of `fopen()` and `tmpfile()`, `sleep()`,
-  `usleep()`, the socket layer and the services of MVS (their headers are not
-  installed), recovery from an abend, and a library the CMS command `LOAD` can
-  search (`libc.a` is an archive of `ar370`, linked on the workstation). The
+  the program, `GLOBALV` and an environment file, the `+` modes of `fopen()`
+  and `tmpfile()`, `sleep()`, `usleep()`, the socket layer and the services of
+  MVS (their headers are not installed), recovery from an abend, and a library
+  the CMS command `LOAD` can search (`libc.a` is an archive of `ar370`, linked
+  on the workstation). The
   MVS `libc.a` is the same member for member (`@@ver.o` excepted) in every
   change of the target.
+- **CMS: the program stack, a terminal read past it, and the library as a
+  TXTLIB (#796).** `<cms/console.h>`, the first header of `include/cms/`
+  (installed for CMS only): `console_stack()` puts a line on the program
+  stack, in front (`CONSOLE_LIFO`) or behind (`CONSOLE_FIFO`), and refuses a
+  line over 130 characters (`CONSOLE_LINE`) instead of letting CMS cut it;
+  `console_stacked()` counts the lines on the stack; `console_read()` reads a
+  line from the terminal past the stack, which keeps its lines. `stdin` still
+  takes the stack first. The CMS build also writes `libc.txtlib`, installed
+  beside `libc.a` in `cms/lib`: on the guest, as `LIBC TXTLIB` in `GLOBAL
+  TXTLIB`, it resolves what a TEXT deck leaves open for `LOAD` and `RESLIB
+  LOAD`, so a program linked or loaded resident there carries no copy of the
+  library. The compiler's run-time members are not in it. `test/cms/stack.c`
+  and `test/cms/txtlib.c` show both on a VM/370 Community Edition guest.
 - **A second build target, VM/370 CMS (#790).** `python3 sdk/mklibc.py build
   --target cms` (or `make build-cms`) builds `build/cms/libc.a` with
   `cc370 -mcms` and `as370 -mcms`, and `install --target cms` puts the headers
@@ -114,6 +127,45 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `internals/cms-system.md` has the measurements. The guest's zone is GMT, so a
   zone other than 0 from CP is not measured; `TZ` is. The MVS `libc.a` is the
   same member for member (`@@ver.o` excepted).
+- **CMS: the anchor of each entry is saved and put back; `<cms/crt.h>` (#816).**
+  A program that CMS enters again while a first entry of it is still active
+  (a resident command processor that runs a command that runs the processor
+  again, EXEC -> command -> EXEC) used to overwrite the anchor of the first
+  entry, and the inner entry's end cleared it: the first entry had lost its
+  `errno`, its standard streams and its files. `@@CRT0` now saves the anchor
+  it finds in the first frame (a new word `CRTPREV`, after `STKBLEN` in
+  `maclib/cmsframe.copy`) and `@@EXITA` puts it back, so the first entry finds
+  `errno`, its unflushed `stdout` buffer, its `rand()` and `strtok()` state, its
+  application words and its blocks as it left them. The frame layout changes
+  once, before the first CMS release.
+  - New public header `<cms/crt.h>` (installed for CMS only): `__crtget()`, the
+    active anchor, which exists; `__crtset(crt)`, which makes another
+    environment the active one; `__crtnew(stacklen)`, which makes an
+    environment (first frame, CLIBCRT, CLIBGRT, stack) without a program in it;
+    `__crtfree(crt)`, which ends it as a program's end does (the `atexit()`
+    functions, the files, the storage). The two words `crtapp1` and `crtapp2`
+    of CLIBCRT are the place for a program's own context of one entry. The
+    two structures CLIBGRT and CLIBCRT moved from `<mvs/crt.h>` to the new
+    `<sys/_crt.h>`, which `<mvs/crt.h>` includes: nothing changes for MVS code.
+  - The active anchor is exactly one word, and no translation unit of the
+    library keeps a copy of it in storage that outlives a call
+    (`internals/cms-target.md`, "The active anchor"). That keeps the way open to
+    several tasks in one virtual machine, where a task switch is one
+    `__crtset()`; the task list, waiting and the switch points are not part of
+    this change.
+  - **Limit that stays:** a MODULE that CMS finds in the file system and that
+    starts itself through SVC 202 is loaded again over the running image, so
+    its static data is back at the values of the file and the first entry
+    cannot be found; this cannot be helped from inside the library. The same
+    holds for a MODULE that starts another MODULE of the same load address (the
+    second image replaces the first; the return ends in a specification
+    exception). A program entered without a new load, a routine of the
+    resident library (`RESLIB LOAD`), gets the behaviour above.
+  - `test/cms/` has two more programs: `reenter` (a resident routine that runs
+    itself through `system()`) and `crtenv` (`__crtnew()`, `__crtset()`,
+    `__crtfree()`); `run.sh` and `drive.py` load a program into the resident
+    library when its `.cmds` starts with `!resident`. The MVS `libc.a` is the
+    same member for member (`@@ver.o` excepted).
 
 - **CMS: `<cms/call.h>`, how CMS called the program and the value it returns
   to REXX (#817).** A program for CMS can read the call as CMS made it, beside

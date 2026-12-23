@@ -17,14 +17,19 @@
 #   CMS_INCLUDE   a header directory used instead of the sysroot's cms/include (-nostdinc)
 #   CMS_CFLAGS    compiler flags, default -O1 -Wall -Werror
 #   CMS_LDFLAGS   extra link words, for example -L<dir> -lc, or a library file
+#   CMS_LIBDIR    the cms/lib with libc.txtlib and libcc370rt.a for the programs linked
+#                 on the guest (!resident, !deck), default the sysroot's (found from cc370)
 #   VM370_TARGET  the vm370-target script, default on PATH
 #   GUEST         an instance of yours that is already up and set up; it is neither
 #                 started nor taken down.  Without it every program gets its own instance.
+#   CMS_LIBDIR    the directory of libc.a and libcc370rt.a for a program that is loaded
+#                 into the resident library (!resident in its .cmds), default: cms/lib of
+#                 the sysroot beside the compiler (<prefix>/cc370/cms/lib)
 #   BUILD         work directory, default build/cms-test
 #
 # The programs are started by hand; mbt does not run this suite.
 
-PROGRAMS="hello fileio rc args console disk files malloc time system env call callval"
+PROGRAMS="hello fileio rc args console disk files malloc time system env reenter crtenv stack txtlib call callval"
 
 HERE=$(cd "$(dirname "$0")" && pwd) || exit 2
 ROOT=$(cd "$HERE/../.." && pwd) || exit 2
@@ -41,6 +46,7 @@ command -v "$VM370" >/dev/null 2>&1 || [ -x "$VM370" ] || { echo "run.sh: vm370-
 
 [ $# -gt 0 ] && PROGRAMS="$*"
 mkdir -p "$BUILD" || exit 2
+rm -f "$BUILD/libc.txtlib" "$BUILD/cc370rt.txtlib"
 
 INST=
 down() {
@@ -51,6 +57,19 @@ down() {
 }
 trap 'down; exit 130' INT TERM
 trap down EXIT
+
+# the libraries a program linked on the guest (!resident, !deck) resolves against: the
+# installed libc.txtlib as it is, and the compiler's run-time archive as a TXTLIB of its
+# own (drive.py txtlib), because its members are not in libc.txtlib
+txtlibs() {
+    [ -f "$BUILD/libc.txtlib" ] && [ -f "$BUILD/cc370rt.txtlib" ] && return 0
+    libdir=${CMS_LIBDIR:-$(dirname "$(dirname "$(readlink -f "$(command -v "$CC370")")")")/cc370/cms/lib}
+    for a in libc.txtlib libcc370rt.a; do
+        [ -f "$libdir/$a" ] || { echo "run.sh: $libdir/$a not found (install the cms target, or set CMS_LIBDIR)" >&2; return 1; }
+    done
+    cp "$libdir/libc.txtlib" "$BUILD/libc.txtlib" || return 1
+    python3 -I "$HERE/drive.py" txtlib "$BUILD/cc370rt.txtlib" "$libdir/libcc370rt.a" >/dev/null || return 1
+}
 
 fails=0
 for p in $PROGRAMS; do
@@ -64,18 +83,38 @@ for p in $PROGRAMS; do
     inc=
     [ -n "$CMS_INCLUDE" ] && inc="-nostdinc -I$CMS_INCLUDE"
     out="$BUILD/t$p"
-    rm -f "$out" "$out.vmarc"
-    # shellcheck disable=SC2086
-    if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$out" "$HERE/$p.c" -Wl,-vmarc $CMS_LDFLAGS; then
-        echo "FAIL $p: cc370 -mcms did not build it"
-        fails=$((fails + 1))
-        continue
+    resident=; deck=
+    grep -q '^!resident' "$HERE/$p.cmds" && resident=1
+    grep -q '^!deck' "$HERE/$p.cmds" && deck=1
+    if [ -n "$resident" ] || [ -n "$deck" ]; then
+        # a TEXT deck, with the TXTLIBs for the guest's loader to resolve against (drive.py)
+        rm -f "$BUILD/$p.text"
+        # shellcheck disable=SC2086
+        if ! "$CC370" -mcms $CMS_CFLAGS $inc -c -o "$BUILD/$p.text" "$HERE/$p.c"; then
+            echo "FAIL $p: cc370 -mcms did not build it"
+            fails=$((fails + 1))
+            continue
+        fi
+        if ! txtlibs; then
+            echo "FAIL $p: no TXTLIBs"
+            fails=$((fails + 1))
+            continue
+        fi
     fi
-    mv "$out.vmarc" "$BUILD/$p.vmarc" 2>/dev/null || {
-        echo "FAIL $p: no $out.vmarc"
-        fails=$((fails + 1))
-        continue
-    }
+    if [ -z "$resident" ]; then
+        rm -f "$out" "$out.vmarc"
+        # shellcheck disable=SC2086
+        if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$out" "$HERE/$p.c" -Wl,-vmarc $CMS_LDFLAGS; then
+            echo "FAIL $p: cc370 -mcms did not build it"
+            fails=$((fails + 1))
+            continue
+        fi
+        mv "$out.vmarc" "$BUILD/$p.vmarc" 2>/dev/null || {
+            echo "FAIL $p: no $out.vmarc"
+            fails=$((fails + 1))
+            continue
+        }
+    fi
 
     g=${GUEST:-}
     if [ -z "$g" ]; then

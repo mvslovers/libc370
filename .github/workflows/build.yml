@@ -293,7 +293,10 @@ jobs:
           python3 sdk/mklibc.py install --target cms
           prefix=$(dirname "$(dirname "$(readlink -f "$(command -v cc370)")")")/cc370
           test -f "$prefix/cms/lib/libc.a"
+          test -f "$prefix/cms/lib/libc.txtlib"
           test -f "$prefix/cms/include/stdio.h"
+          test -f "$prefix/cms/include/cms/crt.h"
+          test -f "$prefix/cms/include/cms/console.h"
           ! test -e "$prefix/cms/include/mvs"
 
       # the replacement list is complete and true, on the objects of the MVS build

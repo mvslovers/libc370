@@ -1,0 +1,2 @@
+# crtenv: a second environment with __crtnew(), switched to with __crtset(), freed with __crtfree()
+tcrtenv

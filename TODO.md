@@ -1983,6 +1983,14 @@ same question for reading spooled SYSOUT.
 
 Pointers only. The reasoning lives in the closing comments and the PRs.
 
+- **In review, on `next`, for 3.1.0:**
+  - #796 (PR #823) - `<cms/console.h>`: the program stack (`console_stack()`
+    LIFO/FIFO, `console_stacked()`), a terminal read past the stack
+    (`console_read()`), and the CMS build as `cms/lib/libc.txtlib` for `LOAD`
+    and `RESLIB LOAD` on the guest. `test/cms/` `stack`, `txtlib`. The
+    compiler's run-time members stay out of the TXTLIB: cc370#1037. Book:
+    #822.
+
 - **2026-12-22, on `next`, for 3.0.0:**
   - #795 - the book chapter "Programs for CMS" (ML01-0003, chapter 14), the
     CHANGELOG entry of the CMS target and the state of phase 4 in
