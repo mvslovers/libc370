@@ -276,6 +276,10 @@ and nothing else of the 16 bytes changes.
   `STNSM x,0` (the caller's mask to the frame, all disabled), `SPKA 0`, the
   store, `SPKA 0(R2)`, `SSM x`. The saved mask is a local of the call, in the
   frame `PDPPRLG` gives it, so the routines are reentrant and keep no static.
+  `STNSM x,0` assumes a PSW in BC mode, where bit 5 of the mask byte is zero;
+  in EC mode that bit is the DAT bit and the window would switch DAT off too.
+  CMS-370 on VM/370 runs in BC mode with DAT off, so this is not reachable on
+  the supported target; a port to an EC-mode CMS has to change the instruction.
   For a flag the read, the change and the write are inside the window
   (`IC`, `NR`, `OR`, `STC`): an interruption that sets another bit of the same
   byte cannot come between the read and the write.
@@ -286,7 +290,11 @@ and nothing else of the 16 bytes changes.
   NUCON (`offset` a multiple of 4 and not past `length - 4`, the comparison
   written so that `(size_t)-4` cannot wrap) and the flag functions only for
   the two bits. The assembler routines trust their caller; they are not
-  entry points of the public header.
+  entry points of the public header (`@@NUCST` and `@@NUCBM` say so in their
+  comment blocks). The offset is the address because NUCON begins at virtual
+  location 0 on CMS; that is the one thing the check does not cover.
+  The range includes the interruption PSWs and save areas, so the offset must
+  never come from unchecked input; `<cms/nucon.h>` says so.
 - **EXEC and the trace flag.** With the trace bit set before it is
   started, a REXX EXEC of the guest stops in its interactive trace
   (`+++ Interactive trace.  "Trace Off" to end debug.  ENTER to continue. +++`)

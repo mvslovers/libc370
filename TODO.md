@@ -1990,6 +1990,11 @@ Pointers only. The reasoning lives in the closing comments and the PRs.
     and `RESLIB LOAD` on the guest. `test/cms/` `stack`, `txtlib`. The
     compiler's run-time members stay out of the TXTLIB: cc370#1037. Book:
     #822, PR #836.
+  - #846 (PR #850) - `<cms/nucon.h>`: `cms_flag()`/`cms_flagset()` for the
+    immediate flags (HI, TS, TE) and `cms_nucon_get()`/`cms_nucon_set()` for the
+    words of NUCON, through the key-0 window of `@@NUCST`/`@@NUCBM`;
+    `internals/cms-target.md`. `test/cms/` `nucon`. Review follow-ups (comments
+    only): #859.
 
 - **2026-12-22, on `next`, for 3.0.0:**
   - #795 - the book chapter "Programs for CMS" (ML01-0003, chapter 14), the

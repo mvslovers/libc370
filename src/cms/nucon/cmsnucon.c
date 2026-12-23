@@ -7,6 +7,9 @@
 ** is one of the two) and they only store.  The length of NUCON and the place
 ** of the flag byte come from __nuclen() and __nucxfl(), which take them from
 ** the NUCON macro.  Nothing is kept in a static.
+**
+** __nucst() and __nucbm() are external symbols of the library and do not check
+** their arguments: only this file calls them.
 */
 #include <errno.h>
 #include <stddef.h>
@@ -68,6 +71,8 @@ cms_nucon_get(size_t offset, unsigned *value)
         return -1;
     }
     if (!wordok(offset)) return -1;
+    /* the offset is the address: NUCON begins at virtual location 0 on CMS,
+    ** which wordok() does not check */
     *value = *(volatile unsigned *)offset;
     return 0;
 }
@@ -76,5 +81,7 @@ int
 cms_nucon_set(size_t offset, unsigned value)
 {
     if (!wordok(offset)) return -1;
+    /* the offset is the address: NUCON begins at virtual location 0 on CMS,
+    ** which wordok() does not check */
     return __nucst((volatile void *)offset, value);
 }
