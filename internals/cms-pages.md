@@ -70,11 +70,12 @@ Largest `libc.a` members of the interpreter and what pulls them:
 `@@WSAGET`, whose two error paths called `wtof()` -> `vwtof` -> `vsnprint`
 -> `@@examin` and `@@dblcvt`. A program that calls only `signal()` linked
 46 `libc.a` members, 22 912 bytes. The CMS build now reports those error
-paths with `wto()` and `wtofmt()`:
+paths with `wto()` and `wtofmt()` (the `__CMS__` branch of
+`src/mvs/wsa/@@wsaget.c`):
 
 | Program | Before | After |
 |---|---|---|
-| `signal()` only (guest, `RESLIB LIST`) | 7 pages (27 360 bytes) | 3 pages (8 648 bytes) |
+| `signal()` only (`test/cms/signals.c`, guest, `RESLIB LIST`) | 7 pages (27 988 bytes linked) | 3 pages (9 348 bytes linked) |
 | `hello` | 8 pages | 8 pages |
 | interpreter | 70 pages | 70 pages (its `sprintf` keeps the engine) |
 
