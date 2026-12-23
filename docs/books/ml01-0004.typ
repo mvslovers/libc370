@@ -128,6 +128,7 @@ A part that has nothing to say is left out.
 #part("ext.html", include "ref/ext.typ")
 #part("s370.html", include "ref/s370.typ")
 #part("cms-crt.html", include "ref/cms-crt.typ")
+#part("cms-console.html", include "ref/cms-console.typ")
 
 #show: appendices
 #part("apx-cblocks.html", include "ref/apx-cblocks.typ")

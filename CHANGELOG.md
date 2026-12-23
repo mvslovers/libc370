@@ -25,14 +25,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   "Programs for CMS" of the *LIBC/370 Programmer's Guide* (ML01-0003) describes
   the target for a programmer (#795), and `internals/design-2.0.md` records
   what the target did for phase 4 of the 2.0 plan (#607). **Not in 3.0.0:**
-  `PRINTER`, `PUNCH` and `READER` as streams, the program stack as a facility of
-  the program, `GLOBALV` and an environment file, the `+` modes of `fopen()`
-  and `tmpfile()`, `sleep()`, `usleep()`, the socket layer and the services of
-  MVS (their headers are not installed), recovery from an abend, and a library
-  the CMS command `LOAD` can search (`libc.a` is an archive of `ar370`, linked
-  on the workstation). The
-  MVS `libc.a` is the same member for member (`@@ver.o` excepted) in every
-  change of the target.
+  `PRINTER`, `PUNCH` and `READER` as streams, `GLOBALV` and an environment
+  file, the `+` modes of `fopen()` and `tmpfile()`, `sleep()`, `usleep()`, the
+  socket layer and the services of MVS (their headers are not installed), and
+  recovery from an abend. The MVS `libc.a` is the same member for member
+  (`@@ver.o` excepted) in every change of the target.
 - **CMS: the program stack, a terminal read past it, and the library as a
   TXTLIB (#796).** `<cms/console.h>`, the first header of `include/cms/`
   (installed for CMS only): `console_stack()` puts a line on the program
@@ -45,7 +42,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   TXTLIB`, it resolves what a TEXT deck leaves open for `LOAD` and `RESLIB
   LOAD`, so a program linked or loaded resident there carries no copy of the
   library. The compiler's run-time members are not in it. `test/cms/stack.c`
-  and `test/cms/txtlib.c` show both on a VM/370 Community Edition guest.
+  and `test/cms/txtlib.c` show both on a VM/370 Community Edition guest, and
+  the *LIBC/370 Programmer's Guide* and *Library Reference* describe them
+  (#822).
 - **A second build target, VM/370 CMS (#790).** `python3 sdk/mklibc.py build
   --target cms` (or `make build-cms`) builds `build/cms/libc.a` with
   `cc370 -mcms` and `as370 -mcms`, and `install --target cms` puts the headers

@@ -1,0 +1,7 @@
+> task
+Your name?
+> Ada Lovelace
+the terminal gave 12 characters: <Ada Lovelace>
+1 stacked
+stdin gave <from the stack>, 0 stacked
+Ready;

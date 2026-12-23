@@ -1,0 +1,35 @@
+> listfile txdemo text a
+TXDEMO   TEXT     A1
+Ready;
+> listfile libc txtlib a
+LIBC     TXTLIB   A1
+Ready;
+> global txtlib
+Ready;
+> load txdemo
+THE FOLLOWING NAMES ARE UNDEFINED:
+@@CRT0   PRINTF   @@UDIVDI
+Ready(00004);
+> global txtlib libc cc370rt
+Ready;
+> query txtlib
+TXTLIB   = LIBC     CC370RT
+Ready;
+> load txdemo
+Ready;
+> genmod txdemo
+Ready;
+> txdemo one Two
+linked on the guest, 2 arguments
+argument 1 is <one>
+argument 2 is <Two>
+big / 1000 = 12345678901234
+Ready;
+> reslib load txdemo ( name txdres
+Ready;
+> txdres from reslib
+linked on the guest, 2 arguments
+argument 1 is <from>
+argument 2 is <reslib>
+big / 1000 = 12345678901234
+Ready;
