@@ -1,0 +1,10 @@
+# nucon: the immediate flags and the words of NUCON; the trace flag before an EXEC
+tnucon
+!file NUCONX EXEC
+/* rexx */
+say 'first line of the exec'
+say 'second line of the exec'
+exit 0
+!end
+tnucon exec
+!type trace off

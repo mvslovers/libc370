@@ -254,6 +254,51 @@ the file block word 0. The REXX of the guest passes an omitted argument
 0. Sixteen bytes of header and the data, rounded to doublewords, is what the
 caller frees; a second `cms_return()` frees the first block itself.
 
+## The nucleus: `<cms/nucon.h>` (#846)
+
+`cms_flag()`/`cms_flagset()` and `cms_nucon_get()`/`cms_nucon_set()`
+(`src/cms/nucon/`). The immediate commands `HI`, `TS` and `TE` set and clear
+bits of the byte `EXECFLAG` of NUCON, the nucleus constant area. Measured on
+the guest (a program that prints the bytes X'5E0' to X'5EF' while the commands
+are typed): `HI` makes the byte X'10', `TS` adds X'01', `TE` takes X'01' away,
+and nothing else of the 16 bytes changes.
+
+- **No offset in a C source.** `@@NUCINF` assembles `NUCON DSECT` (the macro of
+  maclib370's CMS libraries) and returns the length of the area and the offset
+  of `EXECFLAG` (X'5E6', 3232 bytes on CMS Community Edition 1.2); the C file
+  asks it. The test knows the two numbers and checks them. The bit values
+  (X'10', X'01') are the measurement above; the macro names none.
+- **The window.** The nucleus is storage of key 0 and the PSW key of a CMS
+  program is 14 (measured), so a store needs `SPKA 0`. Interruptions are
+  disabled for the window, so that nothing but these instructions runs with the
+  key 0:
+  `IPK` (the caller's key to R2, cut to the four bits `SPKA` takes),
+  `STNSM x,0` (the caller's mask to the frame, all disabled), `SPKA 0`, the
+  store, `SPKA 0(R2)`, `SSM x`. The saved mask is a local of the call, in the
+  frame `PDPPRLG` gives it, so the routines are reentrant and keep no static.
+  For a flag the read, the change and the write are inside the window
+  (`IC`, `NR`, `OR`, `STC`): an interruption that sets another bit of the same
+  byte cannot come between the read and the write.
+- **What the key and the mask are afterwards.** What they were: the test
+  reads both before and after every call (`IPK`, `STNSM x,X'FF'`, which stores
+  the mask and changes nothing) and once with the mask disabled before the call.
+- **What is checked in C.** `cms_nucon_set()` stores only to a word inside
+  NUCON (`offset` a multiple of 4 and not past `length - 4`, the comparison
+  written so that `(size_t)-4` cannot wrap) and the flag functions only for
+  the two bits. The assembler routines trust their caller; they are not
+  entry points of the public header.
+- **EXEC and the trace flag.** With the trace bit set before it is
+  started, a REXX EXEC of the guest stops in its interactive trace
+  (`+++ Interactive trace.  "Trace Off" to end debug.  ENTER to continue. +++`)
+  and reads the terminal; `trace off` ends it, and the bit is clear
+  afterwards (which of the two clears it was not looked at). A classic EXEC
+  and an EXEC 2 file that begins `&TRACE OFF` showed no trace with the bit set
+  before they started, and the bit was still set after them.
+- GCCLIB (`CMSSETFL`, `CMSSETNU` of `CMSSYS ASSEMBLE`) was read for the
+  behaviour: `IPK`, `SPKA 0`, the store, `SPKA` back. The code here is written
+  anew; GCCLIB turns every interruption on afterwards, this restores the mask
+  it found.
+
 ## The MVS archive does not change
 
 Every PR on `next` shows the MVS `libc.a` unchanged, member for member:

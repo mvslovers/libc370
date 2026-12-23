@@ -1,0 +1,40 @@
+> tnucon
+NUCON is 3232 bytes, the flag byte is at X'5E6' (as expected)
+the PSW key is 14 and the mask FF
+both clear         rc=0 halt=0 trace=0 raw=00 other bits kept, key and mask kept
+halt set           rc=0 halt=1 trace=0 raw=10 other bits kept, key and mask kept
+halt set again     rc=0 halt=1 trace=0 raw=10 other bits kept, key and mask kept
+trace set          rc=0 halt=1 trace=1 raw=11 other bits kept, key and mask kept
+halt clear         rc=0 halt=0 trace=1 raw=01 other bits kept, key and mask kept
+halt clear again   rc=0 halt=0 trace=1 raw=01 other bits kept, key and mask kept
+trace clear        rc=0 halt=0 trace=0 raw=00 other bits kept, key and mask kept
+flagset(both bits) rc=-1 errno EINVAL raw=00
+flag(0x80) rc=-1 errno EINVAL
+flag(0) rc=-1 errno EINVAL
+get NUCRSV7 rc=0 raw same
+set NUCRSV7 rc=0 get=A5C3E187 raw=A5C3E187 key and mask kept
+put back rc=0 raw same
+get 0 rc=0
+get the last word rc=0 raw same
+get at the end rc=-1 errno EINVAL
+set at the end rc=-1 errno EINVAL, the words around it kept
+set past the end rc=-1 errno EINVAL, the words around it kept
+set off a word rc=-1 errno EINVAL, the words around it kept
+set at 2 mod 4 rc=-1 errno EINVAL, NUCRSV7 kept
+set at -4 rc=-1 errno EINVAL
+get at -4 rc=-1 errno EINVAL
+get into NULL rc=-1 errno EINVAL
+with the mask off: rc=0,0 the mask stayed off (it was FF before the call)
+the mask is back as it was: yes, the key too
+halt cleared       rc=0 halt=0 trace=0 raw=00 other bits kept, key and mask kept
+Ready;
+> tnucon exec
++++ Interactive trace.  "Trace Off" to end debug.  ENTER to continue. +++
+> trace off
+first line of the exec
+second line of the exec
+exec with the trace flag set: rc=0, the flag is clear after it
+first line of the exec
+second line of the exec
+exec with the trace flag clear: rc=0
+Ready;
