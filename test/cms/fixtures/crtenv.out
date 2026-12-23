@@ -1,0 +1,17 @@
+> tcrtenv
+second: anchor is the new one
+second: errno is clear
+second: crtapp1 is clear
+second: malloc works, printf works
+first: unflushed and intact
+first: anchor is back
+first: errno kept
+first: crtapp1 kept
+first: block kept
+first: __crtfree(first) was refused
+second: this one is flushed by __crtfreesecond: atexit function ran in the second environment
+first: anchor after __crtfree is the first
+first: errno kept
+first: 100 environments one after the other: all made and freed
+first: __crtfree of the active one leaves no anchor
+Ready;

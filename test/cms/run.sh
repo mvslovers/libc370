@@ -20,11 +20,14 @@
 #   VM370_TARGET  the vm370-target script, default on PATH
 #   GUEST         an instance of yours that is already up and set up; it is neither
 #                 started nor taken down.  Without it every program gets its own instance.
+#   CMS_LIBDIR    the directory of libc.a and libcc370rt.a for a program that is loaded
+#                 into the resident library (!resident in its .cmds), default: cms/lib of
+#                 the sysroot beside the compiler (<prefix>/cc370/cms/lib)
 #   BUILD         work directory, default build/cms-test
 #
 # The programs are started by hand; mbt does not run this suite.
 
-PROGRAMS="hello fileio rc args console disk files malloc time system env update records"
+PROGRAMS="hello fileio rc args console disk files malloc time system env update records reenter crtenv"
 
 HERE=$(cd "$(dirname "$0")" && pwd) || exit 2
 ROOT=$(cd "$HERE/../.." && pwd) || exit 2
@@ -41,6 +44,7 @@ command -v "$VM370" >/dev/null 2>&1 || [ -x "$VM370" ] || { echo "run.sh: vm370-
 
 [ $# -gt 0 ] && PROGRAMS="$*"
 mkdir -p "$BUILD" || exit 2
+rm -f "$BUILD/LIBC.txtlib"
 
 INST=
 down() {
@@ -51,6 +55,23 @@ down() {
 }
 trap 'down; exit 130' INT TERM
 trap down EXIT
+
+# every object of libc.a and libcc370rt.a in one TXTLIB, for the programs that are loaded
+# resident: RESLIB LOAD resolves their references against it (GLOBAL TXTLIB)
+make_txtlib() {
+    [ -f "$BUILD/LIBC.txtlib" ] && return 0
+    libdir=${CMS_LIBDIR:-$(dirname "$(dirname "$(readlink -f "$(command -v "$CC370")")")")/cc370/cms/lib}
+    objs="$BUILD/libc-objs"
+    rm -rf "$objs"
+    mkdir -p "$objs" || return 1
+    for a in libc.a libcc370rt.a; do
+        [ -f "$libdir/$a" ] || { echo "run.sh: $libdir/$a not found" >&2; return 1; }
+        (cd "$objs" && ar x "$libdir/$a") || return 1
+    done
+    # shellcheck disable=SC2046
+    ar370 rc "$BUILD/LIBC.txtlib" "$objs"/*.o || return 1
+    rm -rf "$objs"
+}
 
 fails=0
 for p in $PROGRAMS; do
@@ -64,18 +85,34 @@ for p in $PROGRAMS; do
     inc=
     [ -n "$CMS_INCLUDE" ] && inc="-nostdinc -I$CMS_INCLUDE"
     out="$BUILD/t$p"
-    rm -f "$out" "$out.vmarc"
-    # shellcheck disable=SC2086
-    if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$out" "$HERE/$p.c" -Wl,-vmarc $CMS_LDFLAGS; then
-        echo "FAIL $p: cc370 -mcms did not build it"
-        fails=$((fails + 1))
-        continue
+    if grep -q '^!resident' "$HERE/$p.cmds"; then
+        # a TEXT deck, with LIBC.txtlib for RESLIB LOAD to resolve against (drive.py)
+        rm -f "$BUILD/$p.text"
+        # shellcheck disable=SC2086
+        if ! "$CC370" -mcms $CMS_CFLAGS $inc -c -o "$BUILD/$p.text" "$HERE/$p.c"; then
+            echo "FAIL $p: cc370 -mcms did not build it"
+            fails=$((fails + 1))
+            continue
+        fi
+        if ! make_txtlib; then
+            echo "FAIL $p: no LIBC.txtlib"
+            fails=$((fails + 1))
+            continue
+        fi
+    else
+        rm -f "$out" "$out.vmarc"
+        # shellcheck disable=SC2086
+        if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$out" "$HERE/$p.c" -Wl,-vmarc $CMS_LDFLAGS; then
+            echo "FAIL $p: cc370 -mcms did not build it"
+            fails=$((fails + 1))
+            continue
+        fi
+        mv "$out.vmarc" "$BUILD/$p.vmarc" 2>/dev/null || {
+            echo "FAIL $p: no $out.vmarc"
+            fails=$((fails + 1))
+            continue
+        }
     fi
-    mv "$out.vmarc" "$BUILD/$p.vmarc" 2>/dev/null || {
-        echo "FAIL $p: no $out.vmarc"
-        fails=$((fails + 1))
-        continue
-    }
 
     g=${GUEST:-}
     if [ -z "$g" ]; then

@@ -3,11 +3,13 @@
 *                                                                     *
 *  __crtget() - A(CLIBCRT), the runtime anchor of the program.        *
 *                                                                     *
-*  On MVS the anchor is found by walking from the TCB.  A CMS MODULE  *
-*  is the image of one virtual machine and one task: @@CRT0 stores    *
-*  the address in @@CRTANC and this returns it.  A program that       *
-*  starts another C MODULE through SVC 202 is not supported: the      *
-*  second @@CRT0 would take the anchor of the first.                  *
+*  On MVS the anchor is found by walking from the TCB.  On CMS the    *
+*  active anchor is exactly one word, @@CRTANC: @@CRT0 stores the     *
+*  address there and this returns it.  An entry that starts while     *
+*  another is active (a program that runs itself again through        *
+*  SVC 202) saves the word in its frame and @@EXITA puts it back;     *
+*  __crtset() switches it.  No translation unit of the library        *
+*  keeps a copy of it across a call (internals/cms-target.md).        *
 *                                                                     *
 ***********************************************************************
          COPY  PDPTOP

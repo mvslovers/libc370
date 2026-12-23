@@ -44,6 +44,19 @@ colliding with CMS commands), and the commands in `NAME.cmds` run it.
 | `env` | `tenv` | `putenv`, `getenv`, `setenv` with and without rewrite, `unsetenv`, an empty value; `TZ=2:30` and `TZ=-5` move `localtime()` |
 | `update` | `tupdate`, `listfile` | the modes with a `+` (#804): `r+` writes over the record it read, in an `F` file shorter or longer up to the record length, in a `V` file at the same length only (`EOPNOTSUPP` otherwise), and appends at the end; `w+` and `a+` read back what they wrote, `a+` starts at the end; `a+` on a file that is not there starts at 0 and the first write makes the file, `w+` and `tmpfile()` read before anything is written give end of file and take a rewind and a write after it; `tmpfile()` is read back and leaves no file; `,record` reads and writes whole records, a text record without its blanks, a record over the record length is `EINVAL`; `r+` and `,record` on `CONSOLE` are `EINVAL`; the files left behind |
 | `records` | `trecords`, `listfile` | the record functions of `<cms/stdio.h>` (#818) on a `V` file of records of 1, 10, 3, 7 and 20 characters and on an `F 10` file: the record a stream is at while writing, reading and partly reading, the record count and the byte length, the length of the next line before it is read, end of file before the read, moving to a record and to the end, writing over a record after a move, a stream open for writing only (an `F` record replaced, a `V` record replaced at its length only, another length refused with `EIO` and the records after it kept), a `,record` stream, `ftell()` refusing after a move and counting again after `fseek()` from the start; the terminal and a null stream |
+| `reenter` | `treenter` (resident, see below) | a program that runs itself again through `system()` while its first entry is active: after the inner entry has ended the first finds its `errno`, its unflushed `stdout` buffer, its `rand()` and `strtok()` state, `crtapp1` and `crtapp2`, its blocks and the anchor as it left them; the inner entry starts with a clear `crtapp1` and an anchor of its own |
+| `crtenv` | `tcrtenv` | `__crtnew()` makes a second environment (and refuses a stack it cannot have), `__crtset()` switches to it and back, `malloc()`, `printf()`, `errno` and `atexit()` work in it and the first environment is unchanged; `__crtfree()` flushes and ends it, refuses a program's own environment and leaves no anchor when it frees the active one; 100 environments one after the other come back |
+
+## Programs loaded into the resident library
+
+A first line `!resident` in `NAME.cmds` makes `run.sh` compile the program to a TEXT deck (`-c`) instead of
+linking a MODULE, and `drive.py` loads it as a routine of the resident library: `LIBC TXTLIB` (every object
+of `libc.a` and `libcc370rt.a`, made by `run.sh` from the sysroot's `cms/lib`, or `CMS_LIBDIR`) and the TEXT
+deck go to the reader, `GLOBAL TXTLIB LIBC` and `RESLIB LOAD NAME ( NAME T<NAME>` make it `T<NAME>`. CMS then
+calls that one copy by name, and a command it runs that names it again enters the same code a second time.
+That is what `reenter` needs: a MODULE that runs itself is loaded again over the running image by CMS (its
+static words are 0 again), and the first entry cannot be found afterwards (`internals/cms-target.md`, "The
+active anchor").
 
 ## NAME.cmds and the fixtures
 
@@ -63,8 +76,8 @@ The normaliser has a host test that needs no guest: `python3 test/cms/test_norma
 ## Decisions the fixtures hold
 
 Where the CMS layer of 3.0.0 had a choice to make, the fixture holds the choice, and a
-difference means the layer or the fixture is wrong. All thirteen programs match them on the
-layer of #790 to #793, #804 and #818.
+difference means the layer or the fixture is wrong. All fifteen programs match them on the
+layer of #790 to #793, #804, #816 and #818.
 
 - `args`: a typed command takes its arguments from the EPLIST text, so the case is kept; the
   command name keeps the case it was typed or written in. `(` and `)` are tokens of their
@@ -81,6 +94,14 @@ layer of #790 to #793, #804 and #818.
   binary stream); `ftell`, `fseek` and `rewind` work on an F file.
 - `system`: `system(NULL)` returns nonzero without running a command; an unknown command
   returns -3 and a failing command its CMS return code.
+- `reenter`: the inner entry sees an anchor that is not the first entry's and a clear `crtapp1`; when
+  it has ended, the first entry has its anchor, `errno`, the text it had not flushed, the `rand()`
+  sequence, the `strtok()` position, `crtapp1` and `crtapp2` and its blocks; the text of the first
+  entry that was not flushed comes after the lines of the inner one, which flushes its own.
+- `crtenv`: a new environment starts with `errno` 0 and a clear `crtapp1`; `atexit()` and the
+  unflushed `stdout` text of an environment run and appear when `__crtfree()` ends it; `__crtnew()` with
+  a stack of 2 GB gives NULL; freeing the active environment leaves no anchor (no `printf()` until a
+  `__crtset()`).
 
 The console log carries the emulator's own messages (`HHC`, two letters, three digits, then a severity letter; a five-digit id is
 accepted too) at
