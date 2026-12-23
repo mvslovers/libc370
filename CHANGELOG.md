@@ -43,6 +43,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   set and cleared with the raw byte read back, the PSW key (14) and the mask
   as before after every call, a refused offset stores nothing, and a REXX
   EXEC started with the trace flag set runs in its interactive trace.
+- **CMS: `console_wait()`, wait until the terminal output is written
+  (#849).** CMS writes to the terminal asynchronously: `WRTERM` queues the
+  line and returns. `console_wait()` of `<cms/console.h>` (CMS only) is the
+  `WAITT` function of CMS (SVC 202): it returns when every line queued for the
+  terminal has been written, so that a program that asks for input after its
+  prompt, or does something the user must not see ahead of its output, knows
+  the lines are on the screen. It does not flush `stdout`: `fflush(stdout)`
+  comes first. Returns 0; -1 with `errno` `EIO` when CMS reports an error. The
+  parameter list is built on the stack, the function holds nothing static. The
+  MVS `libc.a` is the same member for member (`@@ver.o` excepted).
 - **CMS stdio: the update modes `r+`, `w+` and `a+`, the `,record` option and
   `tmpfile()` (#804).** A stream opened with a `+` reads and writes the same
   CMS file. CMS has a file active for reading or for writing until `FINIS`,

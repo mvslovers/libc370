@@ -4278,6 +4278,7 @@ conngrp	ibm/mvs/ihaacee.h
 console_read	cms/console.h
 console_stack	cms/console.h
 console_stacked	cms/console.h
+console_wait	cms/console.h
 cos	math.h
 cosh	math.h
 coshl	math.h

@@ -3,7 +3,7 @@
 = \<cms/console.h\> — The Program Stack on CMS <cms-console>
 
 #idx("cms/console.h")#idx("program stack", "on CMS")#idx("stack", "program stack")
-The header #cmd("<cms/console.h>") is installed for CMS only. It declares the three functions that a CMS program uses to
+The header #cmd("<cms/console.h>") is installed for CMS only. It declares the four functions that a CMS program uses to
 reach the _program stack_ and the terminal beyond what #cmd("<stdio.h>") offers, and
 three macros.
 
@@ -24,6 +24,8 @@ Stack".
       (@cms-console-console_stacked)],
     [#cmd("console_read()")], [read a line from the terminal, past the stack
       (@cms-console-console_read)],
+    [#cmd("console_wait()")], [wait until the terminal output is written
+      (@cms-console-console_wait)],
     [#cmd("CONSOLE_LIFO"), #cmd("CONSOLE_FIFO"), #cmd("CONSOLE_LINE")],
       [the order of a stacked line, and the longest line
       (@cms-console-macros)],
@@ -148,6 +150,42 @@ and then reads the stacked line with #cmd("fgets()").
 
 === Related
 @cms-console-console_stack, @cms-console-console_stacked
+
+== console_wait <cms-console-console_wait>
+#idx("console_wait")
+
+=== Format
+```
+#include <cms/console.h>
+
+int console_wait(void);
+```
+
+=== Description
+Waits until all the terminal output of the virtual machine has been written. CMS
+queues a line for the terminal and returns at once, so after #cmd("printf()") has
+returned the line may not be on the screen yet. A program that has to know that it
+is, before it asks the user for input or before it does something that the user must
+not see ahead of the output, calls #cmd("console_wait()").
+
+The function does not flush #cmd("stdout"): the characters still in the buffer of
+the stream have not reached CMS, and the function does not wait for them. Call
+#cmd("fflush(stdout)") first.
+
+=== Returns
+0 when the output has been written. -1 when CMS reports an error.
+
+=== Errors
+#deflist(width: 1.1in,
+  [#cmd("EIO")], [CMS reported an error for the call.],
+)
+
+=== Notes
+The function builds the parameter list of its call to CMS on the C stack, so it is
+reentrant. When nothing has been written it returns at once.
+
+=== Related
+@cms-console-console_read, @cms-console-console_stack
 
 == CONSOLE_LIFO, CONSOLE_FIFO and CONSOLE_LINE <cms-console-macros>
 #idx("CONSOLE_LIFO")#idx("CONSOLE_FIFO")#idx("CONSOLE_LINE")
