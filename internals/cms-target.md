@@ -179,13 +179,19 @@ a MODULE file, CMS loads the image again over the running one, with its data
 as the file has it: `@@CRTANC` and every static word are 0 again, the second
 entry sees no anchor to save, and the first one cannot be found afterwards
 (measured on the guest: a static word the first entry had set is 0 in the
-second). That is the case the saved word cannot help, and it is not new. What
+second). That is the case the saved word cannot help, and it is not new. The
+same holds for a MODULE that starts a different MODULE with the same load
+address (measured on the guest: the second image replaces the first, the second
+runs, and the return into the first ends in a specification exception). What
 works is an entry that CMS does not load: a routine of the resident library
 (`RESLIB LOAD`, which is what `test/cms/reenter.c` measures: CMS calls the one
-copy by name for the second entry as well), and a program that calls its own
-entry directly. A resident routine shares its static data between its entries,
-so what is kept in a static word is kept for all of them; the runtime's own
-state is not static, it is in the two areas.
+copy by name for the second entry as well). A call of the program's own entry
+from code of the program follows from the same code (`@@CRT0` saves whatever
+anchor it finds), but it needs R0 and R1 set as CMS sets them, which C cannot
+do, and it has not been run. A resident routine shares its static data between
+its entries (measured: a static word set by the first entry is there in the
+second), so what is kept in a static word is kept for all of them; the runtime's
+own state is not static, it is in the two areas.
 
 ### Shared TUs that name the DCB
 
