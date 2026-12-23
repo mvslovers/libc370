@@ -20,8 +20,8 @@
 **                            arguments stand in cms_eplist()->args, the
 **                            value goes back with cms_return()
 **     call fn 'a'            the same, cms_isproc() is 1: the caller does
-**                            not need a value (REXX puts one it gets into
-**                            RESULT)
+**                            not need a value; what the interpreter does
+**                            with one it gets is its own business
 **     fn a bc                a command, from the terminal or an EXEC: the
 **                            text of the line is between cms_eplist()->begin
 **                            and ->end

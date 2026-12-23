@@ -23,8 +23,9 @@ typedef struct cmswords {
 
 #define CMS_EFLAG_PROC  0x80        /* called as a subroutine (REXX CALL)     */
 
-/* the header of an EVALBLOK and the limit of a DMSFREE request: the count
-   is doublewords in 24 bits */
+/* the header of an EVALBLOK and the most data a block may carry, in bytes:
+   the block (header and data) must fit a 24-bit address space, and its
+   DMSFREE count is in doublewords */
 #define EVHDR           16
 #define EVMAXLEN        (0x00FFFFF8 - EVHDR)
 
