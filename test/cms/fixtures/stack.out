@@ -1,0 +1,34 @@
+> tstack
+empty: 0 stacked
+stack LIFO len=5: ok
+stack FIFO len=4: ok
+stack LIFO len=5: ok
+stack FIFO len=16: ok
+four stacked: 4 stacked
+read 1: len=5 <gamma>
+read 2: len=5 <alpha>
+read 3: len=4 <beta>
+read 4: len=16 <Delta mixed Case>
+read back: 0 stacked
+stack LIFO len=130: ok
+after 130: 1 stacked
+read 130: len=130
+stack LIFO len=131: rc=-1 EINVAL
+after 131: 0 stacked
+stack FIFO len=0: ok
+after the empty line: 1 stacked
+read empty: len=0 <>
+stack FIFO len=1: rc=-1 EINVAL
+read into 0 bytes: n=-1 EINVAL
+end: 0 stacked
+Ready;
+> tstack direct
+stack LIFO len=12: ok
+before the direct read: 1 stacked
+type a line
+> Typed past the stack
+direct: n=20 <Typed past the stack>
+after the direct read: 1 stacked
+stdin: len=12 <Stacked Line>
+end: 0 stacked
+Ready;

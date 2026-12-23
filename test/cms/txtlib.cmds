@@ -1,0 +1,18 @@
+# txtlib: a TEXT deck linked on the guest against LIBC TXTLIB and the run-time's TXTLIB
+!deck TTXTLIB TEXT txtlib.text
+!deck LIBC TXTLIB libc.txtlib
+!deck CC370RT TXTLIB cc370rt.txtlib
+erase ttxtlib module a
+listfile libc txtlib a
+# without a library the loader names what the deck leaves open
+global txtlib
+load ttxtlib (clear
+# with the two libraries it resolves them all; the MODULE runs
+global txtlib libc cc370rt
+load ttxtlib (clear
+genmod ttxtlib
+ttxtlib one Two
+# the resident copy: RESLIB LOAD resolves against GLOBAL TXTLIB as well
+reslib load ttxtlib ( name txtres
+reslib list
+txtres from reslib
