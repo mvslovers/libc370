@@ -143,9 +143,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - **Limit that stays:** a MODULE that CMS finds in the file system and that
     starts itself through SVC 202 is loaded again over the running image, so
     its static data is back at the values of the file and the first entry
-    cannot be found; this cannot be helped from inside the library. A program
-    entered without a new load, a routine of the resident library (`RESLIB
-    LOAD`) or a call of its own entry, gets the behaviour above.
+    cannot be found; this cannot be helped from inside the library. The same
+    holds for a MODULE that starts another MODULE of the same load address (the
+    second image replaces the first; the return ends in a specification
+    exception). A program entered without a new load, a routine of the
+    resident library (`RESLIB LOAD`), gets the behaviour above.
   - `test/cms/` has two more programs: `reenter` (a resident routine that runs
     itself through `system()`) and `crtenv` (`__crtnew()`, `__crtset()`,
     `__crtfree()`); `run.sh` and `drive.py` load a program into the resident
