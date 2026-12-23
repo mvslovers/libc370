@@ -127,6 +127,30 @@ handle in place of the DCB (`internals/cms-stdio.md`); `@@fgetc` and
 `@@fflush` keep their MVS terminal path under `#ifndef __CMS__`, and `@@fseek`
 reopens a CMS file by the name it was opened with.
 
+## The call of CMS: `<cms/call.h>` (#817)
+
+`@@CRT0` keeps what CMS gave it in the first frame of the entry
+(`maclib/cmsframe.copy`, `PARMLIST`): A(PLIST), A(EPLIST), the call type
+(the high byte of R1), the flag byte of R0 (X'80' is a call as a subroutine)
+and the EVALBLOK `cms_return()` made. `@@CMSFRM` returns A(PARMLIST) of the
+active entry, found through the anchor and `CRTSAVE`, so the words are the
+entry's own and nothing is kept in a static of the library; `cmscall.c`
+mirrors `PARMLIST` as `struct cmswords`, word for word, which is why the
+order of those words in the copy member is fixed. `__dmsfre()` and
+`__dmsfrt()` are `DMSFREE TYPE=USER` and `DMSFRET` without the prefix of
+`@@GETM`: the EVALBLOK is freed by the REXX caller with `DMSFRET` of the
+block's own size, so it cannot be a `malloc()` block.
+
+Measured on the guest (`test/cms/call`): a command typed at the terminal and
+a command a REXX EXEC issues in its default environment arrive as X'0B' with
+an EPLIST whose first word points at the start of the command line (the
+name is not blank padded; it ends at a blank); `ADDRESS COMMAND` gives X'01';
+a function or subroutine call gives X'05' with the text set to the name and
+the file block word 0. The REXX of the guest passes an omitted argument
+(`fn('a', , 'c')`) by leaving it out of the list, not as a pair with address
+0. Sixteen bytes of header and the data, rounded to doublewords, is what the
+caller frees; a second `cms_return()` frees the first block itself.
+
 ## The MVS archive does not change
 
 Every PR on `next` shows the MVS `libc.a` unchanged, member for member:

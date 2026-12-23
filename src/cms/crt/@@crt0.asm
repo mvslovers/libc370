@@ -6,7 +6,8 @@
 *  this member in.                                                    *
 *                                                                     *
 *  Entered from CMS (command, EXEC, SVC 202):                         *
-*     R0  = A(EPLIST)                                                 *
+*     R0  = A(EPLIST); a call as a subroutine (REXX CALL) sets X'80'  *
+*           in its high byte                                          *
 *     R1  = A(PLIST), the call type in the high byte                  *
 *     R13 = A(CMS save area), R14 = return address, R15 = entry       *
 *                                                                     *
@@ -20,6 +21,8 @@
 *     @@CRTANC, which is what __crtget() returns.  A MODULE is the    *
 *     image of one virtual machine and one task; there is no TCB      *
 *     chain to walk (see @@CRTGET).                                   *
+*   - keeps the two high bytes in the frame as well, where            *
+*     <cms/call.h> reads them (@@CMSFRM).                             *
 *   - calls @@START(plist, eplist, calltype), which does not return.  *
 *                                                                     *
 *  The layout of the block's head is CMSFRAME (maclib/), shared with  *
@@ -84,6 +87,9 @@ PLUSHDR  DS    0H
          LR    R0,R11
          SRL   R0,24
          ST    R0,ARGCTYPE
+         LR    R0,R10
+         SRL   R0,24                    The flag byte of R0 (X'80': a
+         ST    R0,ARGEFLAG              call as a subroutine)
 *
 * CLIBGRT, the process level area
          LA    R3,GRTAREA

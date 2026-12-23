@@ -115,6 +115,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   zone other than 0 from CP is not measured; `TZ` is. The MVS `libc.a` is the
   same member for member (`@@ver.o` excepted).
 
+- **CMS: `<cms/call.h>`, how CMS called the program and the value it returns
+  to REXX (#817).** A program for CMS can read the call as CMS made it, beside
+  `argc` and `argv`: `cms_calltype()` is the call type (the high byte of R1:
+  `CMS_CALL_TERMINAL` X'0B' for a command typed at the terminal or issued by
+  a REXX EXEC, `CMS_CALL_COMMAND` X'01' for a command from a program or
+  `ADDRESS COMMAND`, `CMS_CALL_FUNCTION` X'05' for a function or subroutine
+  called from REXX); `cms_plist()` is the tokenised list (`PLIST`, eight
+  upper-case characters a token, ended by eight X'FF'); `cms_eplist()` is the
+  extended list (`EPLIST`: the command name, the text as typed, and for a
+  function call the arguments as `ADLEN` pairs of address and length, so an
+  argument arrives with its blanks and its case), or NULL when the call type
+  has none; `cms_isproc()` says whether the program was called as a
+  subroutine (REXX `CALL`), the X'80' flag in R0. `cms_return(data, len)`
+  gives the value of a function back to the REXX caller: it takes an
+  `EVALBLOK` from CMS free storage, copies the value in and stores its address
+  where the EPLIST says; `x = fn('a', 'bc')` in an EXEC receives it in `x`.
+  A second call replaces the value; a call from a command fails with `EINVAL`.
+  The start-up code keeps the flag byte of R0 in the first frame for this
+  (`maclib/cmsframe.copy`), `argv` is built as before. The header is installed
+  for CMS only, as `mvs/` is for MVS. `test/cms/call` measures the four ways of
+  calling on the guest. The MVS `libc.a` is the same member for member
+  (`@@ver.o` excepted).
+
 ### Changed
 - **`sdk/headermap.tsv` has a `systems` column** that says which build targets
   install a header (`mvs cms`, `mvs`, or `-`). The files that read it are

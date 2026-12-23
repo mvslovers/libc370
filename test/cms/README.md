@@ -1,6 +1,6 @@
 # test/cms: the CMS programs on a VM/370 guest
 
-Eleven small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
+Twelve small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
 (`<sysroot>/cms/include` and `cms/lib/libc.a`), run on a throwaway VM/370 Community Edition
 guest, and their console output compared with the files in `fixtures/`. They are started by
 hand; mbt does not run them.
@@ -42,6 +42,7 @@ colliding with CMS commands), and the commands in `NAME.cmds` run it.
 | `time` | `!clock`, `ttime` | a fixed instant through `gmtime` and `strftime`; the `utc` and `local` lines must be within five minutes after the guest's `CP QUERY TIME`; zone offset 0 (the guest is on GMT); `mktime(localtime(t)) == t` |
 | `system` | `tsystem` | `system(NULL)`, `QUERY SEARCH`, an unknown command, a failing command, a bad option, an option in parentheses (`(FNAME)`): the return code is what CMS returns; lower case and blanks; an empty string (`EINVAL`); `CP MSG` keeps the case of its text; 100 words go to CMS, 101 give -1 and `E2BIG` |
 | `env` | `tenv` | `putenv`, `getenv`, `setenv` with and without rewrite, `unsetenv`, an empty value; `TZ=2:30` and `TZ=-5` move `localtime()` |
+| `call` | `tcall`, typed with arguments, and from a REXX EXEC as a command, with `ADDRESS COMMAND`, as a function and as a subroutine | `<cms/call.h>`: the call type of each way, the PLIST tokens, the EPLIST (name, text, file block word), for a function call every argument with its length (an empty one, one with blanks), `cms_isproc()` for `CALL`; the value `cms_return()` gives back arrives in the EXEC's variable, a second call replaces it, a call from a command gives `EINVAL` |
 
 ## NAME.cmds and the fixtures
 
@@ -79,6 +80,11 @@ layer of #790 to #793.
   binary stream); `ftell`, `fseek` and `rewind` work on an F file.
 - `system`: `system(NULL)` returns nonzero without running a command; an unknown command
   returns -3 and a failing command its CMS return code.
+- `call`: a command typed at the terminal and a command a REXX EXEC issues arrive as call
+  type 11 (X'0B') with an EPLIST; `ADDRESS COMMAND` gives 1; a function or subroutine call
+  gives 5, the text set to the name. The REXX of the guest leaves an omitted argument out of
+  the list. The fixture does not show `RESULT` after a subroutine call: what the guest's REXX
+  puts there is the interpreter's business, not the library's.
 
 The console log carries the emulator's own messages (`HHC`, two letters, three digits, then a severity letter; a five-digit id is
 accepted too) at

@@ -24,9 +24,11 @@
 
    The EPLIST of X'05' has six words, the first three as above; word 4 is
    A(the arguments as a list), an array of {A(data), length} pairs ended by
-   a pair with data -1, and word 5 is the EVALBLOK a REXX function returns
-   its value in.  The arguments are the words of this list, whatever they
-   contain; the return value to REXX is not done (3.1).
+   a pair with data -1, and word 5 is A(a word) in which the program leaves
+   the EVALBLOK it returns to REXX.  The arguments are the words of this
+   list, whatever they contain.  The program reads the lists itself and
+   returns a value through <cms/call.h> (#817); nothing here changes for
+   that.
 
    Any other call type, or no EPLIST: argv is made from the PLIST tokens.
 
