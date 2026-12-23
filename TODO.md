@@ -2005,7 +2005,7 @@ Pointers only. The reasoning lives in the closing comments and the PRs.
     `cms_rexxset()`, `cms_rexxdrop()`; the minimum is bREXX 1.3.0, the guest's
     bREXX 1.0.1 answers fetch and set only and the rest is -4; `test/cms/`
     `rexxvar`; `internals/cms-target.md`. The fixture is the run on bREXX 1.0.1;
-    one on bREXX 1.3.0 is #875. Book: PR #NNN.
+    one on bREXX 1.3.0 is #875. Book: PR #877.
 
 - **2026-12-22, on `next`, for 3.0.0:**
   - #795 - the book chapter "Programs for CMS" (ML01-0003, chapter 14), the
