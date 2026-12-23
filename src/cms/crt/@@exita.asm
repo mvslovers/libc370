@@ -6,7 +6,8 @@
 *  first frame (CLIBCRT's CRTSAVE), puts back the anchor the entry    *
 *  found when it began (CRTPREV: 0 for the first entry of a program,  *
 *  the outer entry's for one entered again from inside it, #816), and *
-*  frees the block @@CRTBR got with DMSFREE (frame, CLIBCRT, CLIBGRT, *
+*  frees the chunks of the entry's heap (src/cms/storage/heap.c) and  *
+*  the block @@CRTBR got with DMSFREE (frame, CLIBCRT, CLIBGRT,       *
 *  stack).                                                            *
 *                                                                     *
 *  A program's entry then returns to CMS with the return code in R15: *
@@ -45,6 +46,25 @@
          BZ    FREEIT                   No program: R13 is the caller's
          LR    R13,R5
 FREEIT   DS    0H
+         LR    R6,R1                    The frame
+         LR    R7,R0                    and its length in doublewords
+         L     R3,HEAPANC-STACK(,R6)    The heap of malloc(), 0 if none
+         LTR   R3,R3
+         BZ    HEAPEND
+         L     R3,0(,R3)                Its chunks, newest first
+HEAPLOOP DS    0H
+         LTR   R3,R3
+         BZ    HEAPEND
+         L     R4,0(,R3)                The chunk before this one
+         L     R0,4(,R3)                This chunk's length in bytes
+         SRL   R0,3
+         LR    R1,R3
+         DMSFRET DWORDS=(0),LOC=(1),MSG=NO
+         LR    R3,R4
+         B     HEAPLOOP
+HEAPEND  DS    0H
+         LR    R1,R6
+         LR    R0,R7
          DMSFRET DWORDS=(0),LOC=(1),MSG=NO
 *
          LTR   R5,R5

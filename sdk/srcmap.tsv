@@ -831,9 +831,9 @@ src/cms/crt/@@crtbld.asm	src/cms/crt/@@crtbld.asm	new in 3.0.0 (#816): CMS: __cr
 src/cms/crt/@@crtnew.c	src/cms/crt/@@crtnew.c	new in 3.0.0 (#816): CMS: __crtnew(), an environment without a program
 src/cms/crt/@@crtfree.c	src/cms/crt/@@crtfree.c	new in 3.0.0 (#816): CMS: __crtfree(), the end of an environment of __crtnew()
 src/cms/crt/@@crtset.asm	src/cms/crt/@@crtset.asm	new in 3.0.0 (#816): CMS: __crtset(), switch the active anchor
-src/cms/storage/@@getm.asm	src/cms/storage/@@getm.asm	new in 3.0.0 (#791): __getm() over DMSFREE TYPE=USER, doubleword rounding, the length in the prefix
-src/cms/storage/@@freem.asm	src/cms/storage/@@freem.asm	new in 3.0.0 (#791): __freem() over DMSFRET
 src/cms/storage/heapsp.c	src/cms/storage/heapsp.c	new in 3.0.0 (#791): __setsp(), __getsp() and __getmsp() on CMS, which has no subpools
+src/cms/storage/heap.c	src/cms/storage/heap.c	new in 3.1.0 (#853): __getm() and __freem() on CMS: blocks up to 2040 bytes from a heap of 16 KB chunks of the entry, larger ones one DMSFREE TYPE=USER each; the length and the asked size in the prefix
+src/cms/storage/@@hpanc.asm	src/cms/storage/@@hpanc.asm	new in 3.1.0 (#853): __hpanc(), the word of the active entry's first frame that anchors its heap
 src/cms/lock/@@lk.c	src/cms/lock/@@lk.c	new in 3.0.0 (#791): lock() on CMS: one task, every lock is granted
 src/cms/lock/@@lkunlk.c	src/cms/lock/@@lkunlk.c	new in 3.0.0 (#791): unlock() on CMS: see lock()
 src/cms/wsa/@@wsaget.c	src/cms/wsa/@@wsaget.c	new in 3.0.0 (#791): __wsaget() of the CMS layer: the MVS one, taken over by include

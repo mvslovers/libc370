@@ -23,6 +23,9 @@ ARGEFLAG DS    F                 the high byte of R0: X'80' is a call
 *                                as a subroutine (call type X'05')
 ARGEVBLK DS    A                 the EVALBLOK cms_return() gave to
 *                                the caller, 0 if none
+HEAPANC  DS    A                 the entry's malloc() heap, 0 until the
+*                                first small block; @@EXITA frees it
+*                                (src/cms/storage/heap.c)
          DS    0D
 CRTAREA  DS    CL(L'CLIBCRT)     CLIBCRT of the one task
 GRTAREA  DS    CL(L'CLIBGRT)     CLIBGRT of the one process
