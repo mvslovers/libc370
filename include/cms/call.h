@@ -29,10 +29,13 @@
 
 /* The call type, the high byte of R1.  Other values exist (a subcommand,
    an older caller with a PLIST only); for them cms_eplist() is NULL. */
-#define CMS_CALL_COMMAND    0x01    /* a command with an EPLIST: from an EXEC, or
-                                       a program that passes one (system())  */
+#define CMS_CALL_COMMAND    0x01    /* a command from ADDRESS COMMAND, or from
+                                       a program that passes an EPLIST
+                                       (system())                            */
 #define CMS_CALL_FUNCTION   0x05    /* a function or subroutine called from REXX */
-#define CMS_CALL_TERMINAL   0x0B    /* a command typed at the terminal           */
+#define CMS_CALL_TERMINAL   0x0B    /* a command typed at the terminal, or
+                                       issued by a REXX EXEC in its default
+                                       environment                           */
 
 /* one token of the PLIST: 8 characters, upper case, blank padded; the list
    ends with a token of eight X'FF' (CMS_PLIST_END) */

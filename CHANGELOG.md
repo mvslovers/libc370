@@ -106,10 +106,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - `argv[0]` is the command name as the user typed it. The arguments are the
     words of the text of the command, in the case typed, split at blanks, with
     `(` and `)` as words of their own; for a function call from REXX each
-    argument of the call is one `argv` element. Call types X'0B' (typed),
-    X'01' (an extended PLIST: from an EXEC, or from any program that passes
-    one) and X'05' (function call) are decoded; any other call type gets the
-    tokens of the PLIST. `__premain()` is called as on MVS. At most 100 words
+    argument of the call is one `argv` element. Call types X'0B' (typed at
+    the terminal, or from a REXX EXEC in the default environment), X'01' (an
+    extended PLIST: `ADDRESS COMMAND`, or any program that passes one, as
+    `system()` does) and X'05' (function call) are decoded; any other call
+    type gets the tokens of the PLIST. `__premain()` is called as on MVS. At most 100 words
     and 1024 characters of text are passed; the first word that does not fit
     ends `argv`, and nothing says so (a command typed at the terminal is at
     most 130 characters, so only a function call or an EXEC gets there).
