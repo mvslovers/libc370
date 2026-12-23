@@ -109,7 +109,9 @@ int main(int argc, char **argv)
     refused("bad length", "FILES DATA A1 F 0", "w", EINVAL);
     refused("words after the length", "FILES DATA A1 F 80 9", "w", EINVAL);
     refused("printer", "PRINTER", "w", ENODEV);
-    refused("update", "FILES DATA A1", "r+", EINVAL);
+    refused("update of a missing file", "FILES DATA A1", "r+", ENOENT);
+    refused("update on the terminal", "CONSOLE", "r+", EINVAL);
+    refused("record mode on the terminal", "CONSOLE", "r,record", EINVAL);
     refused("missing", "NOSUCH FILE A1", "r", ENOENT);
     refused("missing, any disk", "NOSUCH FILE", "r", ENOENT);
 

@@ -1,8 +1,10 @@
 # stdio on CMS
 
-Status: written in #792, for 3.0.0.  What the CMS layer under `src/cms/stdio/`
-does, the measurements it rests on, and the decisions a reader of the code
-would otherwise have to guess.  The measurements are from VM/370 Community
+Status: written in #792, for 3.0.0; the update modes, `,record` and
+`tmpfile()` (#804) and the record functions of `<cms/stdio.h>` (#818) for
+3.1.0.  What the CMS layer under `src/cms/stdio/` does, the measurements it
+rests on, and the decisions a reader of the code would otherwise have to
+guess.  The measurements are from VM/370 Community
 Edition 1.2 (CMS V1 R1.2) in a throwaway guest, a probe written in assembler
 against the file system macros, and are repeatable with `test/cms/`.
 
@@ -23,13 +25,15 @@ seam of `src/internal/bsam.h`:
 `__aopen()`, `__aread()`, `__awrite()` and `__aclose()` are written again for
 CMS (`@@aopen.c` and the others).  `__fpopn()`, `__fpopen()` and `fopen()` are
 too, because the names and the allocation of MVS are not CMS's.  `remove()`,
-`rename()` and `tmpnam()` are the file system's; `__flock()` is nothing, one
-task; `__stdlz()` opens the standard streams on the terminal.
+`rename()`, `tmpnam()` and `tmpfile()` are the file system's; `__flock()` is
+nothing, one task; `__stdlz()` opens the standard streams on the terminal.
 
-Three places in the shared source are conditional on `__CMS__`: the TSO
-terminal read in `@@fgetc.c`, the TSO terminal write in `@@fflush.c`, and the
-name `@@fseek.c` reopens a file by.  The MVS objects are byte for byte what
-they were (`sdk/libcmp.py`).
+Five TUs of the shared source have places conditional on `__CMS__`: the TSO
+terminal read in `@@fgetc.c`, the TSO terminal write in `@@fflush.c`, the
+name `@@fseek.c` reopens a file by and its seek after a move by record,
+the turn of a '+' stream and what a record in place can take in
+`@@fpswt.c`, and `ftell()` after a move by record.  The MVS objects are byte
+for byte what they were (`sdk/libcmp.py`).
 
 ### Why RECFM=U
 
@@ -72,7 +76,7 @@ Return codes of the commands, as they came back:
 | RC | read | write | other |
 |---|---|---|---|
 | 0 | the record | the record | |
-| 1 | no such file | | |
+| 1 | no such file (`__cmspeek()` takes it as the end: a `w+` or `a+` stream before its first write, `tmpfile()` before it is written) | | |
 | 4 | | a file mode that cannot be written (`*`) | |
 | 6 | | | `FINIS` of a file that is not active (the file was only STATEd) |
 | 8 | a record longer than the buffer: BSIZE bytes moved | length 0 | |
@@ -82,7 +86,7 @@ Return codes of the commands, as they came back:
 | 16 | | the format is not the file's | |
 | 17 | | a record over 65535 bytes | |
 | 19 | | the disk is full | |
-| 27 | | a V record is replaced by one of another length | |
+| 27 | | a V record is replaced by one of another length (seen in the probes of #804; a later probe, #825, had a `WRBUF` of another length at a record in the middle of a V file answered 0, and the records after it could not be read any more, so the library checks the length itself) | |
 | 28 | | | `STATE`, `ERASE`, `RENAME`: the file is not there, or the new name is |
 | 36 | | | `ERASE` on a read-only disk |
 
@@ -91,7 +95,16 @@ Other measurements the code rests on:
 - A file is active for reading or for writing, not both; `FINIS` ends it.
   Writing to a file read before, or reading one just written, needs the
   `FINIS` in between (RC 9).  A program that ends with a file active has it
-  closed by CMS; the library closes its streams itself.
+  closed by CMS; the library closes its streams itself.  A `RDBUF` past the
+  last record (12) does not make the file active: `FINIS` after it answers 6
+  (#804, probe on CE 1.2).
+- `STATE` counts the records as they are written: three `WRBUF` without a
+  `FINIS`, and the FST says 3 records; a record appended to a closed file is
+  in the count before the `FINIS` too (#818, same probe).
+- `RDBUF` with a buffer shorter than the record moves BSIZE bytes and answers
+  8; with BSIZE 0 it moves nothing and says nothing of the length.  So the
+  length of a record is had only by reading it into a buffer long enough,
+  which is why `__cmspeek()` reads the record ahead and keeps it.
 - Records are given by number.  Number 0 continues after the last record
   read or written, and that pointer is in the file's entry (the FST has a read
   and a write pointer), not in the FSCB, so two streams on one file would
@@ -106,8 +119,10 @@ Other measurements the code rests on:
 - There is no empty file: `FSWRITE` of length 0 fails (8) and of zero
   records (`NOREC=0`) writes one.  CMS has no way to cut a file to nothing,
   so `"w"` is `ERASE`.
-- A V record cannot be replaced by one of another length (27); only F can be
-  rewritten in place.
+- A V record cannot be replaced by one of another length; only F can be
+  rewritten in place.  CMS answered 27 to it once and 0 another time, with
+  the records after the replaced one lost (see the table), so the library
+  does not leave the check to CMS.
 - `RENAME` is `RENAME fn ft fm fn ft fm` as eight-byte tokens ended by X'FF'
   x 8.  A new name of a file that exists fails with 28, like a missing file;
   the library looks at the new name first to tell the two apart.
@@ -120,6 +135,16 @@ Other measurements the code rests on:
   `src/cms/stdio/@@rdterm.c`: the latter makes the `WAITRD` list by hand on the
   stack (the macro, given a register for the buffer, stores into its own list in the module's text, which a reentrant
   module must not); the length is the halfword at +14 of the list.
+- `WAITRD` with `C'D'` in byte 13 of the list reads the terminal past the
+  program stack (#796): with a line stacked, the read waited for the typed
+  line and `SENTRIES` still counted the stacked one afterwards.  The
+  Community Edition's `RDTERM` macro has no keyword for it; `__rdterm()`
+  sets the byte when asked.  `ATTN` (`C'ATTN'`, `C'LIFO'` or `C'FIFO'`, a
+  length byte and a 3-byte address) stacks a line: LIFO in front, FIFO
+  behind; 130 characters are kept and the rest dropped without a word, an
+  empty line is a line, trailing blanks stay.  `SENTRIES` (`C'SENTRIES'`
+  and eight bytes of X'FF') returns the depth in R15, 0 to 4 measured, with
+  R0 0.  The programs: `test/cms/stack.c`.
 
 ## What the library does
 
@@ -144,8 +169,9 @@ Other measurements the code rests on:
   its own I/O error).  A read that meets a record longer than the buffer (a
   stream appended a longer one to a V file after this stream's open, which
   sized the buffer) is `EIO` too, not a cut record.
-- Not in 3.0.0: the `+` modes and `,record` (`EINVAL`), `tmpfile()` (it asks
-  for `wb+`).
+- The modes with a `+` and `,record` are taken on a file (#804, below); the
+  terminal takes `r`, `w` and `a` only (`EINVAL` for the others: a line in or
+  out has no record to be at and no direction to turn).
 
 Text and binary:
 
@@ -161,6 +187,8 @@ Text and binary:
 `fseek()` and `ftell()` count what the core counts: the characters of the
 lines and one for each newline.  A reading stream goes back by opening the file
 again and reading to the place, as on MVS; a writing stream stays where it is.
+A stream moved by record (`<cms/stdio.h>`, below) has no count until a seek
+from the start.
 
 `remove()` is `ERASE`, `rename()` is `RENAME` on the disk the file is on.  CMS
 does not replace a file that has the new name and neither does `rename()`
@@ -172,16 +200,146 @@ the name removes it.
 An empty file does not exist: `fopen("x y", "w")` followed by `fclose()` with
 nothing written leaves no file, and a `fopen("x y", "r")` after it fails.
 
+### The update modes, `,record` and `tmpfile()` (#804, 3.1.0)
+
+A `+` stream reads and writes one file.  The core of stdio (#189) has the
+stream's handle go one way at a time (`_FILE_FLAG_DCBOUT`) and turns it with
+`__fpswt()`: on MVS the DCB is closed and the DD opened again the other way,
+then the stream reads forward to its position.  On CMS a file has no open,
+only the active read or write that `FINIS` ends, and every call names its
+record, so the turn is `__cmsturn()` (`@@cmsturn.c`, the CMS side of `redcb()`
+in `src/stdio/@@fpswt.c`): a `FINIS` when one is owed, the buffer set up for
+the new direction, and a handle turned to reading back at record 1 for the
+core's read forward.  The read forward is O(n) in records, as on MVS; the
+record functions below move without it.
+
+The handle (`CMSIO`, `cmsio.h`) knows which way the file is active
+(`active`: 0, `'R'`, `'W'`), and `__aread()`, `__awrite()` and `__cmspeek()`
+issue the `FINIS` before a command of the other kind, so RC 9 does not
+happen.
+
+A write over a record follows the MVS model: `"r+"` and `"w+"` carry
+`_FILE_XFLAG_UPDAT`, `__fputc()` goes through `__fpupc()`, which changes the
+record in the stream's buffer in place, and `__fflush()` hands the record to
+`__awrite()`, which on a handle in `update` writes it over the record
+`__aread()` gave last (`last`) instead of at `next`.  What a record can take
+is the file's own format, which the core (RECFM=U) does not know, so
+`@@fpswt.c` asks the handle under `__CMS__`:
+
+- an F record is filled to its record length, so a shorter line is taken
+  (blanks follow it) and a longer one grows up to the record length, the
+  `'\n'` moving on by one; past that, `EOPNOTSUPP`;
+- a V record is replaced only by one of the same length (27): a shorter line
+  (`'\n'` inside the record) and a longer one are `EOPNOTSUPP`.  A text
+  stream sees the record without its trailing blanks; `__awrite()` fills a
+  replaced V record back to its stored length (`lastlen`), so a record that
+  had blanks at its end keeps its length.  The fill is blanks on a text
+  stream, also where the bytes `__aread()` dropped were X'00' (it trims
+  blanks and NULs alike): a V record that ended in NULs and is rewritten
+  with its own line comes back ending in blanks.
+
+A refused write leaves the bytes before the refusal written and the stream
+behind them, as on MVS.  At the end of the file `__fpupc()` finds end of
+file, turns the handle to writing, and the write appends.  `"a+"` has no
+`UPDAT`: it reads anywhere and writes at the end, and `fopen()` reads the
+file once to count its size, as the MVS `fopen()` does (`_FILE_FLAG_POSEND`).
+
+`,record` is the core's record mode over the same seam: one `fread()` or
+`fwrite()` is one record, `__aread()` gives a text record without its
+blanks, `__awrite()` fills an F record; a record longer than the stream's
+longest (`fp->lrecl`, the record length of an F file or the buffer of a V
+one, 4096 for a new V file without a length) is `EINVAL`.  `,record` with a
+`+` is `EINVAL`, as on MVS.
+
+`tmpfile()` (`src/cms/stdio/tmpfile.c`) opens a name `__cmstmpn()` makes
+(the maker of `tmpnam()`'s names, `tmpnam.c`; `tmpfile()` does not call
+`tmpnam()` itself, the sequence a checker reads as a race) with `"wb+"` and
+marks the stream `_FILE_FLAG_DYNAMIC`, which on MVS means a DD `fopen()`
+allocated; `__fpfree()`, which `__fpterm()` calls after the `FINIS` of
+`__aclose()`, erases the file.  Nothing written, no file, nothing to erase.
+The name is free when it is made and still free when `fopen()` STATEs it: a
+CMS virtual machine runs one task and its disk A is its own, so nothing can
+make the file in between, and the `"w"` of the open makes the file rather
+than erasing one.
+
+A `"w+"` or `"a+"` stream read before anything is written, and a `tmpfile()`
+read before it is written, are at the end of a file that does not exist:
+`RDBUF` answers 1, and `__cmspeek()` takes that as the end like 12.  `"a+"`
+on a file that is not there opens at position 0 and the first write makes
+the file (`test/cms/update`).
+
+### The records of a file: `<cms/stdio.h>` (#818, 3.1.0)
+
+Seven functions on a stream `fopen()` opened on a file (`include/cms/stdio.h`,
+installed for the CMS target only; one TU each under `src/cms/stdio/`, the
+shared parts in `@@cmsrec.c`):
+
+| | |
+|---|---|
+| `cmsrecno()` | the record the next read or write takes: `next`, or `last` while a line is partly read (a pushed-back character counts) |
+| `cmssetrec(n)` | `__cmsgoto()`: pending output and a record changed in place go to the file, a handle that writes turns to reading, `next = n`; 1 to the record count plus one, else `EINVAL` |
+| `cmsrecs()` | `STATE` (`__cmsnrec()`); a file not there yet is 0 |
+| `cmsfilelen()` | F: records times the record length; V: a `RDBUF` of every record, summed |
+| `cmsateof()` | the end-of-file indicator, a pushed-back character or a line partly read decide; else `__cmspeek()` reads the record ahead: 12 is 1 |
+| `cmsnextlen()` | the rest of the line in the buffer, else `__cmspeek()` and the trimmed length plus the newline (text), or the record (binary, `,record`) |
+| `cmsappend()` | `__cmsgoto()` to the record count plus one |
+
+`__cmspeek()` reads record `next` into the handle's buffer and keeps it
+(`peek`, `peeklen`); `__aread()` hands it out without another `RDBUF`, and a
+write drops it.  The terminal has no records: `ESPIPE`.
+
+A move by record and the byte position of the core do not meet: the bytes
+before record n are not known without reading them, and on a text stream of
+CMS they are not even stable (a record rewritten shorter loses its blanks on
+the way in).  So `__cmsgoto()` sets `_FILE_XFLAG_RECPOS` on a byte stream,
+and the core, under `__CMS__`:
+
+- `ftell()` answers -1 with `ESPIPE`;
+- `fseek()` with `SEEK_SET` or `SEEK_END` clears the flag and goes back to
+  record 1 first (`__fpswt(fp, 0)` with position 0), then counts from there
+  as always; `SEEK_CUR` forward reads on from where the stream is, backward
+  moves within the record in the buffer and refuses beyond it (`ESPIPE`);
+- `skipto()` of `@@fpswt.c` leaves a stream with the flag where it is: a
+  turn to reading after an append must not read forward to a count that
+  does not exist, and `__cmsturn()` keeps `next` for it.
+
+A `,record` stream has no such problem: its position is the record, and
+`__cmsgoto()` sets it.  A stream open for writing only writes at the record
+it is put at, replacing it or appending.  Its handle is not in `update`, so
+`__awrite()` has not read the record it replaces and does not know its
+length; for a V record it reads it first (`overlen()`: the record to write
+is kept aside, `__cmspeek()` reads the stored one, the copy comes back), and
+takes only a line as long as the stored record is to the stream (`__cmstrim()`,
+so a record that ended in blanks is matched by its line), filled back to
+the stored length as a replaced record of a `+` stream is.  Another length
+is refused with 8, which the core reports as `EIO`, and nothing is written:
+CMS would take the `WRBUF` and the records after it would be lost (the
+probe of #825).  The copy costs one allocation of the record's length for
+the write; a record of an F file needs none, its length is the file's.
+
+That holds for `"a"` as well as `"w"`, although C99 has an `"a"` stream
+write at the end: `"a"` is the one mode that opens a file that exists for
+writing without erasing it, so `cmssetrec()` on it is the way a program that
+only writes replaces a record (`test/cms/records`, "a stream open for
+writing only").  Without a `cmssetrec()` it appends, as C99 says; `"a+"` is
+different, its writes go to the end whatever the position, since it can
+read and has the core's append logic for that.
+
 ### The terminal
 
 `CONSOLE`, and stdin, stdout and stderr, are the terminal.  Output goes by
 `WRTERM` in lines of at most 130 characters; a longer line is several.  stdin
 takes the program stack first and the keyboard when it is empty, in the case
 it was typed.  A line of `<eof>`, `<EOF>`, `//` or a slash and an asterisk ends
-the input, as on the TSO side of the MVS library.
+the input, as on the TSO side of the MVS library.  Beyond stdio,
+`<cms/console.h>` (#796, `src/cms/console/`) puts a line on the stack
+(`console_stack()`, LIFO or FIFO), counts the stack (`console_stacked()`) and
+reads the terminal past it (`console_read()`); the three share `__fssvc()`
+and `__rdterm()` with this layer.
 
 ## Test
 
 `test/cms/` runs the programs of #794 on a guest; `files` is the one for the
 edges of this layer.  `disk`, `fileio`, `console` and `args` are the programs
-of the Done-when of #792.
+of the Done-when of #792; `update` is #804's, `records` is #818's and
+`stack` is the one of #796.

@@ -826,6 +826,11 @@ src/cms/crt/@@rtinit.c	src/cms/crt/@@rtinit.c	new in 3.0.0 (#791): __rtinit() of
 src/cms/crt/@@crtget.asm	src/cms/crt/@@crtget.asm	new in 3.0.0 (#791): the anchor of a CMS program, @@CRTANC, and __crtget() (a MODULE is the image of one virtual machine)
 src/cms/crt/@@grtget.asm	src/cms/crt/@@grtget.asm	new in 3.0.0 (#791): __grtget() of the CMS layer, through the static anchor
 src/cms/crt/@@ppaget.asm	src/cms/crt/@@ppaget.asm	new in 3.0.0 (#791): __ppaget() of the CMS layer: CMS has no program properties area, 0
+src/cms/crt/@@crtbr.asm	src/cms/crt/@@crtbr.asm	new in 3.0.0 (#816): CMS: the block of a C environment (first frame, CLIBCRT, CLIBGRT, stack), shared by @@CRT0 and __crtnew()
+src/cms/crt/@@crtbld.asm	src/cms/crt/@@crtbld.asm	new in 3.0.0 (#816): CMS: __crtbld(), the C face of @@CRTBR
+src/cms/crt/@@crtnew.c	src/cms/crt/@@crtnew.c	new in 3.0.0 (#816): CMS: __crtnew(), an environment without a program
+src/cms/crt/@@crtfree.c	src/cms/crt/@@crtfree.c	new in 3.0.0 (#816): CMS: __crtfree(), the end of an environment of __crtnew()
+src/cms/crt/@@crtset.asm	src/cms/crt/@@crtset.asm	new in 3.0.0 (#816): CMS: __crtset(), switch the active anchor
 src/cms/storage/@@getm.asm	src/cms/storage/@@getm.asm	new in 3.0.0 (#791): __getm() over DMSFREE TYPE=USER, doubleword rounding, the length in the prefix
 src/cms/storage/@@freem.asm	src/cms/storage/@@freem.asm	new in 3.0.0 (#791): __freem() over DMSFRET
 src/cms/storage/heapsp.c	src/cms/storage/heapsp.c	new in 3.0.0 (#791): __setsp(), __getsp() and __getmsp() on CMS, which has no subpools
@@ -842,7 +847,20 @@ src/cms/wto/@@wtotb.c	src/cms/wto/@@wtotb.c	new in 3.0.0 (#791): wto_traceback()
 src/cms/stdio/cmsio.h	src/cms/stdio/cmsio.h	area-local private header, new in 3.0.0 (#792): the FSCB, the CMS handle and the return codes of the file system commands
 src/cms/stdio/@@rdterm.c	src/cms/stdio/@@rdterm.c	new in 3.0.0 (#792): __rdterm(): one line from the stack or the terminal, WAITRD with EDIT=NO
 src/cms/stdio/@@wrterm.c	src/cms/stdio/@@wrterm.c	new in 3.0.0 (#792): __wrterm(): one line to the terminal, TYPLIN with EDIT=YES
+src/cms/console/constack.c	src/cms/console/constack.c	new in 3.1.0 (#796): console_stack() of <cms/console.h>: a line onto the program stack, ATTN LIFO or FIFO
+src/cms/console/constkd.c	src/cms/console/constkd.c	new in 3.1.0 (#796): console_stacked(): the lines on the program stack, SENTRIES
+src/cms/console/consread.c	src/cms/console/consread.c	new in 3.1.0 (#796): console_read(): a line from the terminal past the stack, WAITRD with the direct flag
 src/cms/stdio/@@cmsid.c	src/cms/stdio/@@cmsid.c	new in 3.0.0 (#792): a CMS file name as fopen() takes it: fn ft [fm [F|V [lrecl]]], CONSOLE
+src/cms/stdio/@@cmsturn.c	src/cms/stdio/@@cmsturn.c	new in 3.1.0 (#804): __cmsturn(): the CMS side of the turn of a '+' stream, FINIS and the handle reads or writes
+src/cms/stdio/@@cmsrec.c	src/cms/stdio/@@cmsrec.c	new in 3.1.0 (#804, #818): the handle of a stream on a file, the trim of a text record, one record read ahead, the record count, the move to a record
+src/cms/stdio/tmpfile.c	src/cms/stdio/tmpfile.c	new in 3.1.0 (#804): tmpfile() on CMS, "wb+" on the name tmpnam() gives and erased at fclose()
+src/cms/stdio/cmsrecno.c	src/cms/stdio/cmsrecno.c	new in 3.1.0 (#818): cmsrecno() of <cms/stdio.h>, the record a stream is at
+src/cms/stdio/cmssetrec.c	src/cms/stdio/cmssetrec.c	new in 3.1.0 (#818): cmssetrec() of <cms/stdio.h>, put a stream at a record
+src/cms/stdio/cmsrecs.c	src/cms/stdio/cmsrecs.c	new in 3.1.0 (#818): cmsrecs() of <cms/stdio.h>, the records of a stream's file
+src/cms/stdio/cmsfilelen.c	src/cms/stdio/cmsfilelen.c	new in 3.1.0 (#818): cmsfilelen() of <cms/stdio.h>, the length of a stream's file in bytes
+src/cms/stdio/cmsateof.c	src/cms/stdio/cmsateof.c	new in 3.1.0 (#818): cmsateof() of <cms/stdio.h>, whether the next read returns end of file
+src/cms/stdio/cmsnextlen.c	src/cms/stdio/cmsnextlen.c	new in 3.1.0 (#818): cmsnextlen() of <cms/stdio.h>, the length of what the next line read returns
+src/cms/stdio/cmsappend.c	src/cms/stdio/cmsappend.c	new in 3.1.0 (#818): cmsappend() of <cms/stdio.h>, put a stream at the end of its file
 src/cms/stdio/@@cmscmd.c	src/cms/stdio/@@cmscmd.c	new in 3.0.0 (#792): the file system commands as stdio uses them: command, file id, STATE, errno of a return code
 src/cms/stdio/@@aopen.c	src/cms/stdio/@@aopen.c	new in 3.0.0 (#792): __aopen() of the CMS layer: STATE, ERASE for "w", the handle; the terminal
 src/cms/stdio/@@aread.c	src/cms/stdio/@@aread.c	new in 3.0.0 (#792): __aread() of the CMS layer: RDBUF by record number, blanks off a text record; a line of the stack or the keyboard
@@ -851,8 +869,7 @@ src/cms/stdio/@@aclose.c	src/cms/stdio/@@aclose.c	new in 3.0.0 (#792): __aclose(
 src/cms/stdio/@@fpopen.c	src/cms/stdio/@@fpopen.c	new in 3.0.0 (#792): __fpopen() of the CMS layer: the stream of a file or the terminal
 src/cms/stdio/@@fpopn.c	src/cms/stdio/@@fpopn.c	new in 3.0.0 (#792): __fpopn() of the CMS layer: the name, the mode, the FILE
 src/cms/stdio/fopen.c	src/cms/stdio/fopen.c	new in 3.0.0 (#792): fopen() of the CMS layer
-src/cms/stdio/@@fpswt.c	src/cms/stdio/@@fpswt.c	new in 3.0.0 (#792): __fpswt() and __fpupc() of the CMS layer: no "+" streams in 3.0.0
-src/cms/stdio/@@fpfree.c	src/cms/stdio/@@fpfree.c	new in 3.0.0 (#792): __fpfree() of the CMS layer: no DD to free
+src/cms/stdio/@@fpfree.c	src/cms/stdio/@@fpfree.c	new in 3.0.0 (#792): __fpfree() of the CMS layer: no DD to free; since 3.1.0 (#804) it erases the file of tmpfile()
 src/cms/stdio/@@flock.c	src/cms/stdio/@@flock.c	new in 3.0.0 (#792): __flock() of the CMS layer: one task, no lock
 src/cms/stdio/@@stdlz.c	src/cms/stdio/@@stdlz.c	new in 3.0.0 (#792): __stdlz() of the CMS layer: the standard streams are the terminal
 src/cms/stdio/tmpnam.c	src/cms/stdio/tmpnam.c	new in 3.0.0 (#792): tmpnam() of the CMS layer: TMPnnnn TMP
@@ -867,3 +884,7 @@ src/cms/time/@@gettz.c	src/cms/time/@@gettz.c	new in 3.0.0 (#793): __gettz() of 
 src/cms/stdlib/@@svc202.asm	src/cms/stdlib/@@svc202.asm	new in 3.0.0 (#793): __svc202(): a CMS command through SVC 202 with PLIST, EPLIST and call type
 src/cms/stdlib/system.c	src/cms/stdlib/system.c	new in 3.0.0 (#793): system() of the CMS layer: the string made a PLIST and an EPLIST, SVC 202, R15
 src/internal/cmstz.h	src/internal/cmstz.h	area-local private header, new in 3.0.0 (#793): __diag0() and __cmstz()
+src/cms/crt/@@cmsfrm.asm	src/cms/crt/@@cmsfrm.asm	new in 3.1.0 (#817): A(PARMLIST) of the active entry's first frame, for <cms/call.h>
+src/cms/call/cmscall.c	src/cms/call/cmscall.c	new in 3.1.0 (#817): cms_calltype(), cms_plist(), cms_eplist(), cms_isproc(), cms_return() of <cms/call.h>
+src/cms/storage/@@dmsfre.asm	src/cms/storage/@@dmsfre.asm	new in 3.1.0 (#817): DMSFREE TYPE=USER without the malloc() prefix, for a block another program frees (the EVALBLOK)
+src/cms/storage/@@dmsfrt.asm	src/cms/storage/@@dmsfrt.asm	new in 3.1.0 (#817): DMSFRET of a __dmsfre() block

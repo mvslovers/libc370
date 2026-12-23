@@ -956,8 +956,7 @@ terminal is #cmd("\"CONSOLE\""). There are no data sets, DDs or members. A file
 takes the modes #cmd("\"r\""), #cmd("\"w\"") and #cmd("\"a\""), with #cmd("b")
 and with a #cmd("+"), and the option #cmd("record")\; the terminal takes
 #cmd("\"r\""), #cmd("\"w\"") and #cmd("\"a\"") only, and the others fail with
-#cmd("EINVAL"). The modes with a #cmd("+") and the option #cmd("record") are
-there from version 3.1.0\; in 3.0.0 they fail with #cmd("EINVAL"). A write
+#cmd("EINVAL"). A write
 over a record of a file opened #cmd("\"r+\"") or #cmd("\"w+\"") takes, on an
 #cmd("F") file, a line up to the record length and, on a #cmd("V") file, a line of
 the line that the stream reads from the record (without the blanks and NULs at
@@ -1662,8 +1661,7 @@ On CMS #cmd("tmpfile()") makes a file of the form #cmd("TMPnnnn TMP") on the
 disk A, with a name like the one #cmd("tmpnam()") gives, from the same counter, and opens it with
 #cmd("\"wb+\""). #cmd("fclose()") erases the file\; a file that nothing was
 written to does not exist and needs no erasing. CMS has no temporary file that
-goes away by itself. The function is there from version 3.1.0\; in 3.0.0 it
-returns #cmd("NULL") with #cmd("errno") set to #cmd("EINVAL"). See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "Files".
+goes away by itself. See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "Files".
 
 === Related
 

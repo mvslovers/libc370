@@ -1,0 +1,16 @@
+> treenter
+outer: strtok a
+inner: anchor is not the first entry's
+inner: crtapp1 is clear
+inner: done
+outer: unflushed and intact
+outer: system returned 7
+outer: anchor is back
+outer: errno kept
+outer: crtapp1 kept
+outer: crtapp2 kept
+outer: rand goes on
+outer: strtok b
+outer: block kept
+outer: malloc after the inner entry works
+Ready;

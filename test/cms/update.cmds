@@ -1,0 +1,4 @@
+# update: r+, w+, a+, ",record" and tmpfile() on files of the A disk
+tupdate
+listfile upd* data a ( label
+listfile tmp* tmp a

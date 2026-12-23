@@ -242,7 +242,8 @@ anchors are reserved for the application and never used by the library:
     #cmd("__crtget()"): one set for each task.],
 )
 
-They are declared in #cmd("<mvs/crt.h>"). Set the pointer once, early in
+They are declared in #cmd("<mvs/crt.h>"); on CMS the words of the task anchor
+are reached through #cmd("<cms/crt.h>") (@pg-cms-anchor). Set the pointer once, early in
 #cmd("main()") (or at the start of a thread, for the task anchor), and free
 the storage before the program ends.
 

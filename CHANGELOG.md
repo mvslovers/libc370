@@ -7,6 +7,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Added
+- **CMS stdio: the update modes `r+`, `w+` and `a+`, the `,record` option and
+  `tmpfile()` (#804).** A stream opened with a `+` reads and writes the same
+  CMS file. CMS has a file active for reading or for writing until `FINIS`,
+  and every read and write names its record, so the library turns a stream
+  round with a `FINIS` where the MVS library closes and reopens the DCB; the
+  position is kept. A write over a record the stream read goes in place: in
+  an F file a shorter line is filled with blanks and a longer one grows up
+  to the record length, in a V file only a line of the same length is taken,
+  since CMS replaces a V record by no other length (`EOPNOTSUPP` otherwise,
+  the characters before it written); at the end of the file the write
+  appends. `a+` starts at the end, reads anywhere and writes at the end.
+  `,record` reads and writes a record at a time, a text record without the
+  blanks at its end; a record longer than the stream's longest is `EINVAL`.
+  `tmpfile()` opens `TMPnnnn TMP` on the disk A with `wb+` and erases it at
+  `fclose()`. The terminal takes `r`, `w` and `a` only, as before. The
+  measurements and the model are in `internals/cms-stdio.md`.
+- **CMS stdio: `<cms/stdio.h>`, the records of a file behind a stream
+  (#818).** Seven functions for a stream `fopen()` opened on a CMS file,
+  installed for the CMS target only: `cmsrecno()`, the record the next read
+  or write takes; `cmssetrec()`, put the stream at a record (the next write
+  of a `r+` or `w+` stream goes over it, at the end it appends; a stream
+  open for writing only replaces the record, a V record only by a line of
+  its length, `EIO` otherwise); `cmsrecs()`,
+  the records in the file; `cmsfilelen()`, its length in bytes as stored (a
+  V file is read for it); `cmsateof()`, whether the next read returns end of
+  file, before the read; `cmsnextlen()`, the length of what the next line
+  read returns, the record read ahead and kept; `cmsappend()`, the stream at
+  the end for appending. A move by record costs no read of the file. The
+  byte position of `ftell()` is not known after one: `ftell()` answers -1
+  with `ESPIPE`, `fseek()` with `SEEK_SET` or `SEEK_END` counts from the start
+  of the file again, `SEEK_CUR` moves from where the stream is; a `,record`
+  stream's position is its record. `test/cms/update` and `test/cms/records`
+  pin both on a VM/370 Community Edition guest.
 - **LIBC/370 builds for VM/370 CMS: the CMS target of 3.0.0 (#790 to #795).**
   `cc370 -mcms` programs link against `cms/lib/libc.a` and run on CMS as a
   `MODULE`. The target is made of four parts, described below, and a test suite
@@ -25,14 +58,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   "Programs for CMS" of the *LIBC/370 Programmer's Guide* (ML01-0003) describes
   the target for a programmer (#795), and `internals/design-2.0.md` records
   what the target did for phase 4 of the 2.0 plan (#607). **Not in 3.0.0:**
-  `PRINTER`, `PUNCH` and `READER` as streams, the program stack as a facility of
-  the program, the value of a function called from REXX, `GLOBALV` and an
-  environment file, the `+` modes of `fopen()` and `tmpfile()`, `sleep()`,
-  `usleep()`, the socket layer and the services of MVS (their headers are not
-  installed), recovery from an abend, and a library the CMS command `LOAD` can
-  search (`libc.a` is an archive of `ar370`, linked on the workstation). The
-  MVS `libc.a` is the same member for member (`@@ver.o` excepted) in every
-  change of the target.
+  `PRINTER`, `PUNCH` and `READER` as streams, `GLOBALV` and an environment
+  file, `sleep()`, `usleep()`, the socket layer and the services of MVS (their
+  headers are not installed), and recovery from an abend. The MVS `libc.a` is
+  the same member for member (`@@ver.o` excepted) in every change of the
+  target.
+- **CMS: the program stack, a terminal read past it, and the library as a
+  TXTLIB (#796).** `<cms/console.h>`, the first header of `include/cms/`
+  (installed for CMS only): `console_stack()` puts a line on the program
+  stack, in front (`CONSOLE_LIFO`) or behind (`CONSOLE_FIFO`), and refuses a
+  line over 130 characters (`CONSOLE_LINE`) instead of letting CMS cut it;
+  `console_stacked()` counts the lines on the stack; `console_read()` reads a
+  line from the terminal past the stack, which keeps its lines. `stdin` still
+  takes the stack first. The CMS build also writes `libc.txtlib`, installed
+  beside `libc.a` in `cms/lib`: on the guest, as `LIBC TXTLIB` in `GLOBAL
+  TXTLIB`, it resolves what a TEXT deck leaves open for `LOAD` and `RESLIB
+  LOAD`, so a program linked or loaded resident there carries no copy of the
+  library. The compiler's run-time members are not in it. `test/cms/stack.c`
+  and `test/cms/txtlib.c` show both on a VM/370 Community Edition guest.
 - **A second build target, VM/370 CMS (#790).** `python3 sdk/mklibc.py build
   --target cms` (or `make build-cms`) builds `build/cms/libc.a` with
   `cc370 -mcms` and `as370 -mcms`, and `install --target cms` puts the headers
@@ -94,7 +137,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   output in lines of at most 130 characters (a longer line is several), input
   from the program stack and then the keyboard, in the case it was typed.
   `internals/cms-stdio.md` has the measurements and the rules. Not in 3.0.0:
-  the `+` modes, `,record`, `tmpfile()`, the unit record devices.
+  the unit record devices.
 
 - **CMS: time zone, `system()` and the environment (#793).** The last part of
   the CMS layer; with it the cms archive has nothing left that a program cannot
@@ -114,6 +157,68 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `internals/cms-system.md` has the measurements. The guest's zone is GMT, so a
   zone other than 0 from CP is not measured; `TZ` is. The MVS `libc.a` is the
   same member for member (`@@ver.o` excepted).
+- **CMS: the anchor of each entry is saved and put back; `<cms/crt.h>` (#816).**
+  A program that CMS enters again while a first entry of it is still active
+  (a resident command processor that runs a command that runs the processor
+  again, EXEC -> command -> EXEC) used to overwrite the anchor of the first
+  entry, and the inner entry's end cleared it: the first entry had lost its
+  `errno`, its standard streams and its files. `@@CRT0` now saves the anchor
+  it finds in the first frame (a new word `CRTPREV`, after `STKBLEN` in
+  `maclib/cmsframe.copy`) and `@@EXITA` puts it back, so the first entry finds
+  `errno`, its unflushed `stdout` buffer, its `rand()` and `strtok()` state, its
+  application words and its blocks as it left them. The frame layout changes
+  once, before the first CMS release.
+  - New public header `<cms/crt.h>` (installed for CMS only): `__crtget()`, the
+    active anchor, which exists; `__crtset(crt)`, which makes another
+    environment the active one; `__crtnew(stacklen)`, which makes an
+    environment (first frame, CLIBCRT, CLIBGRT, stack) without a program in it;
+    `__crtfree(crt)`, which ends it as a program's end does (the `atexit()`
+    functions, the files, the storage). The two words `crtapp1` and `crtapp2`
+    of CLIBCRT are the place for a program's own context of one entry. The
+    two structures CLIBGRT and CLIBCRT moved from `<mvs/crt.h>` to the new
+    `<sys/_crt.h>`, which `<mvs/crt.h>` includes: nothing changes for MVS code.
+  - The active anchor is exactly one word, and no translation unit of the
+    library keeps a copy of it in storage that outlives a call
+    (`internals/cms-target.md`, "The active anchor"). That keeps the way open to
+    several tasks in one virtual machine, where a task switch is one
+    `__crtset()`; the task list, waiting and the switch points are not part of
+    this change.
+  - **Limit that stays:** a MODULE that CMS finds in the file system and that
+    starts itself through SVC 202 is loaded again over the running image, so
+    its static data is back at the values of the file and the first entry
+    cannot be found; this cannot be helped from inside the library. The same
+    holds for a MODULE that starts another MODULE of the same load address (the
+    second image replaces the first; the return ends in a specification
+    exception). A program entered without a new load, a routine of the
+    resident library (`RESLIB LOAD`), gets the behaviour above.
+  - `test/cms/` has two more programs: `reenter` (a resident routine that runs
+    itself through `system()`) and `crtenv` (`__crtnew()`, `__crtset()`,
+    `__crtfree()`); `run.sh` and `drive.py` load a program into the resident
+    library when its `.cmds` starts with `!resident`. The MVS `libc.a` is the
+    same member for member (`@@ver.o` excepted).
+
+- **CMS: `<cms/call.h>`, how CMS called the program and the value it returns
+  to REXX (#817).** A program for CMS can read the call as CMS made it, beside
+  `argc` and `argv`: `cms_calltype()` is the call type (the high byte of R1:
+  `CMS_CALL_TERMINAL` X'0B' for a command typed at the terminal or issued by
+  a REXX EXEC, `CMS_CALL_COMMAND` X'01' for a command from a program or
+  `ADDRESS COMMAND`, `CMS_CALL_FUNCTION` X'05' for a function or subroutine
+  called from REXX); `cms_plist()` is the tokenised list (`PLIST`, eight
+  upper-case characters a token, ended by eight X'FF'); `cms_eplist()` is the
+  extended list (`EPLIST`: the command name, the text as typed, and for a
+  function call the arguments as `ADLEN` pairs of address and length, so an
+  argument arrives with its blanks and its case), or NULL when the call type
+  has none; `cms_isproc()` says whether the program was called as a
+  subroutine (REXX `CALL`), the X'80' flag in R0. `cms_return(data, len)`
+  gives the value of a function back to the REXX caller: it takes an
+  `EVALBLOK` from CMS free storage, copies the value in and stores its address
+  where the EPLIST says; `x = fn('a', 'bc')` in an EXEC receives it in `x`.
+  A second call replaces the value; a call from a command fails with `EINVAL`.
+  The start-up code keeps the flag byte of R0 in the first frame for this
+  (`maclib/cmsframe.copy`), `argv` is built as before. The header is installed
+  for CMS only, as `mvs/` is for MVS. `test/cms/call` measures the four ways of
+  calling on the guest. The MVS `libc.a` is the same member for member
+  (`@@ver.o` excepted).
 
 ### Changed
 - **`sdk/headermap.tsv` has a `systems` column** that says which build targets

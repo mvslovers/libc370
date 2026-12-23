@@ -41,11 +41,11 @@
 @@dddum	drop	-	DUMMY test through the DSAB (@@GTDSAB); CMS has no data sets and no DDs, nothing to allocate
 @@fpopen	replace	#792	JFCB of the DD (@@RDJFCB), DD:, DSN and member syntax
 @@fpopn	replace	#792	TSO prefix for a data set name (@@GETPFX), DD:, DSN and member syntax
-@@fpswt	replace	#792	turns a DCB from input to output on the same DD (src/internal/bsam.h); semantic
 @@stdlz	replace	#792	opens the DDs SYSIN, SYSPRINT and SYSTERM (dd:, *) as the standard streams; semantic
 remove	replace	#792	PDS member delete (@@DELMEM) and IDCAMS DELETE
 rename	replace	#792	PDS member rename (@@RENMEM) and IDCAMS ALTER
 tmpnam	replace	#792	names a temporary data set, &&TMPnnnnn; semantic
+tmpfile	replace	#804	opens the temporary data set tmpnam() names, which MVS deletes at CLOSE; a CMS file must be erased at fclose(); semantic
 fopen	replace	#792	calls __fpopn() with the handlers of MVS names: TSO streams, allocation of a data set
 @@flock	replace	#792	reads the TCB tree (PSATOLD) to see whether another task can reach the stream
 @@fpget	drop	-	"*GETLINE": GETLINE of the TSO terminal monitor program; MVS only

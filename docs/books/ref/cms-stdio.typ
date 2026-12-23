@@ -7,7 +7,7 @@ A CMS file is a sequence of records, numbered from 1. A stream of
 #cmd("<stdio.h>") reads and writes it as lines or bytes and counts its position
 in bytes. The functions of #cmd("<cms/stdio.h>") say where a stream that was
 opened on a file is in records, put it at a record, count the records and the
-bytes of the file, and look one record ahead. They are there from version 3.1.0.
+bytes of the file, and look one record ahead.
 
 The header is for the CMS target only. It is not installed for MVS, and a program
 that includes it there does not compile. A program that builds for both systems

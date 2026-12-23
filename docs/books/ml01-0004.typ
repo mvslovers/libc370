@@ -126,8 +126,10 @@ A part that has nothing to say is left out.
 #part("mvs-security.html", include "ref/mvs-security.typ")
 #part("mvs-subsys.html", include "ref/mvs-subsys.typ")
 #part("ext.html", include "ref/ext.typ")
-#part("cms-stdio.html", include "ref/cms-stdio.typ")
 #part("s370.html", include "ref/s370.typ")
+#part("cms.html", include "ref/cms.typ")
+#part("cms-stdio.html", include "ref/cms-stdio.typ")
+#part("cms-crt.html", include "ref/cms-crt.typ")
 
 #show: appendices
 #part("apx-cblocks.html", include "ref/apx-cblocks.typ")

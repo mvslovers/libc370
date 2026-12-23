@@ -13,7 +13,7 @@ default, what libc370 always was) and VM/370 CMS (`--target cms`, new in
 2.0.0 or later.
 
 ```
-python3 sdk/mklibc.py build   --target cms    # build/cms/libc.a
+python3 sdk/mklibc.py build   --target cms    # build/cms/libc.a and libc.txtlib
 python3 sdk/mklibc.py install --target cms    # <sysroot>/cms/include, <sysroot>/cms/lib
 python3 sdk/mklibc.py stage DIR --target cms  # DIR/include, DIR/lib
 make build-cms | install-cms                  # the same
@@ -35,6 +35,25 @@ list does not take out is an error (two sources, one stem).
 The generated `.s` of the cms build lies under `build/cms/s/`, not beside the
 `.c`, so that the two targets never share a file.
 
+### The TXTLIB
+
+The cms build writes the same members a second time as a CMS TXTLIB,
+`build/cms/libc.txtlib` (`ar370 rc` with the `.txtlib` suffix; on the guest
+the file is `LIBC TXTLIB`), and `install` and `stage` put it beside `libc.a`
+in `cms/lib` (#796).  A program linked on the workstation does not need it:
+`cc370 -mcms` resolves against `libc.a` and writes a MODULE.  A TEXT deck
+linked on the guest does: `LOAD` and `RESLIB LOAD` take what the deck leaves
+open from the libraries of `GLOBAL TXTLIB`, so a program that is loaded
+resident, or that a user links there, keeps the library out of its own deck.
+Measured on VM/370 CE 1.2 (`test/cms/txtlib.c`): a deck with `@@CRT0`,
+`PRINTF` and `@@UDIVDI` open loads with `GLOBAL TXTLIB LIBC CC370RT`, runs
+after `GENMOD`, and runs as the resident command `RESLIB LOAD ... ( NAME`
+made of it; without the libraries `LOAD` names the three.  `@@UDIVDI` is the
+compiler's: the members of `cms/lib/libcc370rt.a` are not in `libc.txtlib`,
+because they are cc370's and change with it, so the guest needs a TXTLIB of
+them beside `LIBC` (the test makes `CC370RT TXTLIB` from the archive with
+`test/cms/drive.py txtlib`; cc370 shipping one is cc370's issue).
+
 Assembler: libc370's own `maclib/`, then maclib370's CMS macros (the libraries
 of `cms/SEARCH` of a checkout, or `cms/macros` of an installed tree), then
 cc370's `macros/cms`. Never MVS's: CMS has its own OS macros, and an MVS one
@@ -46,9 +65,12 @@ standing in for them would assemble a program a CMS guest cannot run.
 installed for CMS: `mvs/`, `ibm/` (MVS's system interfaces), the socket
 headers (`sys/socket.h`, `sys/select.h`, `netdb.h`, `netinet/`, `arpa/`),
 `dynit.h` (SVC 99) and `unistd.h` (`sleep()`/`usleep()` wait on an MVS ECB and
-STIMER). The rule is `ships()` in `sdk/headermap.py`; the `systems` column of
-`sdk/headermap.tsv` writes it out per header and `headermap.py check` fails
-when the two disagree. `sdk/hdrcheck.py --target cms` compiles every header
+STIMER). The other way round, `include/cms/` is CMS's own interfaces and the
+MVS build does not install it (#796: `cms/console.h`, the program stack and
+the direct terminal read). The rule is `ships()` in `sdk/headermap.py`; the
+`systems` column of `sdk/headermap.tsv` writes it out per header and
+`headermap.py check` fails when the two disagree; a header newer than the 1.x
+map (`cms/console.h` is one) is in the `NEW` table of `headermap.py` instead. `sdk/hdrcheck.py --target cms` compiles every header
 alone under `cc370 -mcms -Wall -Werror` against a copy of only those, so a
 portable header that includes one of MVS's fails.
 
@@ -99,7 +121,7 @@ targets. A seam is a name `src/mvs/` defines and `src/cms/` defines again:
 
 | seam | names | CMS side |
 |---|---|---|
-| `crt` | `@@CRTGET`, `@@GRTGET`, `@@PPAGET`, `@@WSAGET` | #791: a static anchor set by the CMS `@@CRT0` (a MODULE is the image of one virtual machine) |
+| `crt` | `@@CRTGET`, `@@GRTGET`, `@@PPAGET`, `@@WSAGET` | #791: a static anchor set by the CMS `@@CRT0`; #816: saved in the entry's frame and put back by `@@EXITA`, switched by `__crtset()` (see "The active anchor") |
 | `storage` | `@@GETM`, `@@FREEM` | #791: `DMSFREE`/`DMSFRET` |
 | `exit` | `@@EXIT` | #791: return to CMS with the return code in R15 |
 | `wto` | `WTO`, `WTOF`, `@@WF*`, `@@WTOTB` | #791: the console |
@@ -111,6 +133,87 @@ targets. A seam is a name `src/mvs/` defines and `src/cms/` defines again:
 asks for and who defines it on MVS: a seam, a replaced TU, or the compiler's
 run-time (`libcc370rt.a`, which the link adds). When the CMS layer is complete
 only the run-time is left.
+
+### The active anchor
+
+Everything the runtime keeps for one run of a program (`errno`, the standard
+streams and the open files, the `atexit()` functions, the environment, the
+`rand()` and `strtok()` state) is in CLIBCRT and CLIBGRT, and the one thing that
+finds them is the word `@@CRTANC` (`src/cms/crt/@@crtget.asm`). `__crtget()`
+returns it; `__grtget()` reads `CRTGRT` from it. This is the rule, and it is
+the point of the design:
+
+> **The active anchor is exactly one word, and no translation unit of the
+> library keeps a copy of it across a call.**
+
+A function takes `__crtget()` (or `__grtget()`) when it needs it and keeps the
+result in a local variable at most: a local lives in the frame of the entry
+that took it, which is where that entry's anchor is right. It does not store it
+in storage that outlives the call or that another entry can reach: a `static`
+or global variable, a field of CLIBGRT, of a `FILE` or of any structure the
+program hands around. Then `__crtset(crt)`, which stores one word, moves the
+whole runtime to another environment, and a later task switch is one such call.
+A change that caches the anchor (a static `CLIBCRT *`, a pointer kept in a
+`FILE`) breaks it.
+
+Checked for #816 on the sources the cms archive is built from (everything under
+`src/` but `src/mvs/`): the only objects of type `CLIBCRT *` and `CLIBGRT *` are
+locals and parameters, plus `crtgrt`, which is how CLIBCRT reaches the process
+area and is the same word for every environment that shares one. `@@CRTANC` is
+read and written in `@@CRTGET`, `@@CRTSET`, `@@GRTGET`, `@@CRT0` and `@@EXITA`
+and nowhere else:
+
+```
+grep -rnE "^\s*(static|extern)?\s*(const\s+)?(CLIBCRT|CLIBGRT)\s*\*" src --include=*.c --include=*.h
+grep -rn "CRTANC" src | grep -v "^src/mvs"
+```
+
+What keeps the word right (#816):
+
+- `@@CRT0` reads `@@CRTANC` before it stores its own anchor and puts the old
+  value in the `CRTPREV` word of its first frame (`maclib/cmsframe.copy`, after
+  `STKBLEN`); `@@EXITA` stores it back before it frees the block. An entry that
+  is started while another is active therefore leaves the first one's anchor as
+  it found it, and the first entry's `errno`, `stdout` buffer and files are
+  there when the second has ended. A first entry saves 0 and leaves 0, as
+  before.
+- `__crtnew(stacklen)` makes the block of an environment that no program runs
+  in: `@@CRTBR` (the code `@@CRT0` also uses) lays the first frame, CLIBCRT,
+  CLIBGRT and the stack, and `__rtinit()` sets the flags that let the standard
+  streams and the environment open on first use. The anchor is not touched.
+  `__crtfree(crt)` makes it active for a moment and calls `__exit()`: the
+  `atexit()` functions of that environment, its files and its arrays, and
+  `@@EXITA`, which frees the block and, because the frame has no back chain to
+  CMS (the word at +4 is 0), returns to its caller instead of CMS. It refuses
+  a frame that has a back chain: that is a program's entry, which ends itself.
+- The environment's stack is reserved and not used. The code that runs after
+  `__crtset()` stays on the caller's C stack; running on the other one is the
+  business of whatever switches tasks, which is not in this library.
+
+A program that switches with `__crtset()` switches back before it returns,
+before it calls another program of this library and before it ends: `@@EXITA`
+frees the block of the active anchor.
+
+**What does not work: a MODULE that runs itself.** The first entry's image is
+loaded by CMS at the load address of the MODULE. When a program of this library
+starts itself through SVC 202 (`system()`, or any other way) and CMS finds it as
+a MODULE file, CMS loads the image again over the running one, with its data
+as the file has it: `@@CRTANC` and every static word are 0 again, the second
+entry sees no anchor to save, and the first one cannot be found afterwards
+(measured on the guest: a static word the first entry had set is 0 in the
+second). That is the case the saved word cannot help, and it is not new. The
+same holds for a MODULE that starts a different MODULE with the same load
+address (measured on the guest: the second image replaces the first, the second
+runs, and the return into the first ends in a specification exception). What
+works is an entry that CMS does not load: a routine of the resident library
+(`RESLIB LOAD`, which is what `test/cms/reenter.c` measures: CMS calls the one
+copy by name for the second entry as well). A call of the program's own entry
+from code of the program follows from the same code (`@@CRT0` saves whatever
+anchor it finds), but it needs R0 and R1 set as CMS sets them, which C cannot
+do, and it has not been run. A resident routine shares its static data between
+its entries (measured: a static word set by the first entry is there in the
+second), so what is kept in a static word is kept for all of them; the runtime's
+own state is not static, it is in the two areas.
 
 ### Shared TUs that name the DCB
 
@@ -126,6 +229,30 @@ The CMS layer shows the core a file as a stream of RECFM=U records and a
 handle in place of the DCB (`internals/cms-stdio.md`); `@@fgetc` and
 `@@fflush` keep their MVS terminal path under `#ifndef __CMS__`, and `@@fseek`
 reopens a CMS file by the name it was opened with.
+
+## The call of CMS: `<cms/call.h>` (#817)
+
+`@@CRT0` keeps what CMS gave it in the first frame of the entry
+(`maclib/cmsframe.copy`, `PARMLIST`): A(PLIST), A(EPLIST), the call type
+(the high byte of R1), the flag byte of R0 (X'80' is a call as a subroutine)
+and the EVALBLOK `cms_return()` made. `@@CMSFRM` returns A(PARMLIST) of the
+active entry, found through the anchor and `CRTSAVE`, so the words are the
+entry's own and nothing is kept in a static of the library; `cmscall.c`
+mirrors `PARMLIST` as `struct cmswords`, word for word, which is why the
+order of those words in the copy member is fixed. `__dmsfre()` and
+`__dmsfrt()` are `DMSFREE TYPE=USER` and `DMSFRET` without the prefix of
+`@@GETM`: the EVALBLOK is freed by the REXX caller with `DMSFRET` of the
+block's own size, so it cannot be a `malloc()` block.
+
+Measured on the guest (`test/cms/call`): a command typed at the terminal and
+a command a REXX EXEC issues in its default environment arrive as X'0B' with
+an EPLIST whose first word points at the start of the command line (the
+name is not blank padded; it ends at a blank); `ADDRESS COMMAND` gives X'01';
+a function or subroutine call gives X'05' with the text set to the name and
+the file block word 0. The REXX of the guest passes an omitted argument
+(`fn('a', , 'c')`) by leaving it out of the list, not as a pair with address
+0. Sixteen bytes of header and the data, rounded to doublewords, is what the
+caller frees; a second `cms_return()` frees the first block itself.
 
 ## The MVS archive does not change
 

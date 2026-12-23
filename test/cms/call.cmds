@@ -1,0 +1,22 @@
+# call: the call type, the lists and the value returned to REXX
+tcall
+tcall one Two (three
+!file CALLX EXEC
+/* call: TCALL as a command, a function and a subroutine of REXX */
+'TCALL from the exec'
+say 'command rc' rc
+address command 'TCALL via address command'
+say 'address command rc' rc
+x = tcall('a', 'bc')
+say 'function value' x
+x = tcall('', 'two words', , 'd')
+say 'function value' x
+call tcall 'one'
+say 'subroutine done'
+call tcall
+say 'subroutine done'
+x = tcall('twice')
+say 'function value' x
+return 0
+!end
+callx

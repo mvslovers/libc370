@@ -1,0 +1,99 @@
+> tcall
+calltype=11 isproc=0 argc=1
+plist=<TCALL> len=5
+plist tokens=1
+command=<tcall> len=5
+text=<> len=0
+ctx=0
+cms_return: rc=-1 errno=22 (EINVAL)
+Ready(00004);
+> tcall one Two (three
+calltype=11 isproc=0 argc=5
+plist=<TCALL> len=5
+plist=<ONE> len=3
+plist=<TWO> len=3
+plist=<(> len=1
+plist=<THREE> len=5
+plist tokens=5
+command=<tcall> len=5
+text=<one Two (three> len=14
+ctx=0
+cms_return: rc=-1 errno=22 (EINVAL)
+Ready(00004);
+> callx
+calltype=11 isproc=0 argc=4
+plist=<TCALL> len=5
+plist=<FROM> len=4
+plist=<THE> len=3
+plist=<EXEC> len=4
+plist tokens=4
+command=<TCALL> len=5
+text=<from the exec> len=13
+ctx=0
+cms_return: rc=-1 errno=22 (EINVAL)
+command rc 4
+calltype=1 isproc=0 argc=4
+plist=<TCALL> len=5
+plist=<VIA> len=3
+plist=<ADDRESS> len=7
+plist=<COMMAND> len=7
+plist tokens=4
+command=<TCALL> len=5
+text=<via address command> len=19
+ctx=0
+cms_return: rc=-1 errno=22 (EINVAL)
+address command rc 4
+calltype=5 isproc=0 argc=3
+plist=<TCALL> len=5
+plist tokens=1
+command=<TCALL> len=5
+text=<TCALL> len=5
+ctx=0
+args=set result=set
+arg 1 =<a> len=1
+arg 2 =<bc> len=2
+returned <2 args: <a> <bc>>
+function value 2 args: <a> <bc>
+calltype=5 isproc=0 argc=4
+plist=<TCALL> len=5
+plist tokens=1
+command=<TCALL> len=5
+text=<TCALL> len=5
+ctx=0
+args=set result=set
+arg 1 =<> len=0
+arg 2 =<two words> len=9
+arg 3 =<d> len=1
+returned <3 args: <> <two words> <d>>
+function value 3 args: <> <two words> <d>
+calltype=5 isproc=1 argc=2
+plist=<TCALL> len=5
+plist tokens=1
+command=<TCALL> len=5
+text=<TCALL> len=5
+ctx=0
+args=set result=set
+arg 1 =<one> len=3
+returned <1 args: <one>>
+subroutine done
+calltype=5 isproc=1 argc=1
+plist=<TCALL> len=5
+plist tokens=1
+command=<TCALL> len=5
+text=<TCALL> len=5
+ctx=0
+args=set result=set
+returned <0 args:>
+subroutine done
+calltype=5 isproc=0 argc=2
+plist=<TCALL> len=5
+plist tokens=1
+command=<TCALL> len=5
+text=<TCALL> len=5
+ctx=0
+args=set result=set
+arg 1 =<twice> len=5
+returned <1 args: <twice>>
+cms_return again: rc=0
+function value second value
+Ready;

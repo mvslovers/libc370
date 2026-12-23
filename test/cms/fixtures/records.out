@@ -1,0 +1,170 @@
+> trecords
+open w: ok
+writer at record 1: 1
+writer at record 1: ok
+no records yet: 0
+no records yet: ok
+writer at record 3: 3
+writer at record 3: ok
+a line not ended is no record: 2
+a line not ended is no record: ok
+writer still at record 3: 3
+writer still at record 3: ok
+five records written: 5
+five records written: ok
+a writer cannot look ahead: ok
+close w: ok
+open r: ok
+records: 5
+records: ok
+bytes: 41
+bytes: ok
+at record 1: 1
+at record 1: ok
+next line has 2: 2
+next line has 2: ok
+not at the end: 0
+not at the end: ok
+read a: ok
+at record 2: 2
+at record 2: ok
+next line has 11: 11
+next line has 11: ok
+to record 4: ok
+at record 4: 4
+at record 4: ok
+ftell refuses after a record move: ok
+read d: ok
+not at the end before the last: 0
+not at the end before the last: ok
+read e: ok
+at the end before the read says so: 1
+at the end before the read says so: ok
+feof not yet: ok
+next line has 0: 0
+next line has 0: ok
+end of file: ok
+at record 6: 6
+at record 6: ok
+back to record 2: ok
+feof cleared: ok
+read b: ok
+a character of c: ok
+partly read: at record 3: 3
+partly read: at record 3: ok
+the rest of the line has 3: 3
+the rest of the line has 3: ok
+push it back: ok
+with it back 4: 4
+with it back 4: ok
+read c: ok
+record 0 is refused: ok
+record 7 is refused: ok
+record 6 is the end: ok
+fseek from the start counts again: ok
+read a again: ok
+to record 5: ok
+seek to the end counts: ok
+to record 3: ok
+a step back without a count is refused: ok
+read c again: ok
+a step back within the line: ok
+a step forward: ok
+open r+: ok
+append: ok
+appending at record 6: 6
+appending at record 6: ok
+write f: ok
+six records: 6
+six records: ok
+at record 7: 7
+at record 7: ok
+to record 6: ok
+to record 3: ok
+write over c, same length: ok
+read CCC: ok
+to record 1: ok
+a longer line over a V record is refused: ok
+close r+: ok
+open F r+: ok
+F records: 3
+F records: ok
+F bytes: 30
+F bytes: ok
+to record 2: ok
+a longer line over an F record: ok
+read it back: ok
+a shorter line over record 3: ok
+to the end: ok
+four F records: 4
+four F records: ok
+F bytes now: 40
+F bytes now: ok
+close F r+: ok
+open a: ok
+appending at record 5: 5
+appending at record 5: ok
+to record 2 for writing: ok
+still four records: 4
+still four records: ok
+a writer cannot look ahead: ok
+close a: ok
+TWO is record 2: ok
+open V a: ok
+appending at record 7: 7
+appending at record 7: ok
+to record 2 for writing: ok
+a shorter line over a V record is refused: ok
+still at record 2: 2
+still at record 2: ok
+a longer line is refused too: ok
+a line of its length is taken: ok
+at record 3: 3
+at record 3: ok
+and one over the record after it: ok
+still six records: 6
+still six records: ok
+close V a: ok
+V after the writer: 6 lines <x|BBBBBBBBBB|ccc|ddddddd|eeeeeeeeeeeeeeeeeeee|f>
+V after the writer: ok
+open V w: ok
+three lines, the last ends in a blank: ok
+three records: 3
+three records: ok
+back to record 2: ok
+a longer line over record 2 is refused: ok
+one of its length is taken: ok
+a line as long as record 3 reads is taken: ok
+the file keeps its 10 bytes: 10
+the file keeps its 10 bytes: ok
+three records still: 3
+three records still: ok
+close V w: ok
+V after its writer: 3 lines <aaa|BBBB|CC>
+V after its writer: ok
+open r,record: ok
+to record 3: ok
+the record is x: ok
+ftell counts records: 3
+ftell counts records: ok
+next record has 4: 4
+next record has 4: ok
+not at the end: 0
+not at the end: ok
+the record is four: ok
+at the end: 1
+at the end: ok
+open rb: ok
+a binary record has 10: 10
+a binary record has 10: ok
+the terminal has no records: ok
+nor a count: ok
+a null stream: ok
+records ok
+Ready;
+> listfile rec* data a ( label
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+RECV     DATA     A1  V    20      6      1  <date>   <time>  MNT191
+RECF     DATA     A1  F    10      4      1  <date>   <time>  MNT191
+RECW     DATA     A1  V     4      3      1  <date>   <time>  MNT191
+Ready;
