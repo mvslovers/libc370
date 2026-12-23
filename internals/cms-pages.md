@@ -25,6 +25,10 @@ pulled it is the first earlier unit with an external reference to its entry.
 | start-up (`@@CRT0` and what it reaches) | 13 | 4 124 | |
 | module image | | 29 728 | 8 |
 
+These hello-world numbers are from the first measurement; `next` at the time
+of #852 gives a module of 29 784 bytes, 8 pages, before and after the signal
+cut.
+
 The file layer is what `puts()` brings in: `puts` reaches `@@GTOUT`, which
 opens `stdout` through `@@STDLZ` and `@@FPOPN`, and with it `@@CMSID`,
 `strtol`, the record and the update-mode readers. Of the 25 KB of `libc.a`,
@@ -32,9 +36,9 @@ about 20 KB is that file layer.
 
 ## The test programs (`test/cms/`)
 
-Module image pages, 19 programs: from 8 (`hello`) to 27 (`callval`, which
-holds a 60 KB buffer). `libc.a` takes 43 to 55 KB of each; the program's own
-code is 0.1 to 61 KB.
+Module image pages, the 19 programs of the first measurement: from 8
+(`hello`) to 27 (`callval`, which holds a 60 KB buffer). `libc.a` takes 43 to
+55 KB of each; the program's own code is 0.1 to 61 KB.
 
 ## The interpreter (a REXX interpreter of about 100 TUs)
 
@@ -69,13 +73,13 @@ Largest `libc.a` members of the interpreter and what pulls them:
 `signal()` used to pull the printf engine into any program: `@@SIGHDL` ->
 `@@WSAGET`, whose two error paths called `wtof()` -> `vwtof` -> `vsnprint`
 -> `@@examin` and `@@dblcvt`. A program that calls only `signal()` linked
-46 `libc.a` members, 22 912 bytes. The CMS build now reports those error
-paths with `wto()` and `wtofmt()` (the `__CMS__` branch of
-`src/mvs/wsa/@@wsaget.c`):
+60 `libc.a` members, 27 256 bytes (start-up included). It links 33 members,
+8 636 bytes, now: the CMS build reports those error paths with `wto()` and
+`wtofmt()` (the `__CMS__` branch of `src/mvs/wsa/@@wsaget.c`):
 
 | Program | Before | After |
 |---|---|---|
-| `signal()` only (`test/cms/signals.c`, guest, `RESLIB LIST`) | 7 pages (27 988 bytes linked) | 3 pages (9 348 bytes linked) |
+| `signal()` only (`test/cms/signals.c`, guest, `RESLIB LIST`) | 7 pages (module 28 080 bytes) | 3 pages (module 9 416 bytes) |
 | `hello` | 8 pages | 8 pages |
 | interpreter | 70 pages | 70 pages (its `sprintf` keeps the engine) |
 
