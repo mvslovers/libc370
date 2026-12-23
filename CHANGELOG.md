@@ -272,8 +272,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   gives the value of a function back to the REXX caller: it takes an
   `EVALBLOK` from CMS free storage, copies the value in and stores its address
   where the EPLIST says; `x = fn('a', 'bc')` in an EXEC receives it in `x`.
-  A second call replaces the value; a call from a command fails with `EINVAL`.
-  The start-up code keeps the flag byte of R0 in the first frame for this
+  A second call replaces the value; a call from a command fails with `EINVAL`,
+  and a second call whose DMSFRET of the value before fails gives `EIO`, with
+  the value before kept and the new block given back (#868). The start-up
+  code keeps the flag byte of R0 in the first frame for this
   (`maclib/cmsframe.copy`), `argv` is built as before. The header is installed
   for CMS only, as `mvs/` is for MVS. `test/cms/call` measures the four ways of
   calling on the guest. The MVS `libc.a` is the same member for member

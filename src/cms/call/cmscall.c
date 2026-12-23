@@ -94,9 +94,15 @@ cms_return(const void *data, size_t len)
     if (len > 0) memcpy(blk->data, data, len);
 
     /* a second value replaces the first: the block of the first is ours
-       until the program returns, so it is given back here */
+       until the program returns, so it is given back here.  If CMS does not
+       take it back, the first value stays the result and the new block goes
+       back instead, so a failed call leaves the value as it was (#868) */
     if (w->evalblok != NULL) {
-        (void)__dmsfrt(w->evalblok, (unsigned)w->evalblok->size);
+        if (__dmsfrt(w->evalblok, (unsigned)w->evalblok->size) != 0) {
+            (void)__dmsfrt(blk, dwords);
+            errno = EIO;
+            return -1;
+        }
     }
     w->evalblok = blk;
     *w->eplist->result = blk;
