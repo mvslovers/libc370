@@ -1,0 +1,385 @@
+#import "../bookmaster/bookmaster.typ": *
+
+= CMS Interfaces <cms>
+
+#idx("CMS")
+#idx("VM/370")
+The headers under #cmd("cms/") are the interface of the program to CMS, as
+those under #cmd("mvs/") are the interface to MVS. They exist for CMS only:
+the CMS target installs them, and the MVS target does not, so a program that
+includes one is a program for CMS. How to write, build and run such a program
+is the subject of chapter 14, "Programs for CMS", of the _LIBC/370
+Programmer's Guide_. The interfaces of this chapter come with LIBC/370 3.0.0.
+
+#tab(caption: [CMS headers])[
+  #table(columns: (1.35in, 1fr),
+    [Header], [Provides],
+    [#cmd("<cms/call.h>")], [how CMS called the program, and the value that a
+      function returns to a REXX caller: #cmd("cms_calltype()"),
+      #cmd("cms_plist()"), #cmd("cms_eplist()"), #cmd("cms_isproc()") and
+      #cmd("cms_return()"), with the types #cmd("PLIST"), #cmd("ADLEN"),
+      #cmd("EPLIST") and #cmd("EVALBLOK") (@cms-call)],
+    [#cmd("<cms/crt.h>")], [the runtime anchor of an entry: #cmd("__crtget()"),
+      #cmd("__crtset()"), #cmd("__crtnew()") and #cmd("__crtfree()")
+      (@cms-crt)],
+  )
+] <cms-headers-tab>
+
+== The Call of CMS <cms-call>
+
+#idx("cms/call.h")
+#idx("call type")
+#idx("PLIST")
+#idx("EPLIST")
+#idx("EVALBLOK")
+CMS enters a #cmd("MODULE") with two registers. Register 1 points to the
+parameter list, the PLIST, and carries the call type in its high byte.
+Register 0 points to the extended parameter list, the EPLIST, for the call
+types that have one. The start-up code of the library makes #cmd("argc") and
+#cmd("argv") from them. The functions of #cmd("<cms/call.h>") give the lists
+themselves, for a program that must know how it was called, wants an argument
+as it was written, blanks included, or returns a value to REXX.
+
+Four of the five functions only read words that the start-up code saved at
+entry. The fifth, #cmd("cms_return()"), takes storage from CMS. The words are
+those of the entry that is active: a program that CMS enters a
+second time while it runs reads the words of the second entry, and those of
+the first again when the second has ended.
+
+The Programmer's Guide explains the lists with examples, and a program that
+calls itself in each way, and shows what it sees. This chapter is the
+reference for the names. See chapter 14, "Programs for CMS", of the
+_LIBC/370 Programmer's Guide_, section "The Call of CMS and the Value for
+REXX".
+
+=== The Call Types <cms-call-types>
+
+#idx("call type", "CMS_CALL_COMMAND")
+#idx("call type", "CMS_CALL_FUNCTION")
+#idx("call type", "CMS_CALL_TERMINAL")
+The call type is the high byte of register 1. The header names three values.
+
+#tab(caption: [The call types of #cmd("<cms/call.h>")])[
+  #table(columns: (2.0in, 0.6in, 1fr),
+    [Name], [Value], [The program was called],
+    [#cmd("CMS_CALL_COMMAND")], [1], [as a command with an EPLIST: by
+      #cmd("ADDRESS COMMAND") in a REXX EXEC, and by a program that passes
+      an EPLIST itself, as #cmd("system()") does],
+    [#cmd("CMS_CALL_FUNCTION")], [5], [as a function, or as a subroutine
+      with #cmd("CALL"), by a REXX program],
+    [#cmd("CMS_CALL_TERMINAL")], [11], [as a command typed at the terminal,
+      or issued by a REXX EXEC in its default environment],
+  )
+] <cms-call-types-tab>
+
+Other values exist, such as a subcommand and an older caller that passes a
+PLIST only. #cmd("cms_calltype()") returns them as they are, and
+#cmd("cms_eplist()") returns #cmd("NULL") for them.
+
+=== PLIST <cms-plist-type>
+
+#idx("PLIST")
+#idx("CMS_PLIST_END")
+#idx("parameter list", "CMS")
+```
+typedef char PLIST[8];
+#define CMS_PLIST_END(tok)  ((unsigned char)(tok)[0] == 0xFF)
+```
+
+One token of the parameter list: eight characters, in upper case, padded with
+blanks and cut to eight characters, not ended by a null character. The list is
+an array of tokens that ends with a token of eight X'FF'.
+#cmd("CMS_PLIST_END(tok)") is true for that token. For a command the tokens
+are the words of the command line, the name of the command first. For a
+function call the list holds one token, the name of the function.
+
+=== ADLEN <cms-adlen>
+
+#idx("ADLEN")
+#idx("CMS_ARGS_END")
+#idx("function call", "arguments")
+```
+typedef struct adlen {
+    const char  *data;
+    int         len;
+} ADLEN;
+#define CMS_ARGS_END(a)     ((a)->data == (const char *)-1)
+```
+
+One argument of a function call: the address of its bytes and their length.
+The argument is not ended by a null character, and keeps the case and the
+blanks that the caller gave it. An empty argument, #cmd("''") in REXX, has an
+address and a #cmd("len") of 0. The array of arguments ends with an element
+whose #cmd("data") is -1\; #cmd("CMS_ARGS_END(a)") tests an element for it,
+and takes a pointer to the element.
+
+An argument that the caller leaves out, as in #cmd("fn('a', , 'c')"), depends
+on the caller: an element with #cmd("data") #cmd("NULL") and #cmd("len") 0, or
+no element at all. The REXX of VM/370 Community Edition does the second.
+
+=== EPLIST <cms-eplist-type>
+
+#idx("EPLIST")
+#idx("extended parameter list")
+```
+typedef struct eplist {
+    const char  *command;       /* 00 the command name, up to 8 chars   */
+    const char  *begin;         /* 04 first byte of the argument text   */
+    const char  *end;           /* 08 the byte after the text           */
+    void        *ctx;           /* 0C the caller's own word             */
+    const ADLEN *args;          /* 10 CMS_CALL_FUNCTION: the arguments  */
+    EVALBLOK    **result;       /* 14 CMS_CALL_FUNCTION: A(the word the
+                                      EVALBLOK's address goes into)   */
+} EPLIST;
+```
+
+The extended parameter list has four words for a command and six for a
+function call, #cmd("CMS_CALL_FUNCTION"). A program must not read the last two
+for another call type.
+
+#tab(caption: [The fields of #cmd("EPLIST")])[
+  #table(columns: (0.9in, 0.5in, 1fr),
+    [Field], [Offset], [Meaning],
+    [#cmd("command")], [0], [the command name, where the caller wrote it. For
+      a command typed at the terminal this is the start of the line, so the
+      name ends at a blank or after eight characters. It is not padded and not
+      ended by a null character.],
+    [#cmd("begin")], [4], [the first byte of the text.],
+    [#cmd("end")], [8], [the byte after the text. The text is the bytes from
+      #cmd("begin") up to, but not including, #cmd("end"). It keeps the case in
+      which it was typed and is not ended by a null character. For a function
+      call the text is the name of the function.],
+    [#cmd("ctx")], [12], [a word of the caller's own, which the program leaves
+      alone. In every call measured for this book, as a command, as a function
+      and as a subroutine, it was 0.],
+    [#cmd("args")], [16], [function call only: the array of
+      #cmd("ADLEN") elements, one for each argument, ended by an element for
+      which #cmd("CMS_ARGS_END()") is true.],
+    [#cmd("result")], [20], [function call only: the address of the word in
+      which the address of the #cmd("EVALBLOK") of the value goes.
+      #cmd("cms_return()") stores it there.],
+  )
+] <cms-eplist-tab>
+
+=== EVALBLOK <cms-evalblok-type>
+
+#idx("EVALBLOK")
+#idx("return value", "to REXX")
+```
+typedef struct evalblok {
+    struct evalblok *next;      /* 00 reserved, 0                       */
+    int             size;       /* 04 length of the block, doublewords  */
+    int             len;        /* 08 length of the data, bytes         */
+    int             pad;        /* 0C reserved, 0                       */
+    char            data[];     /* 10 the value                         */
+} EVALBLOK;
+```
+
+The block in which a function gives its value to a REXX caller: 16 bytes of
+header, then the data. #cmd("size") counts the header and the data, rounded up
+to doublewords. A program does not build one: #cmd("cms_return()") does, and
+the REXX caller frees it with #cmd("DMSFRET") when it has the value. A block
+is therefore CMS free storage without the prefix of #cmd("malloc()"), and must
+not be passed to #cmd("free()").
+
+== cms\_calltype <cms-calltype>
+
+#idx("cms_calltype")
+=== Format
+
+```
+#include <cms/call.h>
+
+int cms_calltype(void);
+```
+
+=== Description
+
+#cmd("cms_calltype()") returns the call type with which CMS entered the
+program: the high byte of register 1, a value from 0 to 255.
+
+=== Returns
+
+The call type. It is one of the values of @cms-call-types-tab, or another
+value of the high byte.
+
+=== Notes
+
+- The function sets no #cmd("errno") and has no error return.
+- The call type says whether register 0 holds an EPLIST. #cmd("cms_eplist()")
+  makes that decision, and a program that reads the EPLIST through it need not
+  test the call type except to tell a function call from a command.
+
+=== Related
+
+@cms-isproc, @cms-eplist
+
+== cms\_plist <cms-plist>
+
+#idx("cms_plist")
+=== Format
+
+```
+#include <cms/call.h>
+
+const PLIST *cms_plist(void);
+```
+
+=== Description
+
+#cmd("cms_plist()") returns the parameter list as CMS passed it: register 1
+without its high byte. The list is an array of tokens that ends with a token
+for which #cmd("CMS_PLIST_END()") is true, as described with #cmd("PLIST")
+(@cms-plist-type).
+
+=== Returns
+
+The address of the first token. It is never #cmd("NULL").
+
+=== Notes
+
+- The function sets no #cmd("errno") and has no error return.
+- The tokens are upper case and at most eight characters. A program that wants
+  an argument as it was written reads it from the EPLIST (@cms-eplist).
+
+=== Related
+
+@cms-eplist
+
+== cms\_eplist <cms-eplist>
+
+#idx("cms_eplist")
+=== Format
+
+```
+#include <cms/call.h>
+
+const EPLIST *cms_eplist(void);
+```
+
+=== Description
+
+#cmd("cms_eplist()") returns the extended parameter list as CMS passed it:
+register 0 without its high byte. The caller of the program gives an EPLIST
+only for some call types. Only the three types of @cms-call-types-tab say that
+register 0 holds one, and for any other call type the function does not read
+it.
+
+=== Returns
+
+The address of the EPLIST (@cms-eplist-type) when the call type is
+#cmd("CMS_CALL_COMMAND"), #cmd("CMS_CALL_FUNCTION") or
+#cmd("CMS_CALL_TERMINAL")\; otherwise #cmd("NULL").
+
+=== Notes
+
+- The function sets no #cmd("errno") and has no error return.
+- A program tests the result for #cmd("NULL"), and reads the fields #cmd("args")
+  and #cmd("result") only when #cmd("cms_calltype()") returns
+  #cmd("CMS_CALL_FUNCTION").
+
+=== Related
+
+@cms-calltype, @cms-plist, @cms-return
+
+== cms\_isproc <cms-isproc>
+
+#idx("cms_isproc")
+#idx("subroutine", "called from REXX")
+=== Format
+
+```
+#include <cms/call.h>
+
+int cms_isproc(void);
+```
+
+=== Description
+
+#cmd("cms_isproc()") tells whether the program was called as a subroutine, with
+the #cmd("CALL") instruction of REXX, and not as a function. CMS sets the X'80'
+flag in the high byte of register 0 for a call as a subroutine. Both ways of
+calling arrive with the call type #cmd("CMS_CALL_FUNCTION"), and this flag
+tells them apart.
+
+=== Returns
+
+1 for a call as a subroutine\; 0 for a call as a function and for every other
+call type.
+
+=== Notes
+
+- The function sets no #cmd("errno") and has no error return.
+- A subroutine call does not need a value. #cmd("cms_return()") accepts one
+  in a call as a subroutine, as in a call as a function, and what the REXX
+  interpreter does with it is its own business.
+
+=== Related
+
+@cms-calltype, @cms-return
+
+== cms\_return <cms-return>
+
+#idx("cms_return")
+#idx("return value", "to REXX")
+=== Format
+
+```
+#include <cms/call.h>
+
+int cms_return(const void *data, size_t len);
+```
+
+=== Description
+
+#cmd("cms_return()") gives #var("len") bytes at #var("data") back to the REXX
+caller as the value of the function. It takes a block of 16
+bytes plus #var("len") bytes, rounded up to doublewords, from the free storage
+of CMS with #cmd("DMSFREE"), fills in the header of an
+#cmd("EVALBLOK") (@cms-evalblok-type) and the data, and stores the address of
+the block in the word that #cmd("result") of the EPLIST names. The data need not
+end with a null character. When #var("len") is zero, #var("data") may be
+#cmd("NULL").
+
+The value is what the caller sees when the program has returned. The return
+code of the program, the value that #cmd("main()") returns, is not the value
+of the function.
+
+A second call replaces the value of the first: the library takes the new
+block, gives the first block back and then stores the address of the new one. A call that
+fails leaves the value of an earlier call as it was.
+
+=== Returns
+
+0 when the value is stored\; -1 when it is not, with #cmd("errno") set.
+
+=== Errors
+
+#tab(caption: [The errors of #cmd("cms_return()")])[
+  #table(columns: (1.1in, 1fr),
+    [#cmd("errno")], [Cause],
+    [#cmd("EINVAL")], [The program was not called as a function: the call type
+      is not #cmd("CMS_CALL_FUNCTION"), as for a command typed at the
+      terminal or issued by an EXEC\; or the EPLIST has no word for the
+      result\; or #var("len") is more than 16777192 bytes, the most that
+      fits a block of 24 bits with its header.],
+    [#cmd("ENOMEM")], [CMS has no free storage for the block.],
+  )
+] <cms-return-errno-tab>
+
+=== Notes
+
+- The block is not a block of #cmd("malloc()"). The REXX caller frees it with
+  #cmd("DMSFRET") of its own size, so the program does not free it, and
+  does not keep its address beyond the return of the program.
+
+=== Example
+
+The Programmer's Guide, chapter 14, "Programs for CMS", section "The Call of
+CMS and the Value for REXX", has a complete program, #cmd("TCALL"), that
+reports how it was called and returns a value, and the EXEC that calls it as
+a command, a function and a subroutine, with the output of the runs.
+
+=== Related
+
+@cms-calltype, @cms-eplist, @cms-isproc
