@@ -117,11 +117,17 @@ The next read takes record #var("recno"). The next write of a stream opened
 #cmd("\"r+\"") or #cmd("\"w+\"") goes over that record, as a write after a read
 does: in an #cmd("F") file a line that is shorter is filled with blanks, and a
 longer one grows to the record length at most\; in a #cmd("V") file only a line
-of the length of the record is taken, and any other fails with #cmd("EOPNOTSUPP").
+as long as the line the stream reads from the record is taken (a text stream
+reads it without the blanks and NULs at its end), and any other fails with
+#cmd("EOPNOTSUPP").
 At the end of the file the write appends. A stream opened #cmd("\"a+\"") still
-writes at the end. On a stream that is only written, the next write replaces the
-record, a #cmd("V") record only by a line of its own length and with
-#cmd("EIO") otherwise, or appends.
+writes at the end. A stream that is only written, opened #cmd("\"w\"") or
+#cmd("\"a\""), writes at the record it is put at: the next write replaces it, or
+appends. For #cmd("\"a\"") this is the one case in which it does not write at the
+end\; #cmd("\"a+\"") does. A #cmd("V") record takes only a line as long as the
+line the stream reads from it (a text stream: without the blanks and NULs at its
+end), and is filled back to its stored length. A line of another length fails with
+#cmd("EIO") before anything is written, and the file is left as it was.
 
 The byte position of the stream is not known afterwards, see
 @cms-stdio-position.

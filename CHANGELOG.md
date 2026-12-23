@@ -140,8 +140,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   Community Edition guest, and the table of what CMS does not provide, which
   loses the row for these. Library Reference: a chapter for the seven functions of
   `<cms/stdio.h>` and "On CMS" notes in `fopen()`, `tmpfile()`, `tmpnam()`,
-  `fseek()` and `ftell()`. `fopen()` with `"a+"` of a file that does not exist
-  fails with `EIO` (#830); the Guide says so until that is fixed.
+  `fseek()` and `ftell()`.
 
 ## [2.29.2] - 2026-11-08
 

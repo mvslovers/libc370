@@ -320,15 +320,12 @@ plus sign for a stream that reads and writes\; the option #cmd("record"), as in
     [#cmd("w+")], [Erases the file and makes it again, as #cmd("w") does. What
       is written can be read back after #cmd("rewind()") or #cmd("fseek()"), and
       a write after a read goes over a record (@pg-cms-update).],
-    [#cmd("a+")], [Opens a file that exists. The stream is at the end of the
-      file. It reads where #cmd("fseek()") or #cmd("rewind()") has put it and
+    [#cmd("a+")], [Opens a file that exists, or makes it as #cmd("a") does.
+      The stream is at the end of the file. It reads where #cmd("fseek()") or
+      #cmd("rewind()") has put it and
       writes at the end only.],
   )
 ] <pg-cms-modes>
-
-#note[*A defect* (libc370\#830): #cmd("fopen()") with #cmd("a+") of a file that
-does not exist returns #cmd("NULL") with #cmd("errno") #cmd("EIO"), where
-#cmd("a") and #cmd("w+") make the file. Make the file with one of them first.]
 
 === Text and Binary Streams
 
@@ -426,7 +423,10 @@ replaces a record of a #cmd("V") file only by one of the same length
     [File], [What is taken],
     [#cmd("F")], [A line that is shorter than the record length is filled with
       blanks to it. A longer line goes in up to the record length.],
-    [#cmd("V")], [A line of the length of the record, and no other.],
+    [#cmd("V")], [A line as long as the line the stream reads from the record, and
+      no other. A text stream reads a record without the blanks and NULs at its
+      end, so these are not part of the line\; the record keeps its stored length,
+      and the blanks come back. On a binary stream the line is the whole record.],
   )
 ] <pg-cms-over-tab>
 
@@ -439,7 +439,8 @@ the file there is no record to go over, and the line is appended as a new record
 and writes over both. It then appends to the second with #cmd("a+"), and asks CMS
 with #cmd("STATE") whether the file of a #cmd("tmpfile()") is there while the
 stream is open and after #cmd("fclose()"): #cmd("TMP0001 TMP") is the first name
-#cmd("tmpnam()") gives, and #cmd("tmpfile()") takes it.
+#cmd("tmpnam()") and #cmd("tmpfile()") share one counter, and #cmd("TMP0001 TMP")
+is the first name of that counter.
 
 #fig(caption: [UPDATE, writing over records])[
   #code(read("../ex/pg-cms/update.c"), numbers: true)
@@ -606,9 +607,13 @@ a stream with a plus sign the next write goes over it, as @pg-cms-update describ
 and at the end of the file it appends. #cmd("cmsappend()") is
 #cmd("cmssetrec()") to the end, for a stream opened with #cmd("r+") or
 #cmd("w+") that is to append wherever it has read to. An #cmd("a+") stream writes
-at the end in any case. A stream that is only written writes at the record it is
-put at: it replaces it, a #cmd("V") record only by a line of its own length, with
-#cmd("EIO") otherwise, or appends.
+at the end in any case. A stream that is only written, opened with #cmd("w") or
+#cmd("a"), writes at the record it is put at: it replaces it, or appends. For
+#cmd("a") this is the one case in which it does not write at the end\; #cmd("a+")
+does. A #cmd("V") record takes only a line as long as the line the stream reads
+from it (the blanks and NULs at its end are not part of it on a text stream) and
+is filled back to its stored length. A line of another length fails with
+#cmd("EIO") before anything is written, and the file is left as it was.
 
 A move by record costs no read of the file.
 

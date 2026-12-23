@@ -69,7 +69,7 @@ int main(void)
     show("var data");
 
     /* a temporary file lives until it is closed; TMP0001 TMP is the first
-       name tmpnam() gives, and tmpfile() takes it */
+       name of the counter that tmpnam() and tmpfile() share */
     fp = tmpfile();
     fputs("scratch\n", fp);
     fflush(fp);

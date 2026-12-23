@@ -960,8 +960,10 @@ and with a #cmd("+"), and the option #cmd("record")\; the terminal takes
 there from version 3.1.0\; in 3.0.0 they fail with #cmd("EINVAL"). A write
 over a record of a file opened #cmd("\"r+\"") or #cmd("\"w+\"") takes, on an
 #cmd("F") file, a line up to the record length and, on a #cmd("V") file, a line of
-the length of the record\; any other line fails with #cmd("EOPNOTSUPP").
-#cmd("\"a+\"") needs a file that exists (libc370\#830). The failures set #cmd("errno")
+the line that the stream reads from the record (without the blanks and NULs at
+its end on a text stream, the whole record on a binary one)\; any other line fails
+with #cmd("EOPNOTSUPP"). #cmd("\"a+\"") makes the file when it is not there, as
+#cmd("\"a\"") does. The failures set #cmd("errno")
 (#cmd("ENOENT"), #cmd("EINVAL"), #cmd("ENAMETOOLONG"), #cmd("ENODEV"),
 #cmd("EROFS") and others), which they do not on MVS. The records of a file
 behind a stream are the subject of the chapter
@@ -1657,7 +1659,7 @@ written.
 === On CMS
 
 On CMS #cmd("tmpfile()") makes a file of the form #cmd("TMPnnnn TMP") on the
-disk A, with the name that #cmd("tmpnam()") gives, and opens it with
+disk A, with a name like the one #cmd("tmpnam()") gives, from the same counter, and opens it with
 #cmd("\"wb+\""). #cmd("fclose()") erases the file\; a file that nothing was
 written to does not exist and needs no erasing. CMS has no temporary file that
 goes away by itself. The function is there from version 3.1.0\; in 3.0.0 it
