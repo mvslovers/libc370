@@ -6,6 +6,9 @@
 #include <errno.h>
 #include <stddef.h>
 #include "src/internal/bsam.h"
+#ifdef __CMS__
+#include "src/cms/stdio/cmsio.h"
+#endif
 
 extern int  __fpopen(FILE *fp);
 
@@ -137,11 +140,16 @@ __fpswt(FILE *fp, int out)
 
 /* close the DCB and open the same DD again, reading or writing.
    0 done, -1 the reopen failed (errno set), 1 reopened but the CLOSE
-   could not write the last block (errno ENOSPC or EIO, #228) */
+   could not write the last block (errno ENOSPC or EIO, #228).
+   On CMS a file has no open to redo: the handle turns in place, FINIS
+   between (src/cms/stdio/@@cmsturn.c, #804). */
 __asm__("\n&FUNC    SETC 'redcb'");
 static int
 redcb(FILE *fp, int out)
 {
+#ifdef __CMS__
+    return __cmsturn(fp, out);
+#else
     int     lost = 0;
     int     rc;
 
@@ -165,6 +173,7 @@ redcb(FILE *fp, int out)
         return 1;
     }
     return 0;
+#endif
 }
 
 /* read forward from the start to pos - or to the end for POSEND */
@@ -172,6 +181,15 @@ __asm__("\n&FUNC    SETC 'skipto'");
 static void
 skipto(FILE *fp, long pos)
 {
+#ifdef __CMS__
+    /* put at a record by <cms/stdio.h> (#818): the bytes before it were
+       not counted, so there is nothing to read forward to; the handle
+       stays at its record (@@cmsturn.c) and the count stands */
+    if (fp->xflags & _FILE_XFLAG_RECPOS) {
+        fp->filepos = pos;
+        return;
+    }
+#endif
     fp->filepos = 0;
     if (fp->flags & _FILE_FLAG_POSEND) {
         while (__fgetc(fp) != EOF) ;
@@ -182,6 +200,28 @@ skipto(FILE *fp, long pos)
         if (__fgetc(fp) == EOF) break;
     }
 }
+
+#ifdef __CMS__
+/* The core sees every CMS file as RECFM=U (internals/cms-stdio.md); what a
+   record in place can take is the file's own format: an F record is filled
+   to its record length and may be written shorter or longer up to it, a V
+   record only at its length (#804). */
+__asm__("\n&FUNC    SETC 'cmsfixed'");
+static int
+cmsfixed(FILE *fp)
+{
+    return ((CMSIO *)fp->dcb)->recfm == 'F';
+}
+
+/* has the text record in buf, without its '\n', room for one more byte? */
+__asm__("\n&FUNC    SETC 'cmsroom'");
+static int
+cmsroom(FILE *fp)
+{
+    return cmsfixed(fp)
+        && (unsigned)(fp->endbuf - 1 - fp->buf) < ((CMSIO *)fp->dcb)->lrecl;
+}
+#endif
 
 /* __fpupc() - write c over the byte at the position (#189, slice 2).
  *
@@ -239,12 +279,28 @@ __fpupc(FILE *fp, int c)
             fp->filepos++;
             return 0;
         }
-        errno = EOPNOTSUPP;
-        return -1;
+#ifdef __CMS__
+        if (cmsroom(fp)) {
+            /* an F record of CMS has room up to its record length (the
+               core sees the line without its blanks): the line grows by
+               one and the '\n' moves on (#804) */
+            fp->endbuf++;
+            *(fp->endbuf - 1) = '\n';
+        }
+        else
+#endif
+        {
+            errno = EOPNOTSUPP;
+            return -1;
+        }
     }
 
     if (text && c == '\n') {
+#ifdef __CMS__
+        if (!cmsfixed(fp)) {
+#else
         if ((fp->recfm & _FILE_RECFM_TYPE) != _FILE_RECFM_F) {
+#endif
             errno = EOPNOTSUPP;
             return -1;
         }

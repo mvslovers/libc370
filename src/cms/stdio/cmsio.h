@@ -1,6 +1,6 @@
 #ifndef SRC_CMS_STDIO_CMSIO_H
 #define SRC_CMS_STDIO_CMSIO_H
-/* cmsio.h - internal: the CMS side of stdio (#792).
+/* cmsio.h - internal: the CMS side of stdio (#792, #804, #818).
 **
 ** stdio's core sees a CMS file as a stream of RECFM=U records and a
 ** handle: the "DCB" of FILE is a CMSIO here, and __aopen(), __aread(),
@@ -10,6 +10,7 @@
 */
 
 #include <stddef.h>
+#include <stdio.h>
 
 /* The FSCB, the parameter list of the file system commands (SVC 202).
    The first 8 bytes name the command; the macros FSREAD, FSWRITE and the
@@ -53,16 +54,31 @@ typedef struct fscb {
 #define CMS_CONOUT   1024   /* a record of the terminal output stream       */
 #define CMS_TERMLINE  130   /* what one WRTERM types                        */
 
-/* the handle that __aopen() returns */
+/* the handle that __aopen() returns.
+**
+** A file is active for reading or for writing from the first RDBUF or
+** WRBUF until FINIS, and a command of the other kind is refused meanwhile
+** (9): `active` says which, and __cmsfin() ends it before the other kind
+** is issued.  Every call names its record, so the position of a stream is
+** `next`.  A '+' stream whose handle reads (#804) writes over the record
+** it read last: `update` and `last`.  __cmspeek() (#818) reads the record
+** `next` into buf without taking it; __aread() hands it out next.
+*/
 typedef struct cmsio {
     FSCB            fscb;
     int             console;    /* 0 a file, 1 terminal input, 2 output     */
     int             binary;
     int             out;        /* opened for output                        */
-    int             active;     /* a read or write is done, FINIS owed      */
+    int             active;     /* 0, 'R' a read is active, 'W' a write     */
     char            recfm;      /* 'F' or 'V': the file's own               */
     unsigned        lrecl;
     unsigned        next;       /* the record number the next call takes    */
+    unsigned        nrec;       /* records in the file, as last seen        */
+    unsigned        last;       /* the record __aread() gave last, 0 none   */
+    int             lastlen;    /* its length as stored                     */
+    int             update;     /* __awrite() replaces `last` (#804)        */
+    unsigned        peek;       /* the record read ahead into buf, 0 none   */
+    int             peeklen;    /* its length as stored                     */
     unsigned char   *buf;       /* the record buffer                        */
     unsigned        bufsize;
 } CMSIO;
@@ -90,6 +106,9 @@ extern int  __cmsid(const char *name, CMSID *id);
 extern void __cmsfid(FSCB *cb, const CMSID *id, const char *fm);
 /* __cmscmd() - run a file system command on cb: R15 */
 extern int  __cmscmd(FSCB *cb, const char *cmd);
+/* __cmsfin() - FINIS when a read or a write of the file is active, so that
+   a command of the other kind is taken.  0, or R15 of the FINIS */
+extern int  __cmsfin(CMSIO *io);
 /* __fssvc() - SVC 202 with R1 = plist; R15 (src/cms/stdio/@@fssvc.asm) */
 extern int  __fssvc(void *plist);
 /* __wrterm() - one line to the terminal, TYPLIN EDIT=YES; R15
@@ -103,5 +122,27 @@ extern int  __rdterm(char *buf, int *len);
 extern int  __cmsstate(FSCB *cb, unsigned *nrec, int *lrecl);
 /* the errno of a failed command */
 extern int  __cmserr(int rc);
+
+/* the records of a file behind a stream (#804, #818; src/cms/stdio/@@cmsrec.c) */
+/* __cmsfile() - the handle of a stream on a file; NULL with errno EBADF
+   for a stream that is not open, ESPIPE for the terminal */
+extern CMSIO *__cmsfile(FILE *fp);
+/* __cmstrim() - the length a text stream gives a record of n bytes in
+   buf: without the blanks and NULs at its end; a binary stream all of it */
+extern int  __cmstrim(const CMSIO *io, int n);
+/* __cmspeek() - the record `next` into buf, for __aread() to hand out:
+   0 and its stored length in *len; -1 past the last record; 8 on an
+   error */
+extern int  __cmspeek(CMSIO *io, int *len);
+/* __cmsnrec() - the records of the file, STATE: 0 and the count (0 for a
+   file that is not there yet), or -1 with errno */
+extern int  __cmsnrec(CMSIO *io, unsigned *nrec);
+/* __cmsgoto() - put the stream at record recno: what is pending is
+   written first, a handle that writes turns to reading.  0 or -1 */
+extern int  __cmsgoto(FILE *fp, CMSIO *io, unsigned recno);
+/* __cmsturn() - the CMS side of the turn of a '+' stream (#804,
+   src/cms/stdio/@@cmsturn.c): FINIS, and the handle reads (out 0) or
+   writes (out 1).  0; 1 with errno EIO when the FINIS failed; -1 EBADF */
+extern int  __cmsturn(FILE *fp, int out);
 
 #endif /* SRC_CMS_STDIO_CMSIO_H */

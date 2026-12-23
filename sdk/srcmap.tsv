@@ -843,6 +843,16 @@ src/cms/stdio/cmsio.h	src/cms/stdio/cmsio.h	area-local private header, new in 3.
 src/cms/stdio/@@rdterm.c	src/cms/stdio/@@rdterm.c	new in 3.0.0 (#792): __rdterm(): one line from the stack or the terminal, WAITRD with EDIT=NO
 src/cms/stdio/@@wrterm.c	src/cms/stdio/@@wrterm.c	new in 3.0.0 (#792): __wrterm(): one line to the terminal, TYPLIN with EDIT=YES
 src/cms/stdio/@@cmsid.c	src/cms/stdio/@@cmsid.c	new in 3.0.0 (#792): a CMS file name as fopen() takes it: fn ft [fm [F|V [lrecl]]], CONSOLE
+src/cms/stdio/@@cmsturn.c	src/cms/stdio/@@cmsturn.c	new in 3.1.0 (#804): __cmsturn(): the CMS side of the turn of a '+' stream, FINIS and the handle reads or writes
+src/cms/stdio/@@cmsrec.c	src/cms/stdio/@@cmsrec.c	new in 3.1.0 (#804, #818): the handle of a stream on a file, the trim of a text record, one record read ahead, the record count, the move to a record
+src/cms/stdio/tmpfile.c	src/cms/stdio/tmpfile.c	new in 3.1.0 (#804): tmpfile() on CMS, "wb+" on the name tmpnam() gives and erased at fclose()
+src/cms/stdio/cmsrecno.c	src/cms/stdio/cmsrecno.c	new in 3.1.0 (#818): cmsrecno() of <cms/stdio.h>, the record a stream is at
+src/cms/stdio/cmssetrec.c	src/cms/stdio/cmssetrec.c	new in 3.1.0 (#818): cmssetrec() of <cms/stdio.h>, put a stream at a record
+src/cms/stdio/cmsrecs.c	src/cms/stdio/cmsrecs.c	new in 3.1.0 (#818): cmsrecs() of <cms/stdio.h>, the records of a stream's file
+src/cms/stdio/cmsfilelen.c	src/cms/stdio/cmsfilelen.c	new in 3.1.0 (#818): cmsfilelen() of <cms/stdio.h>, the length of a stream's file in bytes
+src/cms/stdio/cmsateof.c	src/cms/stdio/cmsateof.c	new in 3.1.0 (#818): cmsateof() of <cms/stdio.h>, whether the next read returns end of file
+src/cms/stdio/cmsnextlen.c	src/cms/stdio/cmsnextlen.c	new in 3.1.0 (#818): cmsnextlen() of <cms/stdio.h>, the length of what the next line read returns
+src/cms/stdio/cmsappend.c	src/cms/stdio/cmsappend.c	new in 3.1.0 (#818): cmsappend() of <cms/stdio.h>, put a stream at the end of its file
 src/cms/stdio/@@cmscmd.c	src/cms/stdio/@@cmscmd.c	new in 3.0.0 (#792): the file system commands as stdio uses them: command, file id, STATE, errno of a return code
 src/cms/stdio/@@aopen.c	src/cms/stdio/@@aopen.c	new in 3.0.0 (#792): __aopen() of the CMS layer: STATE, ERASE for "w", the handle; the terminal
 src/cms/stdio/@@aread.c	src/cms/stdio/@@aread.c	new in 3.0.0 (#792): __aread() of the CMS layer: RDBUF by record number, blanks off a text record; a line of the stack or the keyboard
@@ -851,8 +861,7 @@ src/cms/stdio/@@aclose.c	src/cms/stdio/@@aclose.c	new in 3.0.0 (#792): __aclose(
 src/cms/stdio/@@fpopen.c	src/cms/stdio/@@fpopen.c	new in 3.0.0 (#792): __fpopen() of the CMS layer: the stream of a file or the terminal
 src/cms/stdio/@@fpopn.c	src/cms/stdio/@@fpopn.c	new in 3.0.0 (#792): __fpopn() of the CMS layer: the name, the mode, the FILE
 src/cms/stdio/fopen.c	src/cms/stdio/fopen.c	new in 3.0.0 (#792): fopen() of the CMS layer
-src/cms/stdio/@@fpswt.c	src/cms/stdio/@@fpswt.c	new in 3.0.0 (#792): __fpswt() and __fpupc() of the CMS layer: no "+" streams in 3.0.0
-src/cms/stdio/@@fpfree.c	src/cms/stdio/@@fpfree.c	new in 3.0.0 (#792): __fpfree() of the CMS layer: no DD to free
+src/cms/stdio/@@fpfree.c	src/cms/stdio/@@fpfree.c	new in 3.0.0 (#792): __fpfree() of the CMS layer: no DD to free; since 3.1.0 (#804) it erases the file of tmpfile()
 src/cms/stdio/@@flock.c	src/cms/stdio/@@flock.c	new in 3.0.0 (#792): __flock() of the CMS layer: one task, no lock
 src/cms/stdio/@@stdlz.c	src/cms/stdio/@@stdlz.c	new in 3.0.0 (#792): __stdlz() of the CMS layer: the standard streams are the terminal
 src/cms/stdio/tmpnam.c	src/cms/stdio/tmpnam.c	new in 3.0.0 (#792): tmpnam() of the CMS layer: TMPnnnn TMP

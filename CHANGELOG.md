@@ -7,6 +7,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Added
+- **CMS stdio: the update modes `r+`, `w+` and `a+`, the `,record` option and
+  `tmpfile()` (#804).** A stream opened with a `+` reads and writes the same
+  CMS file. CMS has a file active for reading or for writing until `FINIS`,
+  and every read and write names its record, so the library turns a stream
+  round with a `FINIS` where the MVS library closes and reopens the DCB; the
+  position is kept. A write over a record the stream read goes in place: in
+  an F file a shorter line is filled with blanks and a longer one grows up
+  to the record length, in a V file only a line of the same length is taken,
+  since CMS replaces a V record by no other length (`EOPNOTSUPP` otherwise,
+  the characters before it written); at the end of the file the write
+  appends. `a+` starts at the end, reads anywhere and writes at the end.
+  `,record` reads and writes a record at a time, a text record without the
+  blanks at its end; a record longer than the stream's longest is `EINVAL`.
+  `tmpfile()` opens `TMPnnnn TMP` on the disk A with `wb+` and erases it at
+  `fclose()`. The terminal takes `r`, `w` and `a` only, as before. The
+  measurements and the model are in `internals/cms-stdio.md`.
+- **CMS stdio: `<cms/stdio.h>`, the records of a file behind a stream
+  (#818).** Seven functions for a stream `fopen()` opened on a CMS file,
+  installed for the CMS target only: `cmsrecno()`, the record the next read
+  or write takes; `cmssetrec()`, put the stream at a record (the next write
+  of a `r+` or `w+` stream goes over it, at the end it appends); `cmsrecs()`,
+  the records in the file; `cmsfilelen()`, its length in bytes as stored (a
+  V file is read for it); `cmsateof()`, whether the next read returns end of
+  file, before the read; `cmsnextlen()`, the length of what the next line
+  read returns, the record read ahead and kept; `cmsappend()`, the stream at
+  the end for appending. A move by record costs no read of the file. The
+  byte position of `ftell()` is not known after one: `ftell()` answers -1
+  with `ESPIPE`, `fseek()` with `SEEK_SET` or `SEEK_END` counts from the start
+  of the file again, `SEEK_CUR` moves from where the stream is; a `,record`
+  stream's position is its record. `test/cms/update` and `test/cms/records`
+  pin both on a VM/370 Community Edition guest.
 - **LIBC/370 builds for VM/370 CMS: the CMS target of 3.0.0 (#790 to #795).**
   `cc370 -mcms` programs link against `cms/lib/libc.a` and run on CMS as a
   `MODULE`. The target is made of four parts, described below, and a test suite

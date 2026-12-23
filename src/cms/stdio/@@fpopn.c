@@ -1,9 +1,11 @@
 /* @@FPOPN.C - fopen()'s core on CMS (#792)
 **
 ** The name is "fn ft [fm [F|V [lrecl]]]" or "CONSOLE" (src/cms/stdio/
-** @@cmsid.c).  The mode is the ISO one, "r", "w", "a" with "b"; the
-** forms with "+" and the record mode of the MVS library are not on CMS in
-** 3.0.0 and fail with EINVAL.
+** @@cmsid.c).  The mode is the ISO one, "r", "w", "a" with "b" and "+",
+** and the record mode of the MVS library (",record"), all on a file
+** (#804); the terminal takes "r", "w" and "a" only, since a line in or out
+** has no record to be at and no direction to turn, and fails with EINVAL
+** for the others.
 **
 ** tsoname and dsalloc are the handlers of the MVS fopen() for names this
 ** system does not have; they are NULL here, and not used.
@@ -84,15 +86,14 @@ __fpopn(const char *fn, const char *mode,
         errno = EINVAL;
         goto quit;
     }
-    if ((fp->flags & _FILE_FLAG_RECORD)
-        || ((fp->flags & _FILE_FLAG_READ) && (fp->flags & _FILE_FLAG_WRITE))) {
-        errno = EINVAL;
-        goto quit;
-    }
-
     e = __cmsid(fn, &id);
     if (e) {
         errno = e;
+        goto quit;
+    }
+    if (id.console && ((fp->flags & _FILE_FLAG_RECORD)
+        || ((fp->flags & _FILE_FLAG_READ) && (fp->flags & _FILE_FLAG_WRITE)))) {
+        errno = EINVAL;
         goto quit;
     }
     canon(fp->dataset, &id);
@@ -102,6 +103,14 @@ __fpopn(const char *fn, const char *mode,
     }
 
     err = __fpopen(fp);
+
+    if (!err && (fp->flags & _FILE_FLAG_POSEND)) {
+        /* "a+" is at the end of what is there (#804): count it now, while
+           nothing is pending, as the MVS fopen() does - read to the end,
+           then turn to writing.  Counting later would flush a half-written
+           line first and split it. */
+        if (__fpswt(fp, 0) || __fpswt(fp, 1)) err = 1;
+    }
 
 quit:
     if (err) {

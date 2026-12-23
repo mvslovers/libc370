@@ -1,6 +1,6 @@
 # test/cms: the CMS programs on a VM/370 guest
 
-Eleven small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
+Thirteen small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
 (`<sysroot>/cms/include` and `cms/lib/libc.a`), run on a throwaway VM/370 Community Edition
 guest, and their console output compared with the files in `fixtures/`. They are started by
 hand; mbt does not run them.
@@ -42,6 +42,8 @@ colliding with CMS commands), and the commands in `NAME.cmds` run it.
 | `time` | `!clock`, `ttime` | a fixed instant through `gmtime` and `strftime`; the `utc` and `local` lines must be within five minutes after the guest's `CP QUERY TIME`; zone offset 0 (the guest is on GMT); `mktime(localtime(t)) == t` |
 | `system` | `tsystem` | `system(NULL)`, `QUERY SEARCH`, an unknown command, a failing command, a bad option, an option in parentheses (`(FNAME)`): the return code is what CMS returns; lower case and blanks; an empty string (`EINVAL`); `CP MSG` keeps the case of its text; 100 words go to CMS, 101 give -1 and `E2BIG` |
 | `env` | `tenv` | `putenv`, `getenv`, `setenv` with and without rewrite, `unsetenv`, an empty value; `TZ=2:30` and `TZ=-5` move `localtime()` |
+| `update` | `tupdate`, `listfile` | the modes with a `+` (#804): `r+` writes over the record it read, in an `F` file shorter or longer up to the record length, in a `V` file at the same length only (`EOPNOTSUPP` otherwise), and appends at the end; `w+` and `a+` read back what they wrote, `a+` starts at the end; `tmpfile()` is read back and leaves no file; `,record` reads and writes whole records, a text record without its blanks, a record over the record length is `EINVAL`; `r+` and `,record` on `CONSOLE` are `EINVAL`; the files left behind |
+| `records` | `trecords`, `listfile` | the record functions of `<cms/stdio.h>` (#818) on a `V` file of records of 1, 10, 3, 7 and 20 characters and on an `F 10` file: the record a stream is at while writing, reading and partly reading, the record count and the byte length, the length of the next line before it is read, end of file before the read, moving to a record and to the end, writing over a record after a move, a stream open for writing only, a `,record` stream, `ftell()` refusing after a move and counting again after `fseek()` from the start; the terminal and a null stream |
 
 ## NAME.cmds and the fixtures
 
@@ -61,8 +63,8 @@ The normaliser has a host test that needs no guest: `python3 test/cms/test_norma
 ## Decisions the fixtures hold
 
 Where the CMS layer of 3.0.0 had a choice to make, the fixture holds the choice, and a
-difference means the layer or the fixture is wrong. All eleven programs match them on the
-layer of #790 to #793.
+difference means the layer or the fixture is wrong. All thirteen programs match them on the
+layer of #790 to #793, #804 and #818.
 
 - `args`: a typed command takes its arguments from the EPLIST text, so the case is kept; the
   command name keeps the case it was typed or written in. `(` and `)` are tokens of their

@@ -14,8 +14,9 @@ migration script will read it, so a mapping is written down exactly once.
 
 The systems column says which build targets install the header: "mvs cms" for
 the ISO and portable ones, "mvs" for what is MVS's (mvs/, ibm/, the socket
-headers, unistd.h), "-" for a row that has no header of its own.  ships()
-below is the rule mklibc.py installs by; check fails when a row says otherwise.
+headers, unistd.h), "cms" for what is CMS's (cms/, #818), "-" for a row that
+has no header of its own.  ships() below is the rule mklibc.py installs by;
+check fails when a row says otherwise.
 
 Usage:  python3 sdk/headermap.py render   # rewrite the tables in the design doc
         python3 sdk/headermap.py check    # doc in sync, every include/*.h mapped,
@@ -33,6 +34,7 @@ KEYWORDS = ("internal", "split", "removed")
 # headers added after 2.0.0: not 1.x headers, so no row in the 1.x map
 # above, but known here so the check below does not call them stray
 NEW = {"inttypes.h": "#314", "sys/_cc370.h": "#315", "stdbool.h": "#336", "iso646.h": "#336",
+       "cms/stdio.h": "#818",
        "dynit.h": "#52"}
 BEGIN, END = "<!-- headermap:begin -->", "<!-- headermap:end -->"
 
@@ -40,18 +42,21 @@ BEGIN, END = "<!-- headermap:begin -->", "<!-- headermap:end -->"
 # system's own interfaces, the socket and dynamic-allocation headers belong to
 # services CMS 3.0.0 does not have, and unistd.h declares sleep() and usleep(),
 # which wait on an MVS ECB and STIMER.  Everything else, the ISO headers and
-# the portable ones (ext/, s370/, sys/_cc370.h), goes to both.
+# the portable ones (ext/, s370/, sys/_cc370.h), goes to both.  cms/ is
+# CMS's own (#818) and is not installed for MVS.
 MVS_ONLY_DIRS = ("mvs", "ibm")
 MVS_ONLY = {"arpa/inet.h", "netinet/in.h", "netdb.h", "sys/socket.h",
             "sys/select.h", "dynit.h", "unistd.h"}
-SYSTEMS = ("mvs cms", "mvs", "-")
+CMS_ONLY_DIRS = ("cms",)
+SYSTEMS = ("mvs cms", "mvs", "cms", "-")
 
 
 def ships(header, target):
     """Does the target install this header (a path under include/)?"""
+    top = header.split("/")[0]
     if target == "mvs":
-        return True
-    return header.split("/")[0] not in MVS_ONLY_DIRS and header not in MVS_ONLY
+        return top not in CMS_ONLY_DIRS
+    return top not in MVS_ONLY_DIRS and header not in MVS_ONLY
 
 
 def load():
@@ -167,6 +172,8 @@ def cmd_check():
         t = r["target"]
         if t in KEYWORDS:
             want = "-"
+        elif not ships(t, "mvs"):
+            want = "cms"
         else:
             want = "mvs cms" if ships(t, "cms") else "mvs"
         if r["systems"] != want:
