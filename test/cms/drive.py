@@ -26,6 +26,9 @@ NAME.cmds, one guest command per line:
                           deck, a TXTLIB) become the file FN FT A, by READCARD
     !type TEXT            (after a command) a line typed at the terminal while the program waits
     !clock                run CP QUERY TIME, remember the time (for "utc" and "local" lines)
+    !origin HEX           (first line) the program is a MODULE loaded at HEX, a TEXT deck with LOAD
+                          ( ORIGIN HEX and GENMOD, over LIBC TXTLIB and CC370RT TXTLIB: a caller whose
+                          callee is a MODULE of the library must not share the callee's address
     !resident             (first line) the program is not a MODULE but a TEXT deck loaded into the
                           resident library with RESLIB LOAD, over LIBC TXTLIB and CC370RT TXTLIB
                           (run.sh makes both): CMS calls it by name
@@ -184,6 +187,8 @@ def read_cmds(path):
             steps.append(("clock",))
         elif line.strip() == "!resident":
             steps.append(("resident",))
+        elif line.startswith("!origin "):
+            steps.append(("origin", line.split()[1]))
         elif line.startswith("!type "):
             steps[-1] = steps[-1] + (line[len("!type "):],)
         else:
@@ -195,22 +200,51 @@ def setup(name):
     Guest(name).g.setup()
 
 
-def load_resident(g, test, tag, build):
-    """BUILD/NAME.text, BUILD/libc.txtlib and BUILD/cc370rt.txtlib (run.sh) to the guest; the
-    program becomes the resident routine T<NAME>, with what it needs from the library and the
-    compiler's run-time resolved at load time."""
-    for fn, ft, path in ((test.upper(), "TEXT", os.path.join(build, test + ".text")),
+def read_text_and_libs(g, test, build, fn):
+    """BUILD/NAME.text, BUILD/libc.txtlib and BUILD/cc370rt.txtlib (run.sh) to the guest's
+    disks as TEXT (named FN) and TXTLIB files, and GLOBAL TXTLIB for the loader."""
+    for fn_, ft, path in ((fn, "TEXT", os.path.join(build, test + ".text")),
                          ("LIBC", "TXTLIB", os.path.join(build, "libc.txtlib")),
                          ("CC370RT", "TXTLIB", os.path.join(build, "cc370rt.txtlib"))):
         with open(path, "rb") as f:
             send(g.g, f.read())
-        text = g.cms("readcard %s %s a ( replace" % (fn, ft), 300)
+        text = g.cms("readcard %s %s a ( replace" % (fn_, ft), 300)
         if "ERROR: timed out" in text:
-            sys.exit("FAIL %s: READCARD %s %s: %s" % (test, fn, ft, text))
+            sys.exit("FAIL %s: READCARD %s %s: %s" % (test, fn_, ft, text))
     g.cms("global txtlib libc cc370rt", 30)
+
+
+def load_origin(g, test, tag, build, origin):
+    """The program as a MODULE loaded at ORIGIN (hex, the CMS LOAD option): a caller
+    whose callee is a MODULE of this library must not share the callee's address
+    (internals/cms-target.md, "What does not work")."""
+    read_text_and_libs(g, test, build, tag)
+    out = g.cms("load %s ( clear origin %s" % (tag, origin), 120)
+    if "UNDEFINED" in out or "ERROR: timed out" in out or not re.search(r"^Ready;", out, re.M):
+        sys.exit("FAIL %s: LOAD ORIGIN %s: %s" % (test, origin, out))
+    out = g.cms("genmod %s" % tag, 120)
+    if "ERROR: timed out" in out or not re.search(r"^Ready;", out, re.M):
+        sys.exit("FAIL %s: GENMOD: %s" % (test, out))
+
+
+def load_resident(g, test, tag, build):
+    """BUILD/NAME.text, BUILD/libc.txtlib and BUILD/cc370rt.txtlib (run.sh) to the guest; the
+    program becomes the resident routine T<NAME>, with what it needs from the library and the
+    compiler's run-time resolved at load time."""
+    read_text_and_libs(g, test, build, test.upper())
     out = g.cms("reslib load %s ( name %s" % (test, tag), 120)
     if "UNDEFINED" in out or "ERROR: timed out" in out or not re.search(r"^Ready;", out, re.M):
         sys.exit("FAIL %s: RESLIB LOAD: %s" % (test, out))
+
+
+def put_file(g, test, step):
+    """A !file block: its cards to the reader, READCARD as an F 80 file. An empty reader
+    is a failure: the file is not on the disk, and the program would find nothing."""
+    _, fn, ft, body = step
+    send(g.g, cards(body))
+    text = g.cms("readcard %s %s a" % (fn, ft), 60)
+    if "ERROR: timed out" in text or "READER EMPTY" in text:
+        sys.exit("FAIL %s: READCARD %s %s: %s" % (test, fn, ft, text))
 
 
 def run(name, test, build, update):
@@ -225,6 +259,16 @@ def run(name, test, build, update):
     if steps and steps[0] == ("resident",):
         steps = steps[1:]
         load_resident(g, test, tag, build)
+    elif steps and steps[0][0] == "origin":
+        origin = steps[0][1]
+        steps = steps[1:]
+        # the !file blocks go to the reader before the TXTLIBs: after the libraries
+        # are read, the reader takes no more card decks (measured on VM/370 CE, #844)
+        for step in steps:
+            if step[0] == "file":
+                put_file(g, test, step)
+        steps = [step for step in steps if step[0] != "file"]
+        load_origin(g, test, tag, build, origin)
     else:
         send(g.g, deck_of_vmarc(tag, vmarc))
         out = g.cms("erase %s module a" % tag, 30) + g.cms("disk load", 120)
@@ -238,11 +282,7 @@ def run(name, test, build, update):
     timestamps = []
     for step in steps:
         if step[0] == "file":
-            _, fn, ft, body = step
-            send(g.g, cards(body))
-            text = g.cms("readcard %s %s a" % (fn, ft), 60)
-            if "ERROR: timed out" in text:
-                sys.exit("FAIL %s: READCARD %s %s: %s" % (test, fn, ft, text))
+            put_file(g, test, step)
             continue
         if step[0] == "deck":
             _, fn, ft, path = step

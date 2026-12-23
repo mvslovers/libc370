@@ -888,6 +888,7 @@ src/cms/stdlib/system.c	src/cms/stdlib/system.c	new in 3.0.0 (#793): system() of
 src/internal/cmstz.h	src/internal/cmstz.h	area-local private header, new in 3.0.0 (#793): __diag0() and __cmstz()
 src/cms/crt/@@cmsfrm.asm	src/cms/crt/@@cmsfrm.asm	new in 3.1.0 (#817): A(PARMLIST) of the active entry's first frame, for <cms/call.h>
 src/cms/call/cmscall.c	src/cms/call/cmscall.c	new in 3.1.0 (#817): cms_calltype(), cms_plist(), cms_eplist(), cms_isproc(), cms_return() of <cms/call.h>
+src/cms/call/cmsfunc.c	src/cms/call/cmsfunc.c	new in 3.1.0 (#844): cms_function() and cms_subroutine() of <cms/call.h>
 src/cms/storage/@@dmsfre.asm	src/cms/storage/@@dmsfre.asm	new in 3.1.0 (#817): DMSFREE TYPE=USER without the malloc() prefix, for a block another program frees (the EVALBLOK)
 src/cms/storage/@@dmsfrt.asm	src/cms/storage/@@dmsfrt.asm	new in 3.1.0 (#817): DMSFRET of a __dmsfre() block
 src/cms/nucon/@@nucinf.asm	src/cms/nucon/@@nucinf.asm	new in 3.1.0 (#846): __nuclen() and __nucxfl(), the length of NUCON and the offset of EXECFLAG, taken from the NUCON macro

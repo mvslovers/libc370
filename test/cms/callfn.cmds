@@ -1,0 +1,17 @@
+# callfn: cms_function() and cms_subroutine() from C, with a REXX EXEC, a MODULE and names neither knows
+!origin 30000
+!file FNCALLEE EXEC
+/* FNCALLEE: a value when it is called as a function; with the second
+   argument seven, its EXIT expression 7, which a function call gives back */
+say 'FNCALLEE got' arg() 'arguments'
+if arg(2) = 'seven' then exit 7
+return 'first='arg(1)' second='arg(2)
+!end
+!file FNCALLX EXEC
+/* FNCALLX: runs the program as a command, so REXX is active for its calls */
+tcallfn
+say 'FNCALLX: tcallfn returned' rc
+return 0
+!end
+tcallfn
+fncallx

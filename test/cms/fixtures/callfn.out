@@ -1,0 +1,35 @@
+> tcallfn
+FNCALLEE got 1 arguments
+fncallee: rc=0 len=23 value="first=Two Words second="
+FNCALLEE got 2 arguments
+fncallee: rc=0 len=1 value="7"
+FNCALLEE got 2 arguments
+subroutine: rc=0
+nosuchexec: rc=-3 value=NULL
+subroutine nosuchexec: rc=-3
+MNT191  191  A    R/W
+CMSDSK  190  S    R/O
+MNT19C  19C  T    R/W
+MNT29D  19D  U/S  R/O
+MNT19E  19E  Y/S  R/O
+query search: rc=0 len=0 value=""
+blank name: rc=-1 errno=22
+Ready;
+> fncallx
+FNCALLEE got 1 arguments
+fncallee: rc=0 len=23 value="first=Two Words second="
+FNCALLEE got 2 arguments
+fncallee: rc=0 len=1 value="7"
+FNCALLEE got 2 arguments
+subroutine: rc=0
+nosuchexec: rc=-3 value=NULL
+subroutine nosuchexec: rc=-3
+MNT191  191  A    R/W
+CMSDSK  190  S    R/O
+MNT19C  19C  T    R/W
+MNT29D  19D  U/S  R/O
+MNT19E  19E  Y/S  R/O
+query search: rc=0 len=0 value=""
+blank name: rc=-1 errno=22
+FNCALLX: tcallfn returned 0
+Ready;

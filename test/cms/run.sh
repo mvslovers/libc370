@@ -29,7 +29,7 @@
 #
 # The programs are started by hand; mbt does not run this suite.
 
-PROGRAMS="hello fileio rc args console disk files malloc time system env update records spill reenter crtenv stack txtlib call callval nucon conwait"
+PROGRAMS="hello fileio rc args console disk files malloc time system env update records spill reenter crtenv stack txtlib call callval nucon conwait callfn callmem"
 
 HERE=$(cd "$(dirname "$0")" && pwd) || exit 2
 ROOT=$(cd "$HERE/../.." && pwd) || exit 2
@@ -58,7 +58,7 @@ down() {
 trap 'down; exit 130' INT TERM
 trap down EXIT
 
-# the libraries a program linked on the guest (!resident, !deck) resolves against: the
+# the libraries a program linked on the guest (!resident, !origin, !deck) resolves against: the
 # installed libc.txtlib as it is, and the compiler's run-time archive as a TXTLIB of its
 # own (drive.py txtlib), because its members are not in libc.txtlib
 txtlibs() {
@@ -83,10 +83,11 @@ for p in $PROGRAMS; do
     inc=
     [ -n "$CMS_INCLUDE" ] && inc="-nostdinc -I$CMS_INCLUDE"
     out="$BUILD/t$p"
-    resident=; deck=
+    resident=; deck=; origin=
     grep -q '^!resident' "$HERE/$p.cmds" && resident=1
     grep -q '^!deck' "$HERE/$p.cmds" && deck=1
-    if [ -n "$resident" ] || [ -n "$deck" ]; then
+    grep -q '^!origin' "$HERE/$p.cmds" && origin=1
+    if [ -n "$resident" ] || [ -n "$deck" ] || [ -n "$origin" ]; then
         # a TEXT deck, with the TXTLIBs for the guest's loader to resolve against (drive.py)
         rm -f "$BUILD/$p.text"
         # shellcheck disable=SC2086
@@ -101,7 +102,7 @@ for p in $PROGRAMS; do
             continue
         fi
     fi
-    if [ -z "$resident" ]; then
+    if [ -z "$resident" ] && [ -z "$origin" ]; then
         rm -f "$out" "$out.vmarc"
         # shellcheck disable=SC2086
         if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$out" "$HERE/$p.c" -Wl,-vmarc $CMS_LDFLAGS; then

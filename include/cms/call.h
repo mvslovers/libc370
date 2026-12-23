@@ -46,7 +46,9 @@ typedef char PLIST[8];
    with an element whose data is -1 (CMS_ARGS_END).  An empty argument ('')
    has an address and len 0.  An omitted one (fn('a', , 'c')) depends on the
    caller: an element with data NULL and len 0, or left out of the list, as
-   the REXX of VM/370 Community Edition does. */
+   the REXX of VM/370 Community Edition does.  An empty argument of a call
+   made by cms_function() reaches the EXEC as an omitted one (REXX arg()
+   counts it out; measured), with an empty value. */
 typedef struct adlen {
     const char  *data;
     int         len;
@@ -107,5 +109,30 @@ int cms_isproc(void)                                        asm("@@CMSPRC");
    no result word), or len does not fit a 24-bit block; ENOMEM when CMS
    has not the storage. */
 int cms_return(const void *data, size_t len)                asm("@@CMSRET");
+
+/* call a REXX EXEC, or an external function (a MODULE), the way REXX does
+   (#844): SVC 202 with call type X'05' and the name; when CMS gives -3 and
+   the name is an EXEC on the search order, the call is made again with the
+   command EXEC in front of the name, as REXX makes it.  The arguments are the
+   ADLEN list (argc elements; data and len of each, an empty one has len 0).
+   The value the callee returns comes back in a malloc() block with a NUL
+   behind it, *value, and its length in *len; free() it.  The function gives
+   the callee's return code: R15 of a MODULE; for an EXEC, the code of the
+   interpreter, 0 when the EXEC ran.  The value of an EXEC is its EXIT or
+   RETURN expression, so the value is what the EXEC returns, and a MODULE's
+   value is what it gives to cms_return().  -3 when the name is neither a
+   MODULE nor an EXEC (*value is NULL then).  -1, with errno: EINVAL for an
+   empty name, a negative argc or a NULL value or len; E2BIG for a name of
+   more words than the PLIST takes; ENOMEM when there is no storage; EIO when
+   CMS does not free its value block.  The value block CMS made is given back
+   before the call returns.  A callee that returns nothing gives an empty
+   value. */
+int cms_function(const char *name, const ADLEN *args, int argc,
+                 char **value, size_t *len)                 asm("@@CMSFNC");
+
+/* the same call as a subroutine (REXX CALL): the X'80' flag of R0, so the
+   callee expects no value.  Returns what cms_function() returns; a value the
+   callee gave is discarded, the EXEC's EXIT expression among them. */
+int cms_subroutine(const char *name, const ADLEN *args, int argc) asm("@@CMSSUB");
 
 #endif

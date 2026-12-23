@@ -4254,11 +4254,13 @@ cms_calltype	cms/call.h
 cms_eplist	cms/call.h
 cms_flag	cms/nucon.h
 cms_flagset	cms/nucon.h
+cms_function	cms/call.h
 cms_isproc	cms/call.h
 cms_nucon_get	cms/nucon.h
 cms_nucon_set	cms/nucon.h
 cms_plist	cms/call.h
 cms_return	cms/call.h
+cms_subroutine	cms/call.h
 cmsappend	cms/stdio.h
 cmsateof	cms/stdio.h
 cmsfilelen	cms/stdio.h
