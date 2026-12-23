@@ -16,10 +16,7 @@ __aclose(void *handle)
     int     rc  = 0;
 
     if (!io) return 0;
-    if (!io->console && io->active) {
-        rc = __cmscmd(&io->fscb, "FINIS");
-        if (rc == FSRC_NOTOPEN) rc = 0;
-    }
+    if (!io->console) rc = __cmsfin(io);
     free(io->buf);
     free(io);
     return rc ? 8 : 0;

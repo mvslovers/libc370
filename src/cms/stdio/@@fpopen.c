@@ -54,8 +54,23 @@ __fpopen(FILE *fp)
     fp->flags  |= _FILE_FLAG_OPEN;
     if (id.console) fp->flags |= _FILE_FLAG_TERM;
     fp->recfm   = _FILE_RECFM_U;
-    fp->lrecl   = (unsigned short)(lrecl > 0xFFFF ? 0xFFFF : lrecl);
+    /* lrecl is the longest record the stream takes: the record length of
+       an F file, the buffer of a V one - what a ,record write may be at
+       most (__fwrite(), #804) */
+    fp->lrecl   = (unsigned short)(blksize > 0xFFFF ? 0xFFFF : blksize);
     fp->blksize = (unsigned short)(blksize > 0xFFFF ? 0xFFFF : blksize);
+    (void)lrecl;
+
+    /* "r+" and "w+" write over the record they read (#804), as a '+'
+       stream's UPDAT DCB does on MVS; "a+" writes at the end only.  The
+       handle replaces the record read last while it reads. */
+    fp->xflags &= ~(_FILE_XFLAG_UPDAT | _FILE_XFLAG_DIRTY);
+    if ((fp->flags & _FILE_FLAG_READ) && (fp->flags & _FILE_FLAG_WRITE)
+        && !(fp->flags & _FILE_FLAG_APPEND)) {
+        fp->xflags |= _FILE_XFLAG_UPDAT;
+    }
+    ((CMSIO *)h)->update = (fp->xflags & _FILE_XFLAG_UPDAT) != 0
+                        && !(fp->flags & _FILE_FLAG_DCBOUT);
 
     /* the stream's buffer: one record */
     fp->buf = calloc(1, (size_t)blksize + 8);

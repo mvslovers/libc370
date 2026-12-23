@@ -14,8 +14,9 @@ migration script will read it, so a mapping is written down exactly once.
 
 The systems column says which build targets install the header: "mvs cms" for
 the ISO and portable ones, "mvs" for what is MVS's (mvs/, ibm/, the socket
-headers, unistd.h), "-" for a row that has no header of its own.  ships()
-below is the rule mklibc.py installs by; check fails when a row says otherwise.
+headers, unistd.h), "cms" for what is CMS's (cms/, #818), "-" for a row that
+has no header of its own.  ships() below is the rule mklibc.py installs by;
+check fails when a row says otherwise.
 
 Usage:  python3 sdk/headermap.py render   # rewrite the tables in the design doc
         python3 sdk/headermap.py check    # doc in sync, every include/*.h mapped,
@@ -33,6 +34,7 @@ KEYWORDS = ("internal", "split", "removed")
 # headers added after 2.0.0: not 1.x headers, so no row in the 1.x map
 # above, but known here so the check below does not call them stray
 NEW = {"inttypes.h": "#314", "sys/_cc370.h": "#315", "stdbool.h": "#336", "iso646.h": "#336",
+       "cms/stdio.h": "#818",
        "dynit.h": "#52", "sys/_crt.h": "#816", "cms/crt.h": "#816", "cms/console.h": "#796",
        "cms/call.h": "#817"}
 BEGIN, END = "<!-- headermap:begin -->", "<!-- headermap:end -->"
@@ -42,14 +44,14 @@ BEGIN, END = "<!-- headermap:begin -->", "<!-- headermap:end -->"
 # services CMS 3.0.0 does not have, and unistd.h declares sleep() and usleep(),
 # which wait on an MVS ECB and STIMER.  Everything else, the ISO headers and
 # the portable ones (ext/, s370/, sys/_cc370.h), goes to both.  cms/ is
-# CMS's own and the MVS build does not install it (#816, #796).
+# CMS's own and the MVS build does not install it (#816, #796, #818).
 MVS_ONLY_DIRS = ("mvs", "ibm")
 MVS_ONLY = {"arpa/inet.h", "netinet/in.h", "netdb.h", "sys/socket.h",
             "sys/select.h", "dynit.h", "unistd.h"}
-# and what only the cms target installs (#816, #817): cms/ is CMS's own
-# interface, as mvs/ is MVS's
+# and what only the cms target installs (#816, #817, #818): cms/ is CMS's own
+# interface, as mvs/ is MVS's; such a row says "cms"
 CMS_ONLY_DIRS = ("cms",)
-SYSTEMS = ("mvs cms", "mvs", "-")
+SYSTEMS = ("mvs cms", "mvs", "cms", "-")
 
 
 def ships(header, target):
@@ -173,6 +175,8 @@ def cmd_check():
         t = r["target"]
         if t in KEYWORDS:
             want = "-"
+        elif not ships(t, "mvs"):
+            want = "cms"
         else:
             want = "mvs cms" if ships(t, "cms") else "mvs"
         if r["systems"] != want:

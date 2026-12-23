@@ -84,3 +84,19 @@ __cmserr(int rc)
     default:            return EIO;
     }
 }
+
+/* FINIS when a read or a write of the file is active (#804).  A file is
+   active for the one or the other from the first RDBUF or WRBUF, and a
+   command of the other kind is refused until FINIS (9, measured); the
+   handle says which (`active`).  0, or the return code of the FINIS; 6,
+   nothing of that name active, is not one. */
+int
+__cmsfin(CMSIO *io)
+{
+    int rc;
+
+    if (!io->active) return 0;
+    io->active = 0;
+    rc = __cmscmd(&io->fscb, "FINIS");
+    return rc == FSRC_NOTOPEN ? 0 : rc;
+}
