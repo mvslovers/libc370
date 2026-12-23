@@ -9,8 +9,7 @@ those under #cmd("mvs/") are the interface to MVS. They exist for CMS only:
 the CMS target installs them, and the MVS target does not, so a program that
 includes one is a program for CMS. How to write, build and run such a program
 is the subject of chapter 14, "Programs for CMS", of the _LIBC/370
-Programmer's Guide_. The interfaces of this chapter come with LIBC/370 3.0.0,
-except #cmd("<cms/nucon.h>"), which comes with 3.1.0.
+Programmer's Guide_. The interfaces of this chapter come with LIBC/370 3.0.0.
 
 #tab(caption: [CMS headers])[
   #table(columns: (1.35in, 1fr),
@@ -239,7 +238,7 @@ reserved for the application and never used by the library, as on MVS
 #idx("cms/nucon.h")#idx("NUCON")#idx("immediate commands")
 #idx("nucleus", "CMS")
 The header #cmd("<cms/nucon.h>") is installed for CMS only and comes with
-LIBC/370 3.1.0. It gives a program two things in the nucleus of CMS. One is
+LIBC/370 3.0.0. It gives a program two things in the nucleus of CMS. One is
 the flag byte in which the immediate commands #cmd("HI"), #cmd("TS") and
 #cmd("TE") leave their mark, so that a program that runs for a while can honour
 them. The other is any word of NUCON, the nucleus constant area, which begins at

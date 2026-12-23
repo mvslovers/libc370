@@ -1182,7 +1182,7 @@ to stop. #cmd("TS"), trace start, and #cmd("TE"), trace end, switch its trace on
 and off. The commands stop and trace nothing themselves. Each sets or clears a
 bit in one byte of the nucleus, the EXEC flag byte, and the program that wants
 to honour the command looks at the byte. The header #cmd("<cms/nucon.h>") gives
-a program that byte. It comes with LIBC/370 3.1.0 and is installed for CMS only
+a program that byte. It comes with LIBC/370 3.0.0 and is installed for CMS only
 (@pg-cms-headers).
 
 #tab(caption: [The immediate commands and the flags])[
