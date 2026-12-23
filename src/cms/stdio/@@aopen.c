@@ -119,6 +119,7 @@ __aopen(const char *fileid, int *mode, int *recfm, int *lrecl,
         if (io->recfm == 'F' && io->lrecl == 0) io->lrecl = 80;
     }
     io->fscb.recfm = io->recfm;
+    io->nrec = nrec;
 
     /* the buffer: a record of an F file, the longest of a V file.  A new
        or appended V file without an LRECL of its own gets CMS_VBUF: a

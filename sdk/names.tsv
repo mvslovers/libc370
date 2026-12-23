@@ -3688,6 +3688,7 @@ _FILE_XFLAG_DDDCB	stdio.h
 _FILE_XFLAG_DIRTY	stdio.h
 _FILE_XFLAG_GETLINE	stdio.h
 _FILE_XFLAG_PUTLINE	stdio.h
+_FILE_XFLAG_RECPOS	stdio.h
 _FILE_XFLAG_UPDAT	stdio.h
 _FREE	ibm/jes2/jqe.h
 _F_	dynit.h
@@ -4252,6 +4253,13 @@ cms_eplist	cms/call.h
 cms_isproc	cms/call.h
 cms_plist	cms/call.h
 cms_return	cms/call.h
+cmsappend	cms/stdio.h
+cmsateof	cms/stdio.h
+cmsfilelen	cms/stdio.h
+cmsnextlen	cms/stdio.h
+cmsrecno	cms/stdio.h
+cmsrecs	cms/stdio.h
+cmssetrec	cms/stdio.h
 cmtt_free	mvs/mtt.h
 cmtt_get_array	mvs/mtt.h
 cmtt_new	mvs/mtt.h

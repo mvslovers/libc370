@@ -1,0 +1,3 @@
+# records: the record functions of <cms/stdio.h> on a V and an F file of the A disk
+trecords
+listfile rec* data a ( label

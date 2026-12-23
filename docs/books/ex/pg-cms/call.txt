@@ -1,0 +1,25 @@
+> tcall one Two
+typed at the terminal
+text <one Two>
+Ready;
+> callx
+typed at the terminal
+text <from the exec>
+a command with an EPLIST
+text <from address command>
+called as a function
+text <TCALL>
+argument 1: <a> 1 bytes
+argument 2: <two words> 9 bytes
+argument 3: <> 0 bytes
+the value is 10
+called as a function
+text <TCALL>
+argument 1: <a> 1 bytes
+argument 2: <c> 1 bytes
+the value is 2
+called as a subroutine
+text <TCALL>
+argument 1: <one> 3 bytes
+done
+Ready;

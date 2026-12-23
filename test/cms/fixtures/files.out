@@ -8,7 +8,9 @@ bad format: ok
 bad length: ok
 words after the length: ok
 printer: ok
-update: ok
+update of a missing file: ok
+update on the terminal: ok
+record mode on the terminal: ok
 missing: ok
 missing, any disk: ok
 write in lower case: ok

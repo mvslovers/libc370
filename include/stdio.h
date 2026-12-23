@@ -101,6 +101,9 @@ struct _file {
 #define _FILE_XFLAG_DDDCB   0x10    /* ... "DD:" name: recfm=, lrecl=,      */
                                     /*     blksize= in the mode go into the */
                                     /*     DCB before OPEN (#554)           */
+#define _FILE_XFLAG_RECPOS  0x20    /* ... CMS: put at a record by          */
+                                    /*     <cms/stdio.h>, the bytes before  */
+                                    /*     it not counted (#818)            */
 };                                  /* C0 (192 bytes)                       */
 
 typedef unsigned long fpos_t;

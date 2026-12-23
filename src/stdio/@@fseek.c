@@ -24,6 +24,28 @@ __fseek(FILE *fp, long int offset, int whence)
     fp->flags   &= 0xFFFF - _FILE_FLAG_ERROR - _FILE_FLAG_ENOSPC;
     fp->flags   &= 0xFFFF - _FILE_FLAG_EOF;
 
+#ifdef __CMS__
+    /* put at a record by <cms/stdio.h> (#818): the bytes before the
+       stream were not counted.  SEEK_CUR moves from where the stream is
+       and needs no count - forward by reading, backward within the
+       record in the buffer; SEEK_SET and SEEK_END count from the start,
+       so the stream goes back to record 1 first and reads from there. */
+    if ((fp->xflags & _FILE_XFLAG_RECPOS) && (fp->flags & _FILE_FLAG_READ)) {
+        if (whence == SEEK_CUR) {
+            if (offset < 0 && (fp->ungetch != -1
+                || -offset > (long)(fp->upto - fp->buf))) {
+                errno = ESPIPE;
+                return -1;
+            }
+        }
+        else {
+            fp->xflags &= ~_FILE_XFLAG_RECPOS;
+            fp->filepos = 0;
+            if (__fpswt(fp, 0)) return -1;
+        }
+    }
+#endif
+
     /* '+' streams position themselves - and never through __reopen(),
        which would open "w+" for OUTPUT again and truncate (#189) */
     if ((fp->flags & _FILE_FLAG_READ) && (fp->flags & _FILE_FLAG_WRITE)) {

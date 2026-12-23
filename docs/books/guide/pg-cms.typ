@@ -65,7 +65,7 @@ systems. What touches the system is written twice. @pg-cms-diff-tab lists it.
 ] <pg-cms-diff-tab>
 
 Everything that has no counterpart on CMS is missing and does not compile or
-link. @pg-cms-missing lists what is not in 3.0.0.
+link. @pg-cms-missing lists what is not in 3.1.0.
 
 == Installing the Library for CMS <pg-cms-install>
 
@@ -108,21 +108,21 @@ stands for the installation prefix of CC/370.
   #screen(raw(read("../ex/pg-cms/install.txt")))
 ] <pg-cms-install-fig>
 
-The first line counts the sources of the build: 368 files of C and 18 of
+The first line counts the sources of the build: 377 files of C and 18 of
 assembler. The library is made of the same translation units as the one for MVS,
 except those that call a service of MVS. The second line says that 70 of them are
-left out, and that CMS versions take the place of 16 of them. The archive has 386
+left out, and that CMS versions take the place of 16 of them. The archive has 395
 members. The fifth line says that seven external references remain
 open. They are the 64-bit arithmetic that #cmd("libcc370rt.a") of CC/370
 supplies, and #cmd("MAIN"), which the program defines; the link of a program
 closes them. The sixth line is the same members once more, written as a
-#cmd("TXTLIB") of 5129 records of 80 bytes (@pg-cms-txtlib).
+#cmd("TXTLIB") of 5370 records of 80 bytes (@pg-cms-txtlib).
 
 #cmd("install --target cms") writes two directories next to the ones for MVS and
 changes nothing in them:
 
 #deflist(width: 1.7in,
-  [#cmd("cc370/cms/include")], [the 34 headers that CMS has (@pg-cms-headers).
+  [#cmd("cc370/cms/include")], [the 35 headers that CMS has (@pg-cms-headers).
     The headers of an earlier install of the library for CMS are removed first.
     Other files in the directory stay.],
   [#cmd("cc370/cms/lib/libc.a")], [the library for CMS, an archive of
@@ -206,8 +206,7 @@ a command too.
 
 #idx("CMS", "headers")
 CMS has the headers of the C standard, the portable extensions, the
-architecture headers and three headers of its own, #cmd("<cms/call.h>"),
-#cmd("<cms/console.h>") and #cmd("<cms/crt.h>"):
+architecture headers and headers of its own in #cmd("include/cms/"):
 
 #tab(caption: [The headers installed for CMS])[
   #table(columns: (1.8in, 1fr),
@@ -219,9 +218,11 @@ architecture headers and three headers of its own, #cmd("<cms/call.h>"),
       #cmd("<stdbool.h>"), #cmd("<stddef.h>"), #cmd("<stdint.h>"),
       #cmd("<stdio.h>"), #cmd("<stdlib.h>"), #cmd("<string.h>"),
       #cmd("<strings.h>"), #cmd("<time.h>"), #cmd("<wchar.h>")],
-    [#cmd("cms/")], [#cmd("call.h"), how CMS called the program\;
-      #cmd("console.h"), the program stack and the direct terminal read
-      (@pg-cms-stack)\; #cmd("crt.h"), the runtime anchor (@pg-cms-anchor)],
+    [#cmd("cms/")], [#cmd("crt.h"), the runtime anchor
+      (@pg-cms-anchor)\; #cmd("call.h"): how CMS called the program and the value
+      returned to REXX (@pg-cms-call)\; #cmd("console.h"): the program stack
+      and the terminal (@pg-cms-stack)\; #cmd("stdio.h"): the records of a CMS
+      file behind a stream. Installed for CMS only.],
     [#cmd("ext/")], [#cmd("array.h"), #cmd("int64.h"), #cmd("strutil.h"),
       #cmd("time64.h"), #cmd("version.h")],
     [#cmd("s370/")], [#cmd("atomic.h"), #cmd("ccw.h"), #cmd("savearea.h")],
@@ -294,7 +295,8 @@ at the terminal, and a command from an EXEC or from a program that passes an
 extended parameter list, give the text of the command line, in the case typed. A
 call as a function from REXX gives each argument of the call as one #cmd("argv")
 element, whatever it contains. Any other call gives the tokens of the parameter
-list, which CMS has made upper case and cut to eight characters.
+list, which CMS has made upper case and cut to eight characters. A program that
+wants the lists themselves reads them with the functions of @pg-cms-call.
 
 At most 100 words (the command name included) are passed, and the words and
 the null character that ends each of them take 1024 bytes together. The first word that does not fit ends #cmd("argv"), and nothing says so.
@@ -308,6 +310,207 @@ runs the #cmd("atexit()") functions, closes the open files, gives the storage ba
 with #cmd("DMSFRET") and returns the value to CMS in register 15. CMS shows a value
 that is not zero in the prompt, as #cmd("Ready(00004);") above: the program
 returned #cmd("argc - 1"). A program that returns 0 gets #cmd("Ready;").
+
+== The Call of CMS and the Value for REXX <pg-cms-call>
+
+#idx("cms/call.h")#idx("call type")#idx("PLIST")#idx("EPLIST")#idx("EVALBLOK")
+#idx("cms_return")#idx("REXX", "calling a program")#idx("function call", "from REXX")
+For most programs #cmd("argc") and #cmd("argv") say all that there is to know
+about the call (@pg-cms-start). The header #cmd("<cms/call.h>") is for a program
+that
+
+- must know how it was called, as a command or as a function of REXX;
+- wants an argument as it was written, with its blanks and its exact length;
+- gives a value back to a REXX caller.
+
+It declares five functions and the types of the two lists that CMS passes. The
+header is installed for CMS only (@pg-cms-headers); a program that includes it
+for MVS does not compile. The runs in this section were made on VM/370 Community
+Edition with its REXX.
+
+=== The Call Types
+
+#idx("call type", "CMS_CALL_TERMINAL")
+CMS enters a #cmd("MODULE") with two registers. Register 1 points to the
+parameter list, the PLIST, and carries the call type in its high byte. Register
+0 points to the extended parameter list, the EPLIST, for the call types that
+have one. #cmd("cms_calltype()") returns the call type. @pg-cms-call-tab shows
+the ways to call the program #cmd("TCALL") of the example below and the type each
+way gives.
+
+#tab(caption: [How CMS calls a program])[
+  #table(columns: (1fr, 1.25in, 0.9in),
+    [The call], [#cmd("cms_calltype()")], [#cmd("cms_isproc()")],
+    [#cmd("tcall one") typed at the terminal],
+      [#cmd("CMS_CALL_TERMINAL"), 11 (X'0B')], [0],
+    [#cmd("'TCALL one'") in a REXX EXEC],
+      [#cmd("CMS_CALL_TERMINAL")], [0],
+    [#cmd("address command 'TCALL one'") in a REXX EXEC, and a program
+      that starts the command with an EPLIST],
+      [#cmd("CMS_CALL_COMMAND"), 1 (X'01')], [0],
+    [#cmd("x = tcall('a', 'bc')") in a REXX EXEC],
+      [#cmd("CMS_CALL_FUNCTION"), 5 (X'05')], [0],
+    [#cmd("call tcall 'a'") in a REXX EXEC],
+      [#cmd("CMS_CALL_FUNCTION")], [1],
+  )
+] <pg-cms-call-tab>
+
+Other call types exist, such as a subcommand and a caller that passes a PLIST
+only. For them #cmd("cms_eplist()") returns #cmd("NULL"), and #cmd("argv") is made
+from the tokens of the PLIST (@pg-cms-start).
+
+=== The PLIST and the EPLIST
+
+#idx("PLIST")#idx("EPLIST")#idx("cms_plist")#idx("cms_eplist")
+#cmd("cms_plist()") returns the PLIST as CMS passed it. It is never
+#cmd("NULL"). It is an array of tokens of the type #cmd("PLIST"), eight
+characters each, in upper case and padded with blanks, that ends with a token of
+eight X'FF'. #cmd("CMS_PLIST_END(tok)") tests for that last token. For a command
+the tokens are the words of the command line. For a function call the list holds
+the name of the function and nothing else; the arguments are in the EPLIST.
+
+#cmd("cms_eplist()") returns the EPLIST, or #cmd("NULL") when the call type is none
+of the three of @pg-cms-call-tab.
+
+```
+typedef struct eplist {
+    const char  *command;       /* the command name            */
+    const char  *begin;         /* first byte of the text      */
+    const char  *end;           /* the byte after the text     */
+    void        *ctx;           /* the caller's own word       */
+    const ADLEN *args;          /* function calls only         */
+    EVALBLOK    **result;       /* function calls only         */
+} EPLIST;
+```
+
+The first four words are there for a command and for a function call. The last two
+exist for a function call, #cmd("CMS_CALL_FUNCTION"), only; a program must not
+read them for another call type.
+
+#deflist(width: 1.4in,
+  [#cmd("command")], [where the caller wrote the name of the command. For a
+    command typed at the terminal this is the start of the line, so the name ends
+    at a blank or after eight characters. It is not padded.],
+  [#cmd("begin"), #cmd("end")], [the text of the command: the bytes from
+    #cmd("begin") up to, but not including, #cmd("end"). It keeps the case in
+    which it was typed and is not ended by a null character. The text of
+    #cmd("tcall one Two") is #cmd("one Two"). For a function call the text is
+    the name of the function.],
+  [#cmd("ctx")], [a word of the caller's own. The program leaves it alone.],
+  [#cmd("args")], [the arguments of a function call
+    (@pg-cms-call-args).],
+  [#cmd("result")], [the address of the word into which the value of a function
+    goes. #cmd("cms_return()") uses it (@pg-cms-call-return).],
+)
+
+=== The Arguments of a Function Call <pg-cms-call-args>
+
+#idx("ADLEN")#idx("function call", "arguments")
+#cmd("args") points to an array of elements of the type #cmd("ADLEN"), the address
+of an argument and its length in bytes:
+
+```
+typedef struct adlen {
+    const char  *data;
+    int         len;
+} ADLEN;
+```
+
+The array ends with an element whose #cmd("data") is -1;
+#cmd("CMS_ARGS_END(&a)") tests for it. An argument is not ended by a null character.
+It has the case and the blanks that the caller gave it: the second argument of
+#cmd("tcall('a', 'two words')") is nine bytes long, blank included. An empty
+argument, #cmd("''"), is an element with an address and the length 0.
+
+An argument that the caller leaves out, as in #cmd("tcall('a', , 'c')"), depends
+on the caller. The REXX of VM/370 Community Edition leaves it out of the array:
+the call has two elements, and #cmd("'c'") is the second. Another caller may pass
+an element whose #cmd("data") is #cmd("NULL") and whose #cmd("len") is 0. A
+program that has to cope with both tests for #cmd("NULL").
+
+#cmd("argv") holds the same arguments as strings, one for each element, with the
+name of the function as #cmd("argv[0]"). It is limited (@pg-cms-start); the array
+is not, and tells an argument that holds a null character from one that ends
+there.
+
+=== A Subroutine or a Function
+
+#idx("cms_isproc")
+REXX calls a program as a function, #cmd("x = tcall('a')"), or as a subroutine,
+#cmd("call tcall 'a'"). Both come as #cmd("CMS_CALL_FUNCTION"). #cmd("cms_isproc()")
+tells them apart: it returns 1 for a call as a subroutine, and 0 for a function
+call and for every other call type. A subroutine call does not need a value, and
+what REXX does with one that it gets is its own business.
+
+A function call needs one. A program that returns none ends the EXEC with the
+error #cmd("Function did not return data") of REXX (error 44).
+
+=== Returning a Value <pg-cms-call-return>
+
+#idx("cms_return")#idx("EVALBLOK")
+```
+int cms_return(const void *data, size_t len);
+```
+
+#cmd("cms_return()") gives #var("len") bytes at #var("data") back to the REXX caller as
+the value of the function. The program makes the string as it likes and passes its
+length: the value needs no null character. REXX sees the value when the program has
+returned, and in the EXEC #cmd("x") holds it.
+
+The value goes in a block of the type #cmd("EVALBLOK"), 16 bytes of header and the
+data. #cmd("cms_return()") takes the block from the free storage of CMS with
+#cmd("DMSFREE"), fills it, and stores its address in the word that
+#cmd("result") names. The REXX caller frees it with #cmd("DMSFRET"). The block is
+therefore not a block of #cmd("malloc()"), and the program does not free it. A
+second call of #cmd("cms_return()") replaces the first value: the library frees the
+block of the first.
+
+The function returns 0, or -1 with #cmd("errno"):
+
+#tab(caption: [The errors of #cmd("cms_return()")])[
+  #table(columns: (1.1in, 1fr),
+    [#cmd("errno")], [Cause],
+    [#cmd("EINVAL")], [The program was not called as a function: the call type is
+      not #cmd("CMS_CALL_FUNCTION"), as for a command typed at the terminal or issued
+      by an EXEC, or the EPLIST has no word for the result. Also a #var("len") that
+      does not fit a block of 24 bits: more than 16777192 bytes.],
+    [#cmd("ENOMEM")], [CMS has no free storage for the block.],
+  )
+] <pg-cms-call-errno-tab>
+
+The return code of the program is not the value. #cmd("main()") returns it to CMS
+as always (@pg-cms-start).
+
+=== A Program that Tells How It Was Called
+
+@pg-cms-call-c reports how it was called. For a function call it lists the
+arguments with their lengths and returns the sum of the lengths as the value.
+A subroutine call does not get a value, and a command could not take one.
+
+#fig(caption: [TCALL, a program that tells how it was called])[
+  #code(read("../ex/pg-cms/call.c"), numbers: true)
+] <pg-cms-call-c>
+
+@pg-cms-callx calls it as a command, with #cmd("ADDRESS COMMAND"), as functions
+and as a subroutine.
+
+#fig(caption: [The EXEC CALLX])[
+  #code(read("../ex/pg-cms/callx.exec"))
+] <pg-cms-callx>
+
+#fig(caption: [The runs of TCALL])[
+  #screen(raw(read("../ex/pg-cms/call.txt")))
+] <pg-cms-call-out>
+
+The first run is typed at the terminal: call type 11, and the text keeps the case.
+The EXEC then calls #cmd("TCALL") five times. A command in the EXEC is a call
+type 11 as well, with the text #cmd("from the exec"); the command after
+#cmd("address command") is call type 1. The first function call has three
+arguments, of one byte, of nine bytes with a blank in it, and of none, so the
+value is 10. In the second one the omitted argument is not in the array: the
+program sees two arguments, and the value is 2. The call as a subroutine reports
+#cmd("called as a subroutine") and returns without a value. In all three calls
+as a function or a subroutine the text is the name of the function, in upper case.
 
 == Storage <pg-cms-storage>
 
@@ -866,12 +1069,12 @@ Two rules hold for a program that switches:
 #idx("environment", "on CMS")#idx("getenv", "on CMS")
 #cmd("getenv()"), #cmd("setenv()"), #cmd("putenv()") and #cmd("unsetenv()") work as
 on MVS on an array in the storage of the program. The array is empty at the start:
-CMS has no #cmd("SYSENV"), and nothing is loaded from a file in 3.0.0. A program
+CMS has no #cmd("SYSENV"), and nothing is loaded from a file in 3.1.0. A program
 that sets a variable sees it, and so does #cmd("tzset()") for #cmd("TZ");
 the variable does not leave the program. #cmd("loadenv()"), #cmd("setenvi()")
 and #cmd("getenvi()") are not in the library for CMS.
 
-== What Is Not in 3.0.0 <pg-cms-missing>
+== What Is Not in 3.1.0 <pg-cms-missing>
 
 #idx("CMS", "limits")
 @pg-cms-missing-tab lists what a program cannot do on CMS in this release, and
@@ -884,8 +1087,6 @@ what it sees when it tries.
       #cmd("READER")], [#cmd("fopen()") returns #cmd("NULL") with #cmd("ENODEV").],
     [update modes, #cmd("tmpfile()"), record I/O], [#cmd("EINVAL") or
       #cmd("NULL"), see @pg-cms-files.],
-    [the return value of a function called from REXX], [Not provided. The
-      arguments arrive; the program cannot give a value back.],
     [#cmd("GLOBALV") and an environment file], [Not provided. The environment
       starts empty (@pg-cms-env).],
     [the services of MVS: dynamic allocation, VSAM, SMF, the console of MVS,

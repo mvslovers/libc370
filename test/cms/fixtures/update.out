@@ -1,0 +1,120 @@
+> tupdate
+r+ on CONSOLE is refused: ok
+record mode on CONSOLE is refused: ok
+r+ of a missing file: ok
+write F 20: ok
+open r+: ok
+read line 1: ok
+read line 2: ok
+write a longer line 3: ok
+read line 4 after it: ok
+write a shorter line 5: ok
+at the end: ok
+write at the end: ok
+rewind r+: ok
+six lines through r+: ok
+close r+: ok
+F after r+: 6 lines <line 1|line 2|third line, longer|line 4|5|line 6>
+F after r+: ok
+open r+ again: ok
+a line over the record length is refused: ok
+close after refusal: ok
+F after the refusal: 6 lines <twenty-five characte|line 2|third line, longer|line 4|5|line 6>
+F after the refusal: ok
+open w+: ok
+write one: ok
+write two: ok
+write three: ok
+positions after one, two: 4 8
+rewind w+: ok
+read one: ok
+seek to two: ok
+seek to the end: ok
+append through w+: ok
+rewind again: ok
+four lines through w+: ok
+close w+: ok
+V after w+: 4 lines <one|two|three|four>
+V after w+: ok
+open V r+: ok
+same length over one: ok
+a shorter line over two is refused: ok
+the rest of two follows: ok
+read three: ok
+a longer line over four is refused: ok
+the end of four follows: ok
+close V r+: ok
+V after r+: 4 lines <ONE|two|three|four>
+V after r+: ok
+open a+: ok
+a+ starts at 19
+a+ is at the end: ok
+a+ reads from the start: ok
+a+ writes at the end: ok
+close a+: ok
+V after a+: 5 lines <ONE|two|three|four|five>
+V after a+: ok
+open a+ on a new file: ok
+a+ on a new file starts at 0: ok
+nothing to read: ok
+no file before the first write: ok
+a+ writes the first line: ok
+rewind a+ on the new file: ok
+a+ reads it back: ok
+a+ appends a second: ok
+close a+ on the new file: ok
+V after a+ on a new file: 2 lines <first|second>
+V after a+ on a new file: ok
+open w+ on nothing: ok
+w+ has nothing to read: ok
+rewind w+ on nothing: ok
+still nothing: ok
+w+ writes after the read: ok
+rewind w+ after the write: ok
+w+ reads it back: ok
+close w+ on nothing: ok
+F after w+ on nothing: 1 lines <now>
+F after w+ on nothing: ok
+tmpfile: ok
+tmpfile is empty at first: ok
+tmpfile write: ok
+tmpfile rewind: ok
+tmpfile read: ok
+tmpfile is a file while open: ok
+tmpfile close: ok
+tmpfile is gone after the close: ok
+open w,record: ok
+write a short record: ok
+a record over the record length is refused: ok
+write a full record: ok
+close w,record: ok
+open r,record: ok
+text record 1: 3 <abc>
+text record without its blanks: ok
+text record 2: ok
+end after record 2: ok
+open rb,record: ok
+binary record with its padding: ok
+open V wb,record: ok
+write a V record of 5: ok
+write a V record of 4096: ok
+a V record over the buffer is refused: ok
+close V wb,record: ok
+open V rb,record: ok
+V record 1: ok
+V record 2: ok
+V end: ok
+update ok
+Ready;
+> listfile upd* data a ( label
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+UPDF     DATA     A1  F    20      6      1  <date>   <time>  MNT191
+UPDW     DATA     A1  V     5      5      1  <date>   <time>  MNT191
+UPDA     DATA     A1  V     6      2      1  <date>   <time>  MNT191
+UPDN     DATA     A1  F    20      1      1  <date>   <time>  MNT191
+UPDR     DATA     A1  F    10      2      1  <date>   <time>  MNT191
+UPDV     DATA     A1  V  4096      2      6  <date>   <time>  MNT191
+Ready;
+> listfile tmp* tmp a
+File not found.
+Ready(00028);
