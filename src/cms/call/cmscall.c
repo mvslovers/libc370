@@ -97,12 +97,13 @@ cms_return(const void *data, size_t len)
        until the program returns, so it is given back here.  If CMS does not
        take it back, the first value stays the result and the new block goes
        back instead, so a failed call leaves the value as it was (#868) */
-    if (w->evalblok != NULL) {
-        if (__dmsfrt(w->evalblok, (unsigned)w->evalblok->size) != 0) {
-            (void)__dmsfrt(blk, dwords);
-            errno = EIO;
-            return -1;
-        }
+    if (w->evalblok != NULL &&
+        __dmsfrt(w->evalblok, (unsigned)w->evalblok->size) != 0) {
+        /* the new block goes back as well; its own DMSFRET result is not
+           reported, the call fails with EIO already */
+        (void)__dmsfrt(blk, dwords);
+        errno = EIO;
+        return -1;
     }
     w->evalblok = blk;
     *w->eplist->result = blk;
