@@ -9,8 +9,9 @@ those under #cmd("mvs/") are the interface to MVS. They exist for CMS only:
 the CMS target installs them, and the MVS target does not, so a program that
 includes one is a program for CMS. How to write, build and run such a program
 is the subject of chapter 14, "Programs for CMS", of the _LIBC/370
-Programmer's Guide_. The interfaces of this chapter come with LIBC/370 3.0.0, except #cmd("cms_function()")
-and #cmd("cms_subroutine()"), which come with 3.1.0.
+Programmer's Guide_. The interfaces of this chapter come with LIBC/370 3.0.0, except #cmd("cms_function()"),
+#cmd("cms_subroutine()") and the header #cmd("<cms/rexxvar.h>"), which come with
+3.1.0.
 
 #tab(caption: [CMS headers])[
   #table(columns: (1.35in, 1fr),
@@ -29,6 +30,10 @@ and #cmd("cms_subroutine()"), which come with 3.1.0.
       nucleus: #cmd("cms_flag()"), #cmd("cms_flagset()"),
       #cmd("cms_nucon_get()") and #cmd("cms_nucon_set()"), with
       #cmd("CMS_FLAG_HALT") and #cmd("CMS_FLAG_TRACE") (@cms-nucon)],
+    [#cmd("<cms/rexxvar.h>")], [the variables of the REXX EXEC that called the
+      program, through EXECCOMM: #cmd("cms_rexxvars()"), #cmd("cms_rexxget()"),
+      #cmd("cms_rexxset()") and #cmd("cms_rexxdrop()"), with the type
+      #cmd("CMS_SHVBLOCK") (@cms-rexxvar)],
     [#cmd("<cms/stdio.h>")], [the records of a file behind a stream:
       #cmd("cmsrecno()"), #cmd("cmssetrec()"), #cmd("cmsappend()"),
       #cmd("cmsrecs()"), #cmd("cmsfilelen()"), #cmd("cmsrecfm()"),
@@ -286,6 +291,142 @@ offset of a word that a program passes to #cmd("cms_nucon_get()") or
 The Programmer's Guide has a program, #cmd("WORK"), that honours the three
 commands, with the output of a run. See chapter 14, "Programs for CMS", section
 "Immediate Commands and the Nucleus".
+
+== The Variables of the Calling EXEC <cms-rexxvar>
+
+#idx("cms/rexxvar.h")#idx("EXECCOMM")#idx("variable pool")
+#idx("REXX", "variables of the caller")#idx("CMS_SHVBLOCK")
+The header #cmd("<cms/rexxvar.h>") is installed for CMS only and comes with
+LIBC/370 3.1.0. It gives a program that CMS called from a REXX EXEC the
+variables of that EXEC, through EXECCOMM: SVC 202 with the call type X'02'.
+Register 1 points to a parameter list of the token #cmd("EXECCOMM") and a fence
+of eight X'FF' bytes, and register 0 to an extended parameter list of six words.
+Its first word is the address of the parameter list, its second and third words
+are 0, and its fourth word is the address of a chain of request blocks. The
+interpreter of the EXEC works on the chain and leaves register 15.
+
+#tab(caption: [The functions of #cmd("<cms/rexxvar.h>")])[
+  #table(columns: (1.5in, 1fr),
+    [Function], [Provides],
+    [#cmd("cms_rexxvars()")], [the raw call: any chain of blocks, any function
+      code (@cms-rexxvars)],
+    [#cmd("cms_rexxget()")], [fetch one variable (@cms-rexxget)],
+    [#cmd("cms_rexxset()")], [set one variable (@cms-rexxset)],
+    [#cmd("cms_rexxdrop()")], [drop one variable, or a stem (@cms-rexxdrop)],
+  )
+] <cms-rexxvar-tab>
+
+=== CMS\_SHVBLOCK <cms-shvblock-type>
+
+#idx("CMS_SHVBLOCK")#idx("request block")
+```
+typedef struct cms_shvblock CMS_SHVBLOCK;
+struct cms_shvblock {
+    CMS_SHVBLOCK    *shvnext;   /* 00 next block, or NULL                */
+    unsigned int    shvuser;    /* 04 the length of the name buffer for
+                                      N, a user word otherwise         */
+    unsigned char   shvcode;    /* 08 function code, CMS_SHV_...         */
+    unsigned char   shvret;     /* 09 return bits, CMS_SHV_... set by CMS */
+    unsigned short  shvrsv;     /* 0A reserved, 0                        */
+    unsigned int    shvbufl;    /* 0C length of the value buffer         */
+    char            *shvnama;   /* 10 address of the name                */
+    unsigned int    shvnaml;    /* 14 length of the name                 */
+    char            *shvvala;   /* 18 address of the value               */
+    unsigned int    shvvall;    /* 1C length of the value                */
+};
+```
+
+One request, 32 bytes, in the layout that CMS uses for EXECCOMM. The blocks of a
+request are chained by #cmd("shvnext")\; the last has #cmd("NULL"). The block
+holds addresses and lengths, not the name or the value: the storage they name is
+the program's. A program that makes the blocks itself clears each block before
+it fills it in, so that the reserved halfword is 0.
+
+#tab(caption: [The fields of #cmd("CMS_SHVBLOCK")])[
+  #table(columns: (0.9in, 0.6in, 1fr),
+    [Field], [Offset], [Meaning],
+    [#cmd("shvnext")], [0], [the next block of the chain, or #cmd("NULL").],
+    [#cmd("shvuser")], [4], [for the function code N, the length of the buffer
+      that #cmd("shvnama") names. For the others a word that the program may
+      use.],
+    [#cmd("shvcode")], [8], [the function code, one of @cms-shvcode-tab.],
+    [#cmd("shvret")], [9], [the return bits of this block, set by CMS
+      (@cms-shvret-tab).],
+    [#cmd("shvrsv")], [10], [reserved, 0.],
+    [#cmd("shvbufl")], [12], [the length of the buffer at #cmd("shvvala"), for
+      the codes that return a value.],
+    [#cmd("shvnama")], [16], [the address of the name.],
+    [#cmd("shvnaml")], [20], [the length of the name.],
+    [#cmd("shvvala")], [24], [the address of the value: what a set stores, the
+      buffer in which a fetch returns it.],
+    [#cmd("shvvall")], [28], [the length of the value: of the bytes that a set
+      stores, and of the value that a fetch found.],
+  )
+] <cms-shvblock-tab>
+
+=== The Function Codes <cms-shvcode-sec>
+
+#idx("CMS_SHV_SET")#idx("CMS_SHV_FETCH")#idx("CMS_SHV_DROP")#idx("CMS_SHV_NEXT")
+#idx("CMS_SHV_PRIV")#idx("function code", "EXECCOMM")
+The field #cmd("shvcode") holds one of eight codes. The raw call takes all of
+them. The name of a symbolic code (s, f and d) is a REXX symbol with its tail
+substituted: #cmd("STEM.I") with #cmd("I") = 2 is #cmd("STEM.2"), and a simple
+symbol is not substituted. The direct codes (S, F and D) take the name as it is
+written. bREXX 1.3.0 has only the symbolic path, and acts the same for both.
+
+#tab(caption: [The function codes of #cmd("<cms/rexxvar.h>")])[
+  #table(columns: (1.6in, 0.5in, 1fr),
+    [Name], [Value], [Function],
+    [#cmd("CMS_SHV_SET")], [S], [set a variable],
+    [#cmd("CMS_SHV_FETCH")], [F], [fetch a variable],
+    [#cmd("CMS_SHV_DROP")], [D], [drop a variable, or a stem],
+    [#cmd("CMS_SHV_SYSET")], [s], [set, the name symbolic],
+    [#cmd("CMS_SHV_SYFETCH")], [f], [fetch, the name symbolic],
+    [#cmd("CMS_SHV_SYDROP")], [d], [drop, the name symbolic],
+    [#cmd("CMS_SHV_NEXT")], [N], [the next variable of the EXEC, its name in the
+      block],
+    [#cmd("CMS_SHV_PRIV")], [P], [private information: #cmd("ARG"),
+      #cmd("PARM"), #cmd("PARM.")#var("n"), #cmd("SOURCE"), #cmd("VERSION")],
+  )
+] <cms-shvcode-tab>
+
+=== The Return Bits <cms-shvret-sec>
+
+#idx("CMS_SHV_NEWV")#idx("CMS_SHV_TRUNC")#idx("CMS_SHV_BADN")#idx("CMS_SHV_LVAR")
+#idx("CMS_SHV_MEMFL")#idx("CMS_SHV_BADF")#idx("return bits", "EXECCOMM")
+CMS sets the bits of #cmd("shvret") of each block. The constants name them.
+
+#tab(caption: [The return bits of #cmd("<cms/rexxvar.h>")])[
+  #table(columns: (1.6in, 0.5in, 1fr),
+    [Name], [Value], [Meaning],
+    [#cmd("CMS_SHV_OK")], [0x00], [everything is fine],
+    [#cmd("CMS_SHV_NEWV")], [0x01], [the variable did not exist],
+    [#cmd("CMS_SHV_LVAR")], [0x02], [the last variable of an N chain],
+    [#cmd("CMS_SHV_TRUNC")], [0x04], [the name or the value was cut],
+    [#cmd("CMS_SHV_BADN")], [0x08], [the name is not valid, or not set],
+    [#cmd("CMS_SHV_MEMFL")], [0x10], [no storage in the EXEC],
+    [#cmd("CMS_SHV_BADF")], [0x80], [the function code is not answered],
+  )
+] <cms-shvret-tab>
+
+The bit #cmd("CMS_SHV_BADF") is what #cmd("cms_rexxvars()") makes into -4.
+
+=== The Interpreter <cms-rexxvar-version>
+
+The interpreter decides which codes work. bREXX 1.3.0 answers all of them. The
+interpreter of VM/370 Community Edition 1.2 is bREXX 1.0.1, which answers fetch
+and set only: every other code comes back as -4, and nothing is done silently.
+The return bits differ between the two. On bREXX 1.3.0 a set of a new variable
+gives #cmd("CMS_SHV_NEWV")\; a fetch of a name that is not set gives
+#cmd("CMS_SHV_NEWV"), the derived name and its length\; a value longer than the
+buffer gives #cmd("CMS_SHV_TRUNC") and the full length. On bREXX 1.0.1 a set gives
+no #cmd("CMS_SHV_NEWV")\; a fetch of a name that is not set gives
+#cmd("CMS_SHV_BADN"), copies nothing and leaves the length at 0.
+
+The Programmer's Guide has a program, #cmd("TRXVAR"), that works on the variables
+of the EXEC that calls it, with the output of the run. See chapter 14, "Programs
+for CMS", section "The Call of CMS and the Value for REXX", subsection "The
+Variables of the Calling EXEC".
 
 == cms\_calltype <cms-calltype>
 
@@ -959,3 +1100,244 @@ the care that a write needs.
 === Related
 
 @cms-nucon-get, @cms-flagset
+
+== cms\_rexxvars <cms-rexxvars>
+
+#idx("cms_rexxvars")#idx("EXECCOMM")
+=== Format
+
+```
+#include <cms/rexxvar.h>
+
+int cms_rexxvars(CMS_SHVBLOCK *chain);
+```
+
+=== Description
+
+#cmd("cms_rexxvars()") passes the chain of request blocks #var("chain")
+(@cms-shvblock-type) to the interpreter of the EXEC that called the program,
+with SVC 202 and the call type X'02', and returns what the interpreter leaves in
+register 15. Each block carries its function code (@cms-shvcode-tab), and the
+interpreter answers the blocks one after the other and sets their return bits
+(@cms-shvret-tab). The blocks, the names and the values are the storage of the
+program. The function copies none of them.
+
+=== Returns
+
+0 when nothing is wrong. A positive value is the OR of the bits that the interpreter
+leaves in register 15, #cmd("CMS_SHV_BADN") (0x08) and #cmd("CMS_SHV_MEMFL")
+(0x10): a #cmd("CMS_SHV_PRIV") block for #cmd("PARM") when the EXEC has no
+argument strings gives 0x10. The return bits of a block (#cmd("CMS_SHV_NEWV"),
+#cmd("CMS_SHV_LVAR"), #cmd("CMS_SHV_TRUNC")) are in its #cmd("shvret"), not in
+register 15. -1 to -4 when the call did not take place or was not answered, with
+#cmd("errno") set.
+
+=== Errors
+
+#tab(caption: [The errors of #cmd("cms_rexxvars()")])[
+  #table(columns: (0.6in, 1.1in, 1fr),
+    [Value], [#cmd("errno")], [Cause],
+    [-1], [#cmd("EINVAL")], [#var("chain") is #cmd("NULL")\; or CMS says that
+      the entry conditions are not correct.],
+    [-2], [#cmd("ENOMEM")], [There is no storage for a set.],
+    [-3], [#cmd("ENOENT")], [The program was not called from an EXEC, so there
+      is no EXECCOMM: the normal case for a program typed at the terminal.],
+    [-4], [#cmd("EOPNOTSUPP")], [A block of the chain carries
+      #cmd("CMS_SHV_BADF") (0x80): the interpreter does not answer its function
+      code.],
+  )
+] <cms-rexxvars-errno-tab>
+
+=== Notes
+
+- On a -4 the other blocks of the chain have been answered, and the block that
+  carries 0x80 is not changed by the call.
+- The minimum is bREXX 1.3.0, which answers every function code. The interpreter
+  of VM/370 Community Edition 1.2 is bREXX 1.0.1: it answers #cmd("CMS_SHV_FETCH")
+  and #cmd("CMS_SHV_SET") only, and the other codes are -4 (@cms-rexxvar-version).
+- The function keeps no state, so it is reentrant.
+
+=== Example
+
+The Programmer's Guide, chapter 14, "Programs for CMS", has a program,
+#cmd("TRXVAR"), that sets two variables with a chain of two blocks, and the EXEC
+that calls it, with the output of the run.
+
+=== Related
+
+@cms-rexxget, @cms-rexxset, @cms-rexxdrop, @cms-calltype
+
+== cms\_rexxget <cms-rexxget>
+
+#idx("cms_rexxget")
+=== Format
+
+```
+#include <cms/rexxvar.h>
+
+int cms_rexxget(const char *name, char *buf, size_t size, size_t *len);
+```
+
+=== Description
+
+#cmd("cms_rexxget()") fetches the variable #var("name") of the EXEC that called the
+program. It copies the value to #var("buf"), at most #var("size") bytes, and
+stores the full length of the value in #cmd("*len"), whether the value fits or
+not. #var("name") is a string of 1 to 250 characters, ended by a null character,
+and is taken as it is written (the function code #cmd("CMS_SHV_FETCH")). The
+copy in #var("buf") is not padded and not ended by a null character. For
+#var("size") 0, #var("buf") may be #cmd("NULL").
+
+=== Returns
+
+The return bits of the block, the OR of #cmd("CMS_SHV_NEWV") (0x01), the variable
+was new\; #cmd("CMS_SHV_TRUNC") (0x04), the value was cut to the buffer\;
+#cmd("CMS_SHV_BADN") (0x08), the name is not valid or not set. 0 when the value
+was copied whole. -1 to -4 when the call did not take place, with #cmd("errno") set.
+
+=== Errors
+
+#tab(caption: [The errors of #cmd("cms_rexxget()")])[
+  #table(columns: (0.6in, 1.1in, 1fr),
+    [Value], [#cmd("errno")], [Cause],
+    [-1], [#cmd("EINVAL")], [#var("name") is #cmd("NULL"), empty or longer than 250
+      characters\; #var("len") is #cmd("NULL")\; #var("buf") is #cmd("NULL") and
+      #var("size") above 0\; or CMS says that the entry conditions are not
+      correct.],
+    [-2], [#cmd("ENOMEM")], [(as for @cms-rexxvars)],
+    [-3], [#cmd("ENOENT")], [The program was not called from an EXEC.],
+    [-4], [#cmd("EOPNOTSUPP")], [The interpreter does not answer the fetch.],
+  )
+] <cms-rexxget-errno-tab>
+
+=== Notes
+
+- #cmd("*len") is the full length of the value. A value that is longer than
+  #var("size") sets #cmd("CMS_SHV_TRUNC") and #cmd("*len") is larger than
+  #var("size"): the bytes that fit are in #var("buf"). A caller that needs the
+  whole value takes #cmd("*len") and fetches again with a buffer of that size.
+- #cmd("*len") is 0 when the function returns a negative value, and on bREXX 1.0.1
+  when the name is not set (#cmd("CMS_SHV_BADN")). bREXX 1.3.0 gives the derived
+  name and its length for a name that is not set (@cms-rexxvar-version).
+- The minimum is bREXX 1.3.0 for the other function codes of
+  @cms-rexxvars\; fetch works on bREXX 1.0.1 as well.
+
+=== Example
+
+The Programmer's Guide, chapter 14, "Programs for CMS", has a program,
+#cmd("TRXVAR"), that fetches a value that fits, one that is cut and a name that is
+not set, with the output of the run.
+
+=== Related
+
+@cms-rexxset, @cms-rexxdrop, @cms-rexxvars
+
+== cms\_rexxset <cms-rexxset>
+
+#idx("cms_rexxset")
+=== Format
+
+```
+#include <cms/rexxvar.h>
+
+int cms_rexxset(const char *name, const char *value, size_t len);
+```
+
+=== Description
+
+#cmd("cms_rexxset()") sets the variable #var("name") of the EXEC that called the
+program to the #var("len") bytes at #var("value"), a new variable or an old one
+(the function code #cmd("CMS_SHV_SET")). #var("name") is a string of 1 to 250
+characters, ended by a null character, and is taken as it is written. The bytes
+at #var("value") are only read. The EXEC sees the variable after the program has
+returned. For #var("len") 0, #var("value") may be #cmd("NULL") and the variable
+is set to the empty string.
+
+=== Returns
+
+The return bits of the block, as for @cms-rexxget: 0 when the variable was set,
+#cmd("CMS_SHV_NEWV") (0x01) in addition when it was new, on bREXX 1.3.0. -1 to
+-4 when the call did not take place, with #cmd("errno") set.
+
+=== Errors
+
+#tab(caption: [The errors of #cmd("cms_rexxset()")])[
+  #table(columns: (0.6in, 1.1in, 1fr),
+    [Value], [#cmd("errno")], [Cause],
+    [-1], [#cmd("EINVAL")], [#var("name") is #cmd("NULL"), empty or longer than 250
+      characters\; #var("value") is #cmd("NULL") and #var("len") above 0\; or CMS
+      says that the entry conditions are not correct.],
+    [-2], [#cmd("ENOMEM")], [There is no storage in CMS for the variable.],
+    [-3], [#cmd("ENOENT")], [The program was not called from an EXEC.],
+    [-4], [#cmd("EOPNOTSUPP")], [The interpreter does not answer the set.],
+  )
+] <cms-rexxset-errno-tab>
+
+=== Notes
+
+- bREXX 1.0.1 gives no #cmd("CMS_SHV_NEWV") for a new variable, so a program that
+  must know whether the variable was there fetches it first.
+- The variable is the EXEC's: it stays when the program ends, and a second call of
+  the program finds it.
+
+=== Example
+
+The Programmer's Guide, chapter 14, "Programs for CMS", has a program,
+#cmd("TRXVAR"), that sets a variable with this function and two with the raw call,
+with the output of the run.
+
+=== Related
+
+@cms-rexxget, @cms-rexxdrop, @cms-rexxvars
+
+== cms\_rexxdrop <cms-rexxdrop>
+
+#idx("cms_rexxdrop")
+=== Format
+
+```
+#include <cms/rexxvar.h>
+
+int cms_rexxdrop(const char *name);
+```
+
+=== Description
+
+#cmd("cms_rexxdrop()") drops the variable #var("name") of the EXEC that called the
+program, as the #cmd("DROP") instruction does (the function code
+#cmd("CMS_SHV_DROP")). A name that ends in a period is a stem, and the call drops
+every variable of the stem. #var("name") is a string of 1 to 250 characters, ended
+by a null character, and is taken as it is written.
+
+=== Returns
+
+The return bits of the block, as for @cms-rexxget. -1 to -4 when the call did not
+take place, with #cmd("errno") set.
+
+=== Errors
+
+#tab(caption: [The errors of #cmd("cms_rexxdrop()")])[
+  #table(columns: (0.6in, 1.1in, 1fr),
+    [Value], [#cmd("errno")], [Cause],
+    [-1], [#cmd("EINVAL")], [#var("name") is #cmd("NULL"), empty or longer than 250
+      characters\; or CMS says that the entry conditions are not correct.],
+    [-3], [#cmd("ENOENT")], [The program was not called from an EXEC.],
+    [-4], [#cmd("EOPNOTSUPP")], [The interpreter does not answer the drop: always on
+      bREXX 1.0.1.],
+  )
+] <cms-rexxdrop-errno-tab>
+
+=== Notes
+
+- The minimum is bREXX 1.3.0. On bREXX 1.0.1 the function returns -4 with
+  #cmd("errno") #cmd("EOPNOTSUPP") and the variable is still set.
+
+=== Example
+
+The Programmer's Guide, chapter 14, "Programs for CMS", has a program,
+#cmd("TRXVAR"), whose last call drops a variable. The run on bREXX 1.0.1 shows the
+-4.
+
+=== Related
+
+@cms-rexxget, @cms-rexxset, @cms-rexxvars

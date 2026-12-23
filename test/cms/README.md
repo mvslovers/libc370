@@ -1,6 +1,6 @@
 # test/cms: the CMS programs on a VM/370 guest
 
-Twenty-four small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
+Twenty-five small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
 (`<sysroot>/cms/include` and `cms/lib/libc.a`), run on a throwaway VM/370 Community Edition
 guest, and their console output compared with the files in `fixtures/`. They are started by
 hand; mbt does not run them.

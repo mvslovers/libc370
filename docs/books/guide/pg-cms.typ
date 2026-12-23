@@ -224,8 +224,9 @@ architecture headers and headers of its own in #cmd("include/cms/"):
       (@pg-cms-call)\; #cmd("console.h"): the program stack
       and the terminal (@pg-cms-stack)\; #cmd("stdio.h"): the records of a file
       behind a stream (@pg-cms-recfun)\; #cmd("nucon.h"): the immediate
-      flags and the words of the nucleus (@pg-cms-nucon). Installed for CMS
-      only.],
+      flags and the words of the nucleus (@pg-cms-nucon)\; #cmd("rexxvar.h"):
+      the variables of the REXX EXEC that called the program
+      (@pg-cms-rexxvar). Installed for CMS only.],
     [#cmd("ext/")], [#cmd("array.h"), #cmd("int64.h"), #cmd("strutil.h"),
       #cmd("time64.h"), #cmd("version.h")],
     [#cmd("s370/")], [#cmd("atomic.h"), #cmd("ccw.h"), #cmd("savearea.h")],
@@ -333,6 +334,8 @@ other direction: the program calls a REXX EXEC or a #cmd("MODULE") as REXX does
 (@pg-cms-call-from-c). The header is installed for CMS only
 (@pg-cms-headers); a program that includes it for MVS does not compile. The runs
 in this section were made on VM/370 Community Edition with its REXX.
+The variables of the EXEC that called the program have a header of their own,
+#cmd("<cms/rexxvar.h>") (@pg-cms-rexxvar).
 
 === The Call Types
 
@@ -674,6 +677,151 @@ three arguments, the third one of the length 0, as the program passed them\; its
 value is the sum of the lengths, 10, in 2 bytes. Called as a subroutine it reports
 that, and gives no value. The last name is neither a
 #cmd("MODULE") nor an EXEC: the answer is -3, and there is no value.
+
+=== The Variables of the Calling EXEC <pg-cms-rexxvar>
+
+#idx("cms/rexxvar.h")#idx("EXECCOMM")#idx("REXX", "variables of the caller")
+#idx("variable pool")#idx("cms_rexxget")#idx("cms_rexxset")#idx("cms_rexxdrop")
+#idx("cms_rexxvars")#idx("CMS_SHVBLOCK")
+A REXX EXEC does not pass its variables to a program that it calls. The program
+can still reach them. The interpreter answers SVC 202 with the call type X'02',
+EXECCOMM, and a program that CMS called from an EXEC asks it for the variables
+of that EXEC: it fetches one, sets one, drops one. The EXEC sees the changes
+as soon as the program has returned. The header #cmd("<cms/rexxvar.h>") is for
+this. It is installed for CMS only (@pg-cms-headers) and comes with LIBC/370
+3.1.0.
+
+```
+int cms_rexxget(const char *name, char *buf, size_t size, size_t *len);
+int cms_rexxset(const char *name, const char *value, size_t len);
+int cms_rexxdrop(const char *name);
+int cms_rexxvars(CMS_SHVBLOCK *chain);
+```
+
+The first three work on one variable. #var("name") is a string of 1 to 250
+characters, ended by a null character, and the library copies it, so a string
+constant is fine. A name that is empty or longer is refused with -1 and
+#cmd("EINVAL"). The functions take the name as it is written: #cmd("stem.2") is
+the variable #cmd("STEM.2"). On the guest, the lower case names of
+@pg-cms-rxvar-c find the variables of @pg-cms-rxvar-exec.
+
+#deflist(width: 1.6in,
+  [#cmd("cms_rexxget()")], [copies the value of the variable to #var("buf"), at
+    most #var("size") bytes. #cmd("*len") is the full length of the value,
+    whether it fits or not. The copy is not padded and not ended by a null
+    character. When the value is longer than #var("size"), the program sees it
+    from the return value and from #cmd("*len"), which is then larger than
+    #var("size").],
+  [#cmd("cms_rexxset()")], [sets the variable to the #var("len") bytes at
+    #var("value"), a new variable or an old one. The bytes are only read.],
+  [#cmd("cms_rexxdrop()")], [drops the variable, as the #cmd("DROP")
+    instruction does. A name that ends in a period is a stem, and the call
+    drops every variable of the stem.],
+)
+
+==== What the Functions Return
+
+The three functions return the return bits of the one request they make, or a
+negative value when the call did not take place. #cmd("cms_rexxvars()") returns
+what the interpreter leaves in register 15. @pg-cms-rexxvar-rc-tab shows both;
+the names are the constants of the header, listed in the _Library Reference_.
+
+#tab(caption: [What the functions of #cmd("<cms/rexxvar.h>") return])[
+  #table(columns: (1.1in, 1fr),
+    [Value], [Meaning],
+    [0 or more], [The call took place. For #cmd("cms_rexxget()"),
+      #cmd("cms_rexxset()") and #cmd("cms_rexxdrop()") the value is the OR of
+      the return bits of the block: 0x01 #cmd("CMS_SHV_NEWV"), the variable was
+      new\; 0x04 #cmd("CMS_SHV_TRUNC"), the value was cut to the buffer\; 0x08
+      #cmd("CMS_SHV_BADN"), the name is not valid or not set. For
+      #cmd("cms_rexxvars()") the value is 0, or the OR of the bits that the
+      interpreter leaves in register 15, 0x08 and 0x10 (#cmd("CMS_SHV_MEMFL")).
+      The bits of each block are in its field #cmd("shvret").],
+    [-1], [The request is not valid, or CMS says that the entry conditions are
+      not. #cmd("errno") is #cmd("EINVAL").],
+    [-2], [There was no storage for a set. #cmd("errno") is #cmd("ENOMEM").],
+    [-3], [The program was not called from an EXEC, there is no EXECCOMM.
+      #cmd("errno") is #cmd("ENOENT"). This is what a program gets when it is
+      typed at the terminal.],
+    [-4], [The interpreter does not answer the function code of a block.
+      #cmd("errno") is #cmd("EOPNOTSUPP"). The other blocks of a chain are
+      answered\; the block that is not stays as it was.],
+  )
+] <pg-cms-rexxvar-rc-tab>
+
+==== The Raw Call
+
+#cmd("cms_rexxvars()") takes a chain of request blocks, of the type
+#cmd("CMS_SHVBLOCK"), joined by their field #cmd("shvnext"), and passes it to
+the interpreter in one call. It is for what the three functions cannot do:
+
+- several variables in one call, as in @pg-cms-rxvar-c\;
+- the code #cmd("CMS_SHV_NEXT") (N), which walks over all the variables of the
+  EXEC: each call gives the name and the value of the next one, and the bit
+  #cmd("CMS_SHV_LVAR") (0x02) in #cmd("shvret") marks the last. The field
+  #cmd("shvuser") holds the length of the buffer for the name\;
+- the code #cmd("CMS_SHV_PRIV") (P), which gives private information of the
+  EXEC: #cmd("ARG"), #cmd("PARM"), #cmd("PARM.")#var("n"), #cmd("SOURCE") and
+  #cmd("VERSION")\;
+- the symbolic codes #cmd("CMS_SHV_SYSET"), #cmd("CMS_SHV_SYFETCH") and
+  #cmd("CMS_SHV_SYDROP") (s, f and d). For these the name is a REXX symbol with
+  its tail substituted: #cmd("STEM.I") with #cmd("I") = 2 is #cmd("STEM.2"),
+  while a simple symbol is not substituted. The direct codes S, F and D take the
+  name as it is written. bREXX 1.3.0 has only the symbolic path and acts the
+  same for both.
+
+The _Library Reference_ has the layout of the block and the function codes.
+
+==== Which Interpreter
+
+The REXX interpreter decides which codes work. bREXX 1.3.0 answers all of them.
+The interpreter of VM/370 Community Edition 1.2 is bREXX 1.0.1, and it answers
+fetch (F) and set (S) only. Every other code comes back as -4: nothing happens
+silently. The three functions report the codes they use in the same way, so on
+bREXX 1.0.1 #cmd("cms_rexxdrop()") returns -4. The return bits differ a little
+as well. On bREXX 1.3.0 a set of a new variable gives
+#cmd("CMS_SHV_NEWV"), a fetch of a name that is not set gives
+#cmd("CMS_SHV_NEWV") with the derived name as its value and its length, and a
+value that is longer than the buffer gives #cmd("CMS_SHV_TRUNC") and the full
+length. On bREXX 1.0.1 a set gives no #cmd("CMS_SHV_NEWV"), and a fetch of a name
+that is not set gives #cmd("CMS_SHV_BADN"), copies nothing and leaves #cmd("*len")
+at 0. The run below is the one of bREXX 1.0.1.
+
+==== A Program that Reads and Sets
+
+@pg-cms-rxvar-exec is an EXEC that sets two variables and calls the program,
+@pg-cms-rxvar-c, as a command. The program fetches three variables, one of
+them cut and one that is not set, sets a variable, sets two in one call, and
+drops one.
+
+#fig(caption: [RXVAR, the EXEC that calls TRXVAR])[
+  #code(read("../ex/pg-cms/rxvar.exec"), numbers: true)
+] <pg-cms-rxvar-exec>
+
+#fig(caption: [TRXVAR, a program that works on the variables of its EXEC])[
+  #code(read("../ex/pg-cms/rxvar.c"), numbers: true)
+] <pg-cms-rxvar-c>
+
+#fig(caption: [The runs of RXVAR and of TRXVAR])[
+  #screen(raw(read("../ex/pg-cms/rxvar.txt")))
+] <pg-cms-rxvar-out>
+
+The program prints its lines first, the EXEC says its own after the program has
+returned. The value of #cmd("city") has 17 bytes and the buffer 12: the return
+value is 4, #cmd("CMS_SHV_TRUNC"), #cmd("*len") is 17, and the 12 bytes that fit
+are printed. #cmd("who") fits and the return value is 0. #cmd("nothere") is not
+set: 8, #cmd("CMS_SHV_BADN"), and the length is 0. The set of #cmd("greeting")
+returns 0 (bREXX 1.3.0 returns 1 for a new variable), and so does the chain of
+two blocks. The EXEC then says #cmd("hello, world") for #cmd("greeting"), and
+#cmd("one") and #cmd("two") for the variables of the chain, which the program
+made. The last call, #cmd("cms_rexxdrop()"), returns -4 with #cmd("errno") 45,
+#cmd("EOPNOTSUPP"), and the EXEC still has #cmd("city"). bREXX 1.3.0 answers
+the drop.
+
+The second run types #cmd("trxvar") at the terminal. There is no EXEC, the first
+call returns -3 with #cmd("errno") 2, #cmd("ENOENT"), and the program says so and
+ends. A program that is meant to be called from an EXEC and from the terminal asks
+for a variable first and takes -3 as the answer to where it was called.
 
 == Storage <pg-cms-storage>
 

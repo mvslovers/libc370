@@ -1,0 +1,16 @@
+> rxvar
+city: rc=4, length 17, text Frankfurt am
+who: rc=0, length 5, text world
+nothere: rc=8, length 0, text
+set greeting: rc=0
+set chain: rc=0
+drop city: rc=-4, errno 45
+TRXVAR gave back 0
+greeting is hello, world
+first is one and second is two
+city is Frankfurt am Main
+Ready;
+> trxvar
+city: rc=-3, errno 2
+not called from an EXEC
+Ready;
