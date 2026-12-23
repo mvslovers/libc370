@@ -847,6 +847,9 @@ src/cms/wto/@@wtotb.c	src/cms/wto/@@wtotb.c	new in 3.0.0 (#791): wto_traceback()
 src/cms/stdio/cmsio.h	src/cms/stdio/cmsio.h	area-local private header, new in 3.0.0 (#792): the FSCB, the CMS handle and the return codes of the file system commands
 src/cms/stdio/@@rdterm.c	src/cms/stdio/@@rdterm.c	new in 3.0.0 (#792): __rdterm(): one line from the stack or the terminal, WAITRD with EDIT=NO
 src/cms/stdio/@@wrterm.c	src/cms/stdio/@@wrterm.c	new in 3.0.0 (#792): __wrterm(): one line to the terminal, TYPLIN with EDIT=YES
+src/cms/console/constack.c	src/cms/console/constack.c	new in 3.1.0 (#796): console_stack() of <cms/console.h>: a line onto the program stack, ATTN LIFO or FIFO
+src/cms/console/constkd.c	src/cms/console/constkd.c	new in 3.1.0 (#796): console_stacked(): the lines on the program stack, SENTRIES
+src/cms/console/consread.c	src/cms/console/consread.c	new in 3.1.0 (#796): console_read(): a line from the terminal past the stack, WAITRD with the direct flag
 src/cms/stdio/@@cmsid.c	src/cms/stdio/@@cmsid.c	new in 3.0.0 (#792): a CMS file name as fopen() takes it: fn ft [fm [F|V [lrecl]]], CONSOLE
 src/cms/stdio/@@cmscmd.c	src/cms/stdio/@@cmscmd.c	new in 3.0.0 (#792): the file system commands as stdio uses them: command, file id, STATE, errno of a return code
 src/cms/stdio/@@aopen.c	src/cms/stdio/@@aopen.c	new in 3.0.0 (#792): __aopen() of the CMS layer: STATE, ERASE for "w", the handle; the terminal

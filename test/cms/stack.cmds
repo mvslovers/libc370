@@ -1,0 +1,5 @@
+# stack: lines on the program stack, LIFO and FIFO, read back by stdin; the depth; the limits
+tstack
+# a line on the stack and a read past it: the program waits at the terminal
+tstack direct
+!type Typed past the stack

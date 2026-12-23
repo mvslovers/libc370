@@ -1,6 +1,6 @@
 # test/cms: the CMS programs on a VM/370 guest
 
-Thirteen small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
+Fifteen small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
 (`<sysroot>/cms/include` and `cms/lib/libc.a`), run on a throwaway VM/370 Community Edition
 guest, and their console output compared with the files in `fixtures/`. They are started by
 hand; mbt does not run them.
@@ -25,7 +25,10 @@ failure). `GUEST=NAME` uses an instance you started and set up yourself instead
 
 `run.sh` links with `-Wl,-vmarc`; the archive goes to the guest's reader as a `DISK LOAD` deck,
 `VMARC UNPACK` makes the MODULE `T<NAME>` (the prefix keeps `DISK`, `TIME`, `SYSTEM` from
-colliding with CMS commands), and the commands in `NAME.cmds` run it.
+colliding with CMS commands), and the commands in `NAME.cmds` run it. A program whose
+`.cmds` has a `!deck` line is linked on the guest as well: `run.sh` compiles its TEXT deck
+(`NAME.text`) and prepares the two TXTLIBs as for a resident program (below); the `!deck`
+lines send them to the guest.
 
 ## The programs
 
@@ -48,22 +51,29 @@ colliding with CMS commands), and the commands in `NAME.cmds` run it.
 ## Programs loaded into the resident library
 
 A first line `!resident` in `NAME.cmds` makes `run.sh` compile the program to a TEXT deck (`-c`) instead of
-linking a MODULE, and `drive.py` loads it as a routine of the resident library: `LIBC TXTLIB` (every object
-of `libc.a` and `libcc370rt.a`, made by `run.sh` from the sysroot's `cms/lib`, or `CMS_LIBDIR`) and the TEXT
-deck go to the reader, `GLOBAL TXTLIB LIBC` and `RESLIB LOAD NAME ( NAME T<NAME>` make it `T<NAME>`. CMS then
+linking a MODULE, and `drive.py` loads it as a routine of the resident library: `LIBC TXTLIB` (the
+installed `cms/lib/libc.txtlib`), `CC370RT TXTLIB` (the members of the compiler's `cms/lib/libcc370rt.a`,
+made by `drive.py txtlib`; `CMS_LIBDIR` names another `cms/lib`) and the TEXT deck go to the reader,
+`GLOBAL TXTLIB LIBC CC370RT` and `RESLIB LOAD NAME ( NAME T<NAME>` make it `T<NAME>`. CMS then
 calls that one copy by name, and a command it runs that names it again enters the same code a second time.
 That is what `reenter` needs: a MODULE that runs itself is loaded again over the running image by CMS (its
 static words are 0 again), and the first entry cannot be found afterwards (`internals/cms-target.md`, "The
 active anchor").
+| `stack` | `tstack`, `tstack direct` with a typed line | `<cms/console.h>`: four lines stacked LIFO and FIFO come back from `fgets(stdin)` in the order gamma, alpha, beta, Delta, and `console_stacked()` counts 0, 4, 0; a line of 130 is stacked whole and read back whole, 131 is refused with `EINVAL` and nothing stacked, an empty line is stacked and read back empty; a wrong order and a buffer of 0 bytes give `EINVAL`; with a line on the stack `console_read()` waits at the terminal, gets the typed line in its case, and the stack still holds its line, which `fgets` reads next; nothing is left on the stack at the end |
+| `txtlib` | `!deck` of the TEXT deck, `LIBC TXTLIB` and `CC370RT TXTLIB`; `load`, `genmod`, the MODULE; `reslib load ( name`, `reslib list`, the resident command | without a library `LOAD` names the three open externals of the deck (`@@CRT0`, `PRINTF`, `@@UDIVDI`) and ends with 4; with `GLOBAL TXTLIB LIBC CC370RT` it resolves them, the `GENMOD` runs with its arguments and a `long long` division, `RESLIB LOAD` resolves the same way and the resident command runs too |
 
 ## NAME.cmds and the fixtures
 
 A `.cmds` file lists the guest commands, one per line. `!file FN FT` ... `!end` makes a file of
-80-column records on the guest (an EXEC), `!type TEXT` after a command types a line while the
-program waits for input, `!clock` takes the guest's time first. A fixture holds the console
+80-column records on the guest (an EXEC), `!deck FN FT FILE` sends a host file of 80-byte
+records (a TEXT deck, a TXTLIB; under the build directory unless absolute) to the guest as
+`FN FT A` by `READCARD`, `!type TEXT` after a command types a line while the program waits
+for input, `!clock` takes the guest's time first. A fixture holds the console
 text of every command: `> command`, the program's lines, and the `Ready` line, without the
 `T=` times. Dates, clock times and listing times become `<date>` and `<time>`; the `utc` and
-`local` lines of `time` become `<timestamp>` after the driver has compared them with the guest.
+`local` lines of `time` become `<timestamp>` after the driver has compared them with the guest. A row of `RESLIB LIST` keeps its name and
+becomes `NAME <resident>`: the entry point, page and size depend on what else is resident
+and on the library's size.
 
 The console the tests read has two limits, and the programs keep within them: it translates
 `[`, `]` and `^` to blanks, so no program prints them; it HTML-escapes `&`, `<` and `>`, which
@@ -100,6 +110,11 @@ layer of #790 to #793; `reenter` and `crtenv` are #816.
   unflushed `stdout` text of an environment run and appear when `__crtfree()` ends it; `__crtnew()` with
   a stack of 2 GB gives NULL; freeing the active environment leaves no anchor (no `printf()` until a
   `__crtset()`).
+- `stack`: `console_stack()` refuses a line over 130 characters instead of handing it to CMS,
+  which keeps 130 and drops the rest without a word; LIFO is the front of the queue, FIFO the
+  back; `console_read()` leaves the stack alone.
+- `txtlib`: the compiler's run-time members are not in `LIBC TXTLIB`; the guest needs a
+  TXTLIB of them beside it, which the test makes from `libcc370rt.a`.
 
 The console log carries the emulator's own messages (`HHC`, two letters, three digits, then a severity letter; a five-digit id is
 accepted too) at

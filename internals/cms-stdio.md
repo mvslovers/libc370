@@ -120,6 +120,16 @@ Other measurements the code rests on:
   `src/cms/stdio/@@rdterm.c`: the latter makes the `WAITRD` list by hand on the
   stack (the macro, given a register for the buffer, stores into its own list in the module's text, which a reentrant
   module must not); the length is the halfword at +14 of the list.
+- `WAITRD` with `C'D'` in byte 13 of the list reads the terminal past the
+  program stack (#796): with a line stacked, the read waited for the typed
+  line and `SENTRIES` still counted the stacked one afterwards.  The
+  Community Edition's `RDTERM` macro has no keyword for it; `__rdterm()`
+  sets the byte when asked.  `ATTN` (`C'ATTN'`, `C'LIFO'` or `C'FIFO'`, a
+  length byte and a 3-byte address) stacks a line: LIFO in front, FIFO
+  behind; 130 characters are kept and the rest dropped without a word, an
+  empty line is a line, trailing blanks stay.  `SENTRIES` (`C'SENTRIES'`
+  and eight bytes of X'FF') returns the depth in R15, 0 to 4 measured, with
+  R0 0.  The programs: `test/cms/stack.c`.
 
 ## What the library does
 
@@ -178,10 +188,14 @@ nothing written leaves no file, and a `fopen("x y", "r")` after it fails.
 `WRTERM` in lines of at most 130 characters; a longer line is several.  stdin
 takes the program stack first and the keyboard when it is empty, in the case
 it was typed.  A line of `<eof>`, `<EOF>`, `//` or a slash and an asterisk ends
-the input, as on the TSO side of the MVS library.
+the input, as on the TSO side of the MVS library.  Beyond stdio,
+`<cms/console.h>` (#796, `src/cms/console/`) puts a line on the stack
+(`console_stack()`, LIFO or FIFO), counts the stack (`console_stacked()`) and
+reads the terminal past it (`console_read()`); the three share `__fssvc()`
+and `__rdterm()` with this layer.
 
 ## Test
 
 `test/cms/` runs the programs of #794 on a guest; `files` is the one for the
 edges of this layer.  `disk`, `fileio`, `console` and `args` are the programs
-of the Done-when of #792.
+of the Done-when of #792; `stack` is the one of #796.

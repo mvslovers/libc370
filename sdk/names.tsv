@@ -273,6 +273,9 @@ CONDEEK	ibm/mvs/iefvkeys.h
 CONDJK	ibm/mvs/iefvkeys.h
 CONDPEK	ibm/mvs/iefvkeys.h
 CONNGRP	ibm/mvs/ihaacee.h
+CONSOLE_FIFO	cms/console.h
+CONSOLE_LIFO	cms/console.h
+CONSOLE_LINE	cms/console.h
 CONTG	mvs/dscb.h
 COPIESK	ibm/mvs/iefvkeys.h
 CPOIT	mvs/dscb.h
@@ -4245,6 +4248,9 @@ com	mvs/console.h
 compl	iso646.h
 connect	sys/socket.h
 conngrp	ibm/mvs/ihaacee.h
+console_read	cms/console.h
+console_stack	cms/console.h
+console_stacked	cms/console.h
 cos	math.h
 cosh	math.h
 coshl	math.h

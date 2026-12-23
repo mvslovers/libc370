@@ -3,12 +3,16 @@
 
     drive.py setup GUEST
     drive.py run   GUEST NAME BUILD [--update]
+    drive.py txtlib OUT.txtlib ARCHIVE.a...
 
 GUEST is the instance of `vm370-target up GUEST`.  `setup` readies the guest's reader,
 punch and the CMS user.  `run` takes BUILD/NAME.vmarc (the link output of run.sh), brings
 it to the guest, unpacks it as the MODULE T<NAME>, runs the commands of NAME.cmds, and
 compares the console lines with fixtures/NAME.out.  With --update it writes the fixture
 instead; read the diff before it is checked in.
+
+`txtlib` writes the members of ar370 archives as a CMS TXTLIB (ar370 rc on the member
+decks); run.sh makes the run-time's TXTLIB with it for the txtlib program.
 
 The guest side is ld370/tests/cms/guest.py of the cc370 checkout CC370_DIR; the VMARC to
 DISK LOAD deck step is its vmarc.py.
@@ -18,16 +22,19 @@ NAME.cmds, one guest command per line:
     # comment
     tname a b c           a CMS command; output up to the Ready line is recorded
     !file FN FT           the lines up to !end become the F 80 file FN FT A on the guest
+    !deck FN FT FILE      the 80-byte records of FILE (under BUILD unless absolute: a TEXT
+                          deck, a TXTLIB) become the file FN FT A, by READCARD
     !type TEXT            (after a command) a line typed at the terminal while the program waits
     !clock                run CP QUERY TIME, remember the time (for "utc" and "local" lines)
     !resident             (first line) the program is not a MODULE but a TEXT deck loaded into the
-                          resident library with RESLIB LOAD, over LIBC TXTLIB: CMS calls it by name
+                          resident library with RESLIB LOAD, over LIBC TXTLIB and CC370RT TXTLIB
+                          (run.sh makes both): CMS calls it by name
                           without loading its image again, so a command that runs it again enters
                           the same code a second time (reenter)
 
 The recorded text is made reproducible: the command echo becomes "> command", the Ready
-line loses its T= times, dates, clock times and file sizes become placeholders, and the
-reader's "RDR FILE n HAS BEEN READ" is dropped.
+line loses its T= times, dates, clock times and file sizes become placeholders, a row of
+RESLIB LIST keeps its name only, and the reader's "RDR FILE n HAS BEEN READ" is dropped.
 """
 import importlib.util
 import os
@@ -94,6 +101,8 @@ HHC = re.compile(r"^HHC(?:[A-Z]{2}\d{3}|\d{5})[A-Z] ")
 CLOCK = re.compile(r"TIME IS (\d\d):(\d\d):(\d\d) GMT \w+ (\d\d)/(\d\d)/(\d\d)")
 # LISTFILE ... ( LABEL pads an hour before 10 with a blank (" 8:27:15"); the blank goes with it
 CLOCK_TIME = re.compile(r"(?<!\d)(?: (?=\d:\d\d)\d|\d\d):\d\d(:\d\d)?\b")
+# a row of RESLIB LIST: name, entry point, page, pages, key; only the name is stable
+RESLIB = re.compile(r"^(\S{1,8})\s+[0-9A-F]{6}\s+[0-9A-F]{3}\s+\d+\s+\d+\s*$")
 STAMP = re.compile(r"\b(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\b")
 
 
@@ -124,6 +133,8 @@ def normalize(text):
             line = "Ready%s;" % (m.group(1) or "")
         if line.startswith(("utc ", "local ")):
             line = STAMP.sub("<timestamp>", line)
+        elif RESLIB.match(line):
+            line = RESLIB.sub(r"\1 <resident>", line)
         elif not line.startswith("fixed "):
             line = re.sub(r"\b\d\d/\d\d/\d\d\b", "<date>", line)
             line = CLOCK_TIME.sub("<time>", line)
@@ -148,7 +159,8 @@ def clock_seconds(text):
 
 
 def read_cmds(path):
-    """The commands of a .cmds file: ("cmd", text), ("file", fn, ft, lines) or ("clock",)."""
+    """The commands of a .cmds file: ("cmd", text), ("file", fn, ft, lines),
+    ("deck", fn, ft, file) or ("clock",)."""
     steps = []
     lines = open(path).read().splitlines()
     i = 0
@@ -165,6 +177,9 @@ def read_cmds(path):
                 i += 1
             i += 1
             steps.append(("file", fn, ft, body))
+        elif line.startswith("!deck "):
+            fn, ft, path = line.split()[1:4]
+            steps.append(("deck", fn, ft, path))
         elif line.strip() == "!clock":
             steps.append(("clock",))
         elif line.strip() == "!resident":
@@ -181,16 +196,18 @@ def setup(name):
 
 
 def load_resident(g, test, tag, build):
-    """BUILD/NAME.text and BUILD/LIBC.txtlib (run.sh) to the guest; the program becomes the
-    resident routine T<NAME>, with what it needs from the library resolved at load time."""
+    """BUILD/NAME.text, BUILD/libc.txtlib and BUILD/cc370rt.txtlib (run.sh) to the guest; the
+    program becomes the resident routine T<NAME>, with what it needs from the library and the
+    compiler's run-time resolved at load time."""
     for fn, ft, path in ((test.upper(), "TEXT", os.path.join(build, test + ".text")),
-                         ("LIBC", "TXTLIB", os.path.join(build, "LIBC.txtlib"))):
+                         ("LIBC", "TXTLIB", os.path.join(build, "libc.txtlib")),
+                         ("CC370RT", "TXTLIB", os.path.join(build, "cc370rt.txtlib"))):
         with open(path, "rb") as f:
             send(g.g, f.read())
-        text = g.cms("readcard %s %s a" % (fn, ft), 120)
+        text = g.cms("readcard %s %s a ( replace" % (fn, ft), 300)
         if "ERROR: timed out" in text:
             sys.exit("FAIL %s: READCARD %s %s: %s" % (test, fn, ft, text))
-    g.cms("global txtlib libc", 30)
+    g.cms("global txtlib libc cc370rt", 30)
     out = g.cms("reslib load %s ( name %s" % (test, tag), 120)
     if "UNDEFINED" in out or "ERROR: timed out" in out or not re.search(r"^Ready;", out, re.M):
         sys.exit("FAIL %s: RESLIB LOAD: %s" % (test, out))
@@ -224,6 +241,19 @@ def run(name, test, build, update):
             _, fn, ft, body = step
             send(g.g, cards(body))
             text = g.cms("readcard %s %s a" % (fn, ft), 60)
+            if "ERROR: timed out" in text:
+                sys.exit("FAIL %s: READCARD %s %s: %s" % (test, fn, ft, text))
+            continue
+        if step[0] == "deck":
+            _, fn, ft, path = step
+            if not os.path.isabs(path):
+                path = os.path.join(build, path)
+            with open(path, "rb") as f:
+                data = f.read()
+            if not data or len(data) % 80:
+                sys.exit("FAIL %s: %s is not a file of 80-byte records" % (test, path))
+            send(g.g, data)
+            text = g.cms("readcard %s %s a ( replace" % (fn, ft), 300)
             if "ERROR: timed out" in text:
                 sys.exit("FAIL %s: READCARD %s %s: %s" % (test, fn, ft, text))
             continue
@@ -275,10 +305,63 @@ def run(name, test, build, update):
     return 1
 
 
+def ar_members(path):
+    """The members of an ar370 archive (the GNU ar layout): [(name, bytes)]."""
+    with open(path, "rb") as f:
+        data = f.read()
+    if not data.startswith(b"!<arch>\n"):
+        sys.exit("drive.py: %s is not an ar archive" % path)
+    pos = 8
+    longnames = b""
+    out = []
+    while pos + 60 <= len(data):
+        hdr = data[pos:pos + 60]
+        if hdr[58:60] != b"`\n":
+            sys.exit("drive.py: %s: bad member header at %d" % (path, pos))
+        name = hdr[0:16].rstrip()
+        size = int(hdr[48:58])
+        body = data[pos + 60:pos + 60 + size]
+        pos += 60 + size + (size & 1)
+        if name == b"/":
+            continue                    # the symbol table
+        if name == b"//":
+            longnames = body
+            continue
+        if name.startswith(b"/"):
+            off = int(name[1:])
+            name = longnames[off:longnames.index(b"\n", off)]
+        name = name.rstrip(b"/").decode("ascii")
+        out.append((name, body))
+    return out
+
+
+def txtlib(out, archives):
+    """The members of ARCHIVES, as a CMS TXTLIB written by ar370 rc."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        files = []
+        for a in archives:
+            for name, body in ar_members(a):
+                stem = os.path.splitext(name)[0]
+                p = os.path.join(d, stem + ".text")
+                with open(p, "wb") as f:
+                    f.write(body)
+                files.append(p)
+        if not files:
+            sys.exit("drive.py: no members in %s" % " ".join(archives))
+        r = subprocess.run(["ar370", "rc", out] + files, capture_output=True, text=True)
+        if r.returncode != 0:
+            sys.exit("drive.py: ar370 rc %s failed: %s" % (out, r.stderr or r.stdout))
+    print("wrote %s (%d members)" % (out, len(files)))
+    return 0
+
+
 def main(argv):
     if len(argv) >= 3 and argv[1] == "setup":
         setup(argv[2])
         return 0
+    if len(argv) >= 4 and argv[1] == "txtlib":
+        return txtlib(argv[2], argv[3:])
     if len(argv) >= 5 and argv[1] == "run":
         return run(argv[2], argv[3], argv[4], "--update" in argv[5:])
     print(__doc__)

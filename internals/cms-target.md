@@ -13,7 +13,7 @@ default, what libc370 always was) and VM/370 CMS (`--target cms`, new in
 2.0.0 or later.
 
 ```
-python3 sdk/mklibc.py build   --target cms    # build/cms/libc.a
+python3 sdk/mklibc.py build   --target cms    # build/cms/libc.a and libc.txtlib
 python3 sdk/mklibc.py install --target cms    # <sysroot>/cms/include, <sysroot>/cms/lib
 python3 sdk/mklibc.py stage DIR --target cms  # DIR/include, DIR/lib
 make build-cms | install-cms                  # the same
@@ -35,6 +35,25 @@ list does not take out is an error (two sources, one stem).
 The generated `.s` of the cms build lies under `build/cms/s/`, not beside the
 `.c`, so that the two targets never share a file.
 
+### The TXTLIB
+
+The cms build writes the same members a second time as a CMS TXTLIB,
+`build/cms/libc.txtlib` (`ar370 rc` with the `.txtlib` suffix; on the guest
+the file is `LIBC TXTLIB`), and `install` and `stage` put it beside `libc.a`
+in `cms/lib` (#796).  A program linked on the workstation does not need it:
+`cc370 -mcms` resolves against `libc.a` and writes a MODULE.  A TEXT deck
+linked on the guest does: `LOAD` and `RESLIB LOAD` take what the deck leaves
+open from the libraries of `GLOBAL TXTLIB`, so a program that is loaded
+resident, or that a user links there, keeps the library out of its own deck.
+Measured on VM/370 CE 1.2 (`test/cms/txtlib.c`): a deck with `@@CRT0`,
+`PRINTF` and `@@UDIVDI` open loads with `GLOBAL TXTLIB LIBC CC370RT`, runs
+after `GENMOD`, and runs as the resident command `RESLIB LOAD ... ( NAME`
+made of it; without the libraries `LOAD` names the three.  `@@UDIVDI` is the
+compiler's: the members of `cms/lib/libcc370rt.a` are not in `libc.txtlib`,
+because they are cc370's and change with it, so the guest needs a TXTLIB of
+them beside `LIBC` (the test makes `CC370RT TXTLIB` from the archive with
+`test/cms/drive.py txtlib`; cc370 shipping one is cc370's issue).
+
 Assembler: libc370's own `maclib/`, then maclib370's CMS macros (the libraries
 of `cms/SEARCH` of a checkout, or `cms/macros` of an installed tree), then
 cc370's `macros/cms`. Never MVS's: CMS has its own OS macros, and an MVS one
@@ -46,9 +65,12 @@ standing in for them would assemble a program a CMS guest cannot run.
 installed for CMS: `mvs/`, `ibm/` (MVS's system interfaces), the socket
 headers (`sys/socket.h`, `sys/select.h`, `netdb.h`, `netinet/`, `arpa/`),
 `dynit.h` (SVC 99) and `unistd.h` (`sleep()`/`usleep()` wait on an MVS ECB and
-STIMER). The rule is `ships()` in `sdk/headermap.py`; the `systems` column of
-`sdk/headermap.tsv` writes it out per header and `headermap.py check` fails
-when the two disagree. `sdk/hdrcheck.py --target cms` compiles every header
+STIMER). The other way round, `include/cms/` is CMS's own interfaces and the
+MVS build does not install it (#796: `cms/console.h`, the program stack and
+the direct terminal read). The rule is `ships()` in `sdk/headermap.py`; the
+`systems` column of `sdk/headermap.tsv` writes it out per header and
+`headermap.py check` fails when the two disagree; a header newer than the 1.x
+map (`cms/console.h` is one) is in the `NEW` table of `headermap.py` instead. `sdk/hdrcheck.py --target cms` compiles every header
 alone under `cc370 -mcms -Wall -Werror` against a copy of only those, so a
 portable header that includes one of MVS's fails.
 
