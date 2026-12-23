@@ -84,4 +84,12 @@ extern long cmsnextlen(FILE *fp);
    cmssetrec(fp, cmsrecs(fp) + 1).  0, or -1 with errno. */
 extern int  cmsappend(FILE *fp);
 
+/* cmsrecfm() - the record format and the record length of the file behind
+   the stream, as LISTFILE shows them: *recfm is 'F' or 'V'; *lrecl is the
+   record length of an F file and the length of the longest record of a V
+   file.  A file nothing was written to does not exist yet; it gives the
+   format and length it will be made with.  0, or -1 with errno: EINVAL
+   for a null pointer, EBADF and ESPIPE as for the other functions above. */
+extern int  cmsrecfm(FILE *fp, char *recfm, size_t *lrecl);
+
 #endif /* CMS_STDIO_H */

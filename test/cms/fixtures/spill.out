@@ -1,0 +1,89 @@
+> tspill
+write F 7: ok
+open r+: ok
+to record 3: ok
+write Done 3 Long 4: ok
+at record 5: ok
+read on: Line 5: ok
+close r+: ok
+F 7 after the long line: 5 lines <Line 1|Line 2|Done 3|Long 4|Line 5>
+F 7 after the long line: ok
+write F 6: ok
+open r+ on F 6: ok
+seek to 13: ok
+write Done 3: ok
+close r+ on F 6: ok
+F 6 after the byte write: 5 lines <Line 1|Line 2|Done 3|Line 4|Line 5>
+F 6 after the byte write: ok
+write F 7 again: ok
+open r+ for three: ok
+to record 1: ok
+a line over three records: ok
+at record 4: ok
+to record 5: ok
+a line over the end of the file: ok
+eight records: ok
+close r+ for three: ok
+F 7 over three and over the end: 8 lines <aaaaaaa|bbbbbbb|ccc|Line 4|Last 5|and the|n some|more>
+F 7 over three and over the end: ok
+open w+: ok
+write two lines: ok
+rewind: ok
+a line over two records: ok
+read the line after: ok
+close w+: ok
+F 5 after w+: 2 lines <12345|6789>
+F 5 after w+: ok
+write V: ok
+open r+ on V: ok
+to record 2: ok
+a longer line is refused: ok
+back to record 2: ok
+one of its length is taken: ok
+close r+ on V: ok
+V after r+: 3 lines <aa|BBBB|cc>
+V after r+: ok
+write F 7 for ,record: ok
+open a,record: ok
+to record 3: ok
+13 bytes are refused: ok
+still at record 3: ok
+7 bytes are taken: ok
+at record 4: ok
+close a,record: ok
+F 7 after ,record: 5 lines <Line 1|Line 2|Done 3|Line 4|Line 5>
+F 7 after ,record: ok
+r+,record is refused: ok
+open the F file: ok
+an F 7 file: recfm F lrecl 7
+an F 7 file: ok
+write F 30: ok
+an F 30 file: recfm F lrecl 30
+an F 30 file: ok
+open the V file: ok
+a V file, longest 4: recfm V lrecl 4
+a V file, longest 4: ok
+write V, longest 9: ok
+a V file for appending: recfm V lrecl 9
+a V file for appending: ok
+append a longer record: ok
+close the V file: ok
+a V file, longest 12: recfm V lrecl 12
+a V file, longest 12: ok
+a file that is not there yet: recfm F lrecl 40
+a file that is not there yet: ok
+the terminal has no format: ok
+a null stream: ok
+all ok
+Ready;
+> listfile spl* data a ( label
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+SPLF     DATA     A1  F     7      5      1  <date>   <time>  MNT191
+SPLG     DATA     A1  F     6      5      1  <date>   <time>  MNT191
+SPLH     DATA     A1  F     7      8      1  <date>   <time>  MNT191
+SPLI     DATA     A1  F     5      2      1  <date>   <time>  MNT191
+SPLV     DATA     A1  V     4      3      1  <date>   <time>  MNT191
+SPLJ     DATA     A1  F     7      5      1  <date>   <time>  MNT191
+SPLK     DATA     A1  F    30      1      1  <date>   <time>  MNT191
+SPLW     DATA     A1  V    12      4      1  <date>   <time>  MNT191
+Ready;

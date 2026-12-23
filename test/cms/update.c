@@ -1,6 +1,7 @@
 /* update: the modes with a '+', the ",record" option and tmpfile() on CMS
  * files (#804).  "r+" writes over the record it read: in an F file a shorter
- * or a longer line up to the record length, in a V file one of the same
+ * or a longer line (over the record length it goes on in the next record, see
+ * spill.c), in a V file one of the same
  * length; at the end it appends.  "w+" and "a+" read back what they wrote.
  * tmpfile() leaves no file behind.  "a+" on a file that is not there, "w+"
  * and tmpfile() read before anything is written are at the end of nothing
@@ -122,18 +123,17 @@ int main(void)
     }
     same("F after r+", "UPDF DATA A1", 6, "line 1|line 2|third line, longer|line 4|5|line 6");
 
-    /* a line longer than the record length is refused where it would grow */
+    /* a line longer than the record length goes on in the next record (#843;
+       spill.c has the cases) */
     f = fopen("UPDF DATA A1", "r+");
     check("open r+ again", f != NULL);
     if (f != NULL) {
-        errno = 0;
-        check("a line over the record length is refused",
-            fputs("twenty-five characters!!!\n", f) == EOF && errno == EOPNOTSUPP);
-        clearerr(f);
-        check("close after refusal", fclose(f) == 0);
+        check("a line over the record length goes on",
+            fputs("twenty-five characters!!!\n", f) >= 0);
+        check("close after the long line", fclose(f) == 0);
     }
-    same("F after the refusal", "UPDF DATA A1", 6,
-        "twenty-five characte|line 2|third line, longer|line 4|5|line 6");
+    same("F after the long line", "UPDF DATA A1", 6,
+        "twenty-five characte|rs!!!|third line, longer|line 4|5|line 6");
 
     /* w+ on a V file: write, read back, seek to a line, append */
     f = fopen("UPDW DATA A1 V", "w+");

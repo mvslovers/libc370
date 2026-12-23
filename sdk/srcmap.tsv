@@ -861,6 +861,7 @@ src/cms/stdio/cmsfilelen.c	src/cms/stdio/cmsfilelen.c	new in 3.1.0 (#818): cmsfi
 src/cms/stdio/cmsateof.c	src/cms/stdio/cmsateof.c	new in 3.1.0 (#818): cmsateof() of <cms/stdio.h>, whether the next read returns end of file
 src/cms/stdio/cmsnextlen.c	src/cms/stdio/cmsnextlen.c	new in 3.1.0 (#818): cmsnextlen() of <cms/stdio.h>, the length of what the next line read returns
 src/cms/stdio/cmsappend.c	src/cms/stdio/cmsappend.c	new in 3.1.0 (#818): cmsappend() of <cms/stdio.h>, put a stream at the end of its file
+src/cms/stdio/cmsrecfm.c	src/cms/stdio/cmsrecfm.c	new in 3.1.0 (#843): cmsrecfm() of <cms/stdio.h>, the record format and length of a stream's file
 src/cms/stdio/@@cmscmd.c	src/cms/stdio/@@cmscmd.c	new in 3.0.0 (#792): the file system commands as stdio uses them: command, file id, STATE, errno of a return code
 src/cms/stdio/@@aopen.c	src/cms/stdio/@@aopen.c	new in 3.0.0 (#792): __aopen() of the CMS layer: STATE, ERASE for "w", the handle; the terminal
 src/cms/stdio/@@aread.c	src/cms/stdio/@@aread.c	new in 3.0.0 (#792): __aread() of the CMS layer: RDBUF by record number, blanks off a text record; a line of the stack or the keyboard

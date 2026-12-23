@@ -4263,6 +4263,7 @@ cmsappend	cms/stdio.h
 cmsateof	cms/stdio.h
 cmsfilelen	cms/stdio.h
 cmsnextlen	cms/stdio.h
+cmsrecfm	cms/stdio.h
 cmsrecno	cms/stdio.h
 cmsrecs	cms/stdio.h
 cmssetrec	cms/stdio.h
