@@ -4,12 +4,18 @@
 *  __nucbm(addr, andmask, ormask) - the byte at addr, an address in  *
 *  the nucleus, becomes (byte AND andmask) OR ormask. Returns 0.     *
 *                                                                     *
+*  Internal: callers go through src/cms/nucon/cmsnucon.c, which      *
+*  makes the checks this routine does not. It is an external symbol  *
+*  only because the C file is another object.                        *
+*                                                                     *
 *  The byte is read and written inside the window, with              *
 *  interruptions disabled, so that a flag another routine sets from  *
 *  an interruption (the immediate commands HI, TS, TE) is not lost   *
 *  between the read and the write; the window is the four            *
 *  instructions IC, NR, OR, STC. Key and mask are saved and put back *
-*  as in @@NUCST, in the frame of the call: reentrant.               *
+*  as in @@NUCST, in the frame of the call: reentrant. As there,     *
+*  STNSM x,0 assumes a PSW in BC mode (in EC mode it would also      *
+*  switch DAT off); CMS-370 on VM/370 runs in BC mode.               *
 *                                                                     *
 *  The caller (src/cms/nucon/cmsnucon.c) has checked that addr is    *
 *  the flag byte. The behaviour is that of CMSSETFL in GCCLIB,       *
@@ -18,8 +24,8 @@
 ***********************************************************************
          COPY  PDPTOP
          CSECT
-         ENTRY @@NUCBM
          PRINT GEN
+*                                       PDPPRLG makes @@NUCBM an entry
 @@NUCBM  PDPPRLG CINDEX=0,FRAME=96,BASER=12
          L     R4,0(,R1)                addr
          L     R3,4(,R1)                andmask

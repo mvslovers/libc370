@@ -52,7 +52,10 @@ int cms_nucon_get(size_t offset, unsigned *value)    __asm__("CMSNUGET");
 /* cms_nucon_set() - store value in the word of NUCON at offset, inside the
 ** window described above.  Returns 0; -1 with errno EINVAL when offset is
 ** not on a word or the word is not wholly inside NUCON, and nothing is
-** stored.
+** stored.  The accepted range, 0 to the length of NUCON minus 4, includes the
+** old and new interruption PSWs and the interruption save areas: the offset
+** must never come from unchecked input (a command argument, a value read from
+** a file).
 */
 int cms_nucon_set(size_t offset, unsigned value)     __asm__("CMSNUSET");
 
