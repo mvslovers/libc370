@@ -49,7 +49,7 @@ __PDPCLIB_API__ void *malloc(size_t size)
                 size /= 10;
             } while (size);
             while (n) msg[i++] = digits[--n];
-            __wrterm(msg, i);
+            (void)__wrterm(msg, i);
         }
 #else
         {

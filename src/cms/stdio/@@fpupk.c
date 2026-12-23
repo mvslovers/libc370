@@ -10,4 +10,4 @@
 */
 #include "src/internal/fileio.h"
 
-const void *const __fpupk[2] = { (const void *)__fpswt, (const void *)__fpupc };
+const void *const __fpupk[2] = { (const void *)&__fpswt, (const void *)&__fpupc };
