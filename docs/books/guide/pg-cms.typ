@@ -645,8 +645,7 @@ the file there is no record to go over, and the line is appended as a new record
 and writes over both. It then appends to the second with #cmd("a+"), and asks CMS
 with #cmd("STATE") whether the file of a #cmd("tmpfile()") is there while the
 stream is open and after #cmd("fclose()"): #cmd("TMP0001 TMP") is the first name
-#cmd("tmpnam()") and #cmd("tmpfile()") share one counter, and #cmd("TMP0001 TMP")
-is the first name of that counter.
+of the counter that #cmd("tmpnam()") and #cmd("tmpfile()") share.
 
 #fig(caption: [UPDATE, writing over records])[
   #code(read("../ex/pg-cms/update.c"), numbers: true)

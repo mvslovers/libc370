@@ -58,7 +58,7 @@ says so briefly and concentrates on what is particular to MVS.
 
 The chapters follow the headers. The standard and POSIX headers come first,
 in alphabetical order, then sockets, then the MVS extensions grouped by
-subject, then the remaining extensions and the header that is for CMS only. Appendix A lists the mappings of MVS
+subject, then the remaining extensions and the headers that are for CMS only. Appendix A lists the mappings of MVS
 control blocks that the library provides as C structures.
 
 == How to Read a Function Entry
