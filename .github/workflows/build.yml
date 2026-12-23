@@ -21,6 +21,14 @@
 #   default-version separator, so every such name becomes an empty symbol and
 #   they all collide ("multiple definition of `no symbol'").  Mach-O has no
 #   symbol versioning, and macOS is where the tests are written.
+#   macOS arm64 runners are sometimes not handed out at all: GitHub gives up
+#   after 15 minutes ("The job was not acquired by Runner of type hosted",
+#   conclusion cancelled, no step ran; #813).  So the tests run on two runners
+#   in parallel, host-tests-arm64 (macos-latest) and host-tests-intel
+#   (macos-15-intel), and the job host-tests, the one to read, is green when at
+#   least one of them passed and neither failed.  A cancelled leg counts as a
+#   missing runner only while the other leg passed; a test that fails on
+#   either architecture still fails the run.
 #
 # package (Linux)  the release artifacts of #326, on every run: the sysroot
 #   tarball, libc370-dev .deb, libc370-devel .rpm (nFPM, pinned by checksum),
@@ -372,7 +380,7 @@ jobs:
             dist/SHA256SUMS
           if-no-files-found: error
 
-  host-tests:
+  host-tests-arm64:
     runs-on: macos-latest
     steps:
       - name: Checkout
@@ -380,6 +388,37 @@ jobs:
 
       - name: Host tests
         run: make test-host
+
+  host-tests-intel:
+    runs-on: macos-15-intel
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Host tests
+        run: make test-host
+
+  # The result of the two legs above (#813).  It runs when one of them is
+  # cancelled or fails; it is skipped only when the whole run is cancelled.
+  host-tests:
+    needs: [host-tests-arm64, host-tests-intel]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: At least one runner passed, none failed
+        env:
+          ARM64: ${{ needs.host-tests-arm64.result }}
+          INTEL: ${{ needs.host-tests-intel.result }}
+        run: |
+          {
+            echo "### host tests"
+            echo "- arm64 (macos-latest): $ARM64"
+            echo "- intel (macos-15-intel): $INTEL"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$ARM64" != failure ] && [ "$INTEL" != failure ] || exit 1
+          [ "$ARM64" = success ] || [ "$INTEL" = success ] || exit 1
+          [ "$ARM64" = success ] && [ "$INTEL" = success ] ||
+            echo "::warning::one macOS runner was not available; the other ran the tests"
 
   books:
     name: manuals (typst)
