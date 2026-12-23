@@ -1998,7 +1998,7 @@ Pointers only. The reasoning lives in the closing comments and the PRs.
   - #844 (PR #864) - `<cms/call.h>`: `cms_function()` and `cms_subroutine()`, a
     REXX EXEC (through the command `EXEC`) or a MODULE called from C with call
     type X'05'; `test/cms/` `callfn` (uses `!origin`) and `callmem`;
-    `internals/cms-target.md`.
+    `internals/cms-target.md`. Book: PR #871.
 
 - **2026-12-22, on `next`, for 3.0.0:**
   - #795 - the book chapter "Programs for CMS" (ML01-0003, chapter 14), the

@@ -9,16 +9,19 @@ those under #cmd("mvs/") are the interface to MVS. They exist for CMS only:
 the CMS target installs them, and the MVS target does not, so a program that
 includes one is a program for CMS. How to write, build and run such a program
 is the subject of chapter 14, "Programs for CMS", of the _LIBC/370
-Programmer's Guide_. The interfaces of this chapter come with LIBC/370 3.0.0.
+Programmer's Guide_. The interfaces of this chapter come with LIBC/370 3.0.0, except #cmd("cms_function()")
+and #cmd("cms_subroutine()"), which come with 3.1.0.
 
 #tab(caption: [CMS headers])[
   #table(columns: (1.35in, 1fr),
     [Header], [Provides],
-    [#cmd("<cms/call.h>")], [how CMS called the program, and the value that a
-      function returns to a REXX caller: #cmd("cms_calltype()"),
-      #cmd("cms_plist()"), #cmd("cms_eplist()"), #cmd("cms_isproc()") and
-      #cmd("cms_return()"), with the types #cmd("PLIST"), #cmd("ADLEN"),
-      #cmd("EPLIST") and #cmd("EVALBLOK") (@cms-call)],
+    [#cmd("<cms/call.h>")], [how CMS called the program, the value that a
+      function returns to a REXX caller, and the call of a REXX EXEC or a
+      #cmd("MODULE") from C: #cmd("cms_calltype()"), #cmd("cms_plist()"),
+      #cmd("cms_eplist()"), #cmd("cms_isproc()"), #cmd("cms_return()"),
+      #cmd("cms_function()") and #cmd("cms_subroutine()"), with the types
+      #cmd("PLIST"), #cmd("ADLEN"), #cmd("EPLIST") and #cmd("EVALBLOK")
+      (@cms-call)],
     [#cmd("<cms/crt.h>")], [the runtime anchor of an entry: #cmd("__crtget()"),
       #cmd("__crtset()"), #cmd("__crtnew()") and #cmd("__crtfree()")
       (@cms-crt)],
@@ -48,11 +51,13 @@ types that have one. The start-up code of the library makes #cmd("argc") and
 themselves, for a program that must know how it was called, wants an argument
 as it was written, blanks included, or returns a value to REXX.
 
-Four of the five functions only read words that the start-up code saved at
+Four of the seven functions only read words that the start-up code saved at
 entry. The fifth, #cmd("cms_return()"), takes storage from CMS. The words are
 those of the entry that is active: a program that CMS enters a
 second time while it runs reads the words of the second entry, and those of
-the first again when the second has ended.
+the first again when the second has ended. The last two, #cmd("cms_function()")
+and #cmd("cms_subroutine()"), are the other direction: the program calls an
+EXEC or a #cmd("MODULE").
 
 The Programmer's Guide explains the lists with examples, and a program that
 calls itself in each way, and shows what it sees. This chapter is the
@@ -483,6 +488,143 @@ a command, a function and a subroutine, with the output of the runs.
 === Related
 
 @cms-calltype, @cms-eplist, @cms-isproc
+
+== cms\_function <cms-function>
+
+#idx("cms_function")
+#idx("REXX", "calling from C")
+#idx("EXEC", "calling from C")
+=== Format
+
+```
+#include <cms/call.h>
+
+int cms_function(const char *name, const ADLEN *args, int argc,
+                 char **value, size_t *len);
+```
+
+=== Description
+
+#cmd("cms_function()") calls a REXX EXEC or a #cmd("MODULE") as a function, the
+way REXX calls one: with SVC 202, call type X'05', the name of the callee as the
+PLIST and an EPLIST of six words (@cms-eplist-type). #var("name") is the name of
+the callee. Each of its words, up to 100, becomes one token of the PLIST, in
+upper case and cut to eight characters. The EPLIST holds #var("name") as it is
+written, so the callee reads the text that the caller wrote and not an upper case
+copy of it.
+
+The arguments are the #var("argc") elements of #var("args"), of the type
+#cmd("ADLEN") (@cms-adlen): the address and the length of each. The array is
+not ended by an element for which #cmd("CMS_ARGS_END()") is true. The function
+makes a copy with that element at the end, and the array of the caller is not
+changed. An argument of the length 0 is an empty argument\; an EXEC sees it as an
+argument that was left out, and #cmd("arg()") does not count it. For #var("argc")
+0, #var("args") may be #cmd("NULL").
+
+The callee gives its value as an #cmd("EVALBLOK") (@cms-evalblok-type), an EXEC
+with its #cmd("EXIT") or #cmd("RETURN") expression, a #cmd("MODULE") with
+#cmd("cms_return()") (@cms-return). The function copies the value to a block that
+it takes with #cmd("malloc()"), puts a null character behind it, and stores the
+address of the block in #cmd("*value") and the length of the value, without the
+null character, in #cmd("*len"). The block of CMS is given back with
+#cmd("DMSFRET") before the function returns. A callee that gives no value gives an
+empty value: a block that holds the null character, and #cmd("*len") 0. The program
+frees the block with #cmd("free()").
+
+=== Returns
+
+When the callee ran, its return code: register 15 of a #cmd("MODULE"); for an EXEC
+the return code of the interpreter, which is 0 when the EXEC ran. This is not the
+value of the callee. -3 when the name is neither a #cmd("MODULE") nor an EXEC,
+and then #cmd("*value") is #cmd("NULL"). -1 when the call did not take place,
+with #cmd("errno") set, and then #cmd("*value") is #cmd("NULL") as well. In
+every case #cmd("*len") is 0 unless there is a value.
+
+=== Errors
+
+#tab(caption: [The errors of #cmd("cms_function()")])[
+  #table(columns: (1.1in, 1fr),
+    [#cmd("errno")], [Cause],
+    [#cmd("EINVAL")], [#var("name") is #cmd("NULL") or has no word\; #var("argc")
+      is negative\; #var("args") is #cmd("NULL") and #var("argc") is above 0\;
+      #var("value") or #var("len") is #cmd("NULL")\; or the value block of the
+      callee has a header that does not fit its size.],
+    [#cmd("E2BIG")], [#var("name") has more words than the PLIST takes, 100.],
+    [#cmd("ENOMEM")], [There is no storage for the argument list, the value or the
+      command that looks for the EXEC.],
+    [#cmd("EIO")], [CMS does not take back its block of the value.],
+  )
+] <cms-function-errno-tab>
+
+=== Notes
+
+- The search order: the library first calls the bare name, which CMS finds when it
+  is a #cmd("MODULE") or a function package. When CMS answers -3, and
+  #cmd("STATE name EXEC *") finds the file, the library calls again with the
+  command #cmd("EXEC") in front of the name, as REXX does, with the same
+  arguments. When a #cmd("MODULE") and an EXEC have the same name, the library calls
+  the #cmd("MODULE"). A call of the same name in a REXX EXEC runs the EXEC.
+- A callee that is a #cmd("MODULE") built with this library is loaded by CMS at its
+  load address, over the program that is running if that has the same address. The
+  caller must have another load address, for example by #cmd("LOAD ( ORIGIN")
+  when it is linked on the CMS system. A caller of an EXEC need not.
+- The function keeps no state between calls: 1000 calls of an EXEC that returns
+  3000 bytes leave the free storage as it was.
+- For a call that returns no value, see @cms-subroutine.
+
+=== Example
+
+The Programmer's Guide, chapter 14, "Programs for CMS", section "The Call of
+CMS and the Value for REXX", has a program, #cmd("TFCALL"), that calls an EXEC and
+the #cmd("MODULE") #cmd("TCALL") as functions and as subroutines, and the EXEC it
+calls, with the output of the run.
+
+=== Related
+
+@cms-subroutine, @cms-return, @cms-calltype, @cms-adlen, @cms-evalblok-type
+
+== cms\_subroutine <cms-subroutine>
+
+#idx("cms_subroutine")
+#idx("subroutine", "called from C")
+=== Format
+
+```
+#include <cms/call.h>
+
+int cms_subroutine(const char *name, const ADLEN *args, int argc);
+```
+
+=== Description
+
+#cmd("cms_subroutine()") makes the call of @cms-function as a subroutine, the way
+the #cmd("CALL") instruction of REXX does: the X'80' flag is set in the high byte
+of register 0, and the callee expects no value. A callee that is a program of this
+library sees #cmd("cms_isproc()") return 1. #var("name"), #var("args") and
+#var("argc") are as for #cmd("cms_function()"), and so are the search order and
+the way an EXEC is found.
+
+=== Returns
+
+What #cmd("cms_function()") returns: the return code of the callee, -3 for a name
+that is neither a #cmd("MODULE") nor an EXEC, -1 with #cmd("errno") set when the
+call did not take place. A value that the callee gives is discarded, the
+#cmd("EXIT") expression of an EXEC among them, and the block of CMS that held it
+is given back.
+
+=== Errors
+
+The errors of @cms-function-errno-tab, except that there is no #var("value") and
+no #var("len") to be #cmd("NULL"), and that no value block is read.
+
+=== Notes
+
+- The code of an EXEC that ended with #cmd("exit 7") is 0, as for
+  #cmd("cms_function()"): the 7 was its value, and a call as a subroutine drops it.
+
+=== Related
+
+@cms-function, @cms-isproc
 
 == \_\_crtget <cms-crt-__crtget>
 #idx("__crtget", "on CMS")

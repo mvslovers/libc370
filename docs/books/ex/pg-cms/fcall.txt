@@ -1,0 +1,21 @@
+> tfcall
+FCALLEE got 1 argument(s)
+fcallee: rc=0, 23 bytes <first=Two Words second=>
+FCALLEE got 1 argument(s)
+fcallee: rc=0, 1 bytes <7>
+FCALLEE got 1 argument(s)
+fcallee as a subroutine: rc=0
+called as a function
+text <tcall>
+argument 1: <a> 1 bytes
+argument 2: <two words> 9 bytes
+argument 3: <> 0 bytes
+tcall: rc=0, 2 bytes <10>
+called as a subroutine
+text <tcall>
+argument 1: <a> 1 bytes
+argument 2: <two words> 9 bytes
+argument 3: <> 0 bytes
+tcall as a subroutine: rc=0
+nosuch: rc=-3, no such MODULE or EXEC
+Ready;

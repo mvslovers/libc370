@@ -1,0 +1,5 @@
+/* FCALLEE: the EXEC that TFCALL calls */
+parse arg first, second
+say 'FCALLEE got' arg() 'argument(s)'
+if first = 'seven' then exit 7
+return 'first='first' second='second
