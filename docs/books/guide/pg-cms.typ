@@ -62,7 +62,7 @@ systems. What touches the system is written twice. @pg-cms-diff-tab lists it.
 ] <pg-cms-diff-tab>
 
 Everything that has no counterpart on CMS is missing and does not compile or
-link. @pg-cms-missing lists what is not in 3.1.0.
+link. @pg-cms-missing lists what is not in 3.0.0.
 
 == Installing the Library for CMS <pg-cms-install>
 
@@ -902,12 +902,12 @@ Two rules hold for a program that switches:
 #idx("environment", "on CMS")#idx("getenv", "on CMS")
 #cmd("getenv()"), #cmd("setenv()"), #cmd("putenv()") and #cmd("unsetenv()") work as
 on MVS on an array in the storage of the program. The array is empty at the start:
-CMS has no #cmd("SYSENV"), and nothing is loaded from a file in 3.1.0. A program
+CMS has no #cmd("SYSENV"), and nothing is loaded from a file in 3.0.0. A program
 that sets a variable sees it, and so does #cmd("tzset()") for #cmd("TZ");
 the variable does not leave the program. #cmd("loadenv()"), #cmd("setenvi()")
 and #cmd("getenvi()") are not in the library for CMS.
 
-== What Is Not in 3.1.0 <pg-cms-missing>
+== What Is Not in 3.0.0 <pg-cms-missing>
 
 #idx("CMS", "limits")
 @pg-cms-missing-tab lists what a program cannot do on CMS in this release, and
