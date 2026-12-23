@@ -222,7 +222,9 @@ architecture headers and headers of its own in #cmd("include/cms/"):
       (@pg-cms-anchor)\; #cmd("call.h"): how CMS called the program and the value
       returned to REXX (@pg-cms-call)\; #cmd("console.h"): the program stack
       and the terminal (@pg-cms-stack)\; #cmd("stdio.h"): the records of a file
-      behind a stream (@pg-cms-recfun). Installed for CMS only.],
+      behind a stream (@pg-cms-recfun)\; #cmd("nucon.h"): the immediate
+      flags and the words of the nucleus (@pg-cms-nucon). Installed for CMS
+      only.],
     [#cmd("ext/")], [#cmd("array.h"), #cmd("int64.h"), #cmd("strutil.h"),
       #cmd("time64.h"), #cmd("version.h")],
     [#cmd("s370/")], [#cmd("atomic.h"), #cmd("ccw.h"), #cmd("savearea.h")],
@@ -1166,6 +1168,129 @@ A program that starts itself again through #cmd("system()"), or in any other way
 through SVC 202, enters its own code a second time while the first entry is
 still active. Whether that works depends on how CMS finds the program. See
 @pg-cms-anchor.
+
+== Immediate Commands and the Nucleus <pg-cms-nucon>
+
+#idx("immediate commands")#idx("HI")#idx("TS")#idx("TE")#idx("NUCON")
+#idx("<cms/nucon.h>")#idx("cms_flag")#idx("cms_flagset")
+#idx("CMS_FLAG_HALT")#idx("CMS_FLAG_TRACE")#idx("cms_nucon_get")
+#idx("cms_nucon_set")#idx("nucleus", "CMS")
+CMS has commands that a user types while a program runs and that take effect
+at once: the immediate commands. Three of them matter to a program that runs for
+a while, such as a command processor. #cmd("HI"), halt interpretation, asks it
+to stop. #cmd("TS"), trace start, and #cmd("TE"), trace end, switch its trace on
+and off. The commands stop and trace nothing themselves. Each sets or clears a
+bit in one byte of the nucleus, the EXEC flag byte, and the program that wants
+to honour the command looks at the byte. The header #cmd("<cms/nucon.h>") gives
+a program that byte. It comes with LIBC/370 3.1.0 and is installed for CMS only
+(@pg-cms-headers).
+
+#tab(caption: [The immediate commands and the flags])[
+  #table(columns: (1.0in, 1fr, 2.0in),
+    [Command], [What it does to the flag byte], [Flag],
+    [#cmd("HI")], [sets the halt bit, X'10'], [#cmd("CMS_FLAG_HALT")],
+    [#cmd("TS")], [sets the trace bit, X'01'], [#cmd("CMS_FLAG_TRACE")],
+    [#cmd("TE")], [clears the trace bit], [#cmd("CMS_FLAG_TRACE")],
+  )
+] <pg-cms-nucon-cmds>
+
+#tab(caption: [The functions of #cmd("<cms/nucon.h>")])[
+  #table(columns: (2.3in, 1fr),
+    [Function], [Does],
+    [#cmd("cms_flag(which)")], [tells whether a flag is set.],
+    [#cmd("cms_flagset(which, on)")], [sets a flag or clears it.],
+    [#cmd("cms_nucon_get(offset, &value)")], [reads a word of the nucleus.],
+    [#cmd("cms_nucon_set(offset, value)")], [writes a word of the nucleus.],
+  )
+] <pg-cms-nucon-tab>
+
+The _LIBC/370 Library Reference_ has an entry for each of them in the chapter
+"CMS Interfaces".
+
+=== Polling the Flags <pg-cms-nucon-flags>
+
+#cmd("cms_flag()") returns 1 when the flag is set and 0 when it is clear. A
+program calls it between two steps of its work, often enough that a command
+typed by the user takes effect soon, and not so often that the calls cost more
+than the work. The call is a load of one byte. @pg-cms-work does a step of
+work in a loop. After each step it looks at the halt flag. When the flag is
+set, the program clears it and ends. Otherwise it looks at the trace flag, and
+while that is set it writes a line for each step.
+
+#fig(caption: [WORK, a program that honours HI, TS and TE])[
+  #code(read("../ex/pg-cms/work.c"), numbers: true)
+] <pg-cms-work>
+
+@pg-cms-work-out starts the program and types the three commands while it
+runs. #cmd("TS") is typed after a few steps, and the steps are shown from then
+on. #cmd("TE") ends the lines and the program works on. #cmd("HI") stops it.
+
+#fig(caption: [The run of WORK])[
+  #screen(raw(read("../ex/pg-cms/work.txt")))
+] <pg-cms-work-out>
+
+The step numbers differ from run to run. They count the steps from the start
+of the program, and the commands are typed at no fixed step.
+
+*Clearing.* The library never clears a flag by itself, and CMS does not clear
+the halt bit when a command ends. A program that ends with the bit set leaves it
+set for the next program that polls, which then stops at its first step. The
+program therefore clears the halt bit when it has acted on it, as WORK does,
+with #cmd("cms_flagset(CMS_FLAG_HALT, 0)"). A program that must not act on an
+#cmd("HI") that was typed before it started clears the bit before its first
+step. The trace bit stays set from #cmd("TS") until #cmd("TE"). What a program
+does while it is set is the program's own business.
+
+*Setting a flag.* #cmd("cms_flagset(which, on)") sets the flag when #var("on")
+is not 0 and clears it when #var("on") is 0. Every other bit of the byte is left
+as it is. The program can set a flag as well as the user can: a program that sets
+#cmd("CMS_FLAG_TRACE") before it starts a REXX EXEC with #cmd("system()") has
+the EXEC run in its interactive trace, the same as after #cmd("TS"). The trace reads the terminal. The answer
+#cmd("trace off") ends it, and the flag is clear after it. A classic EXEC is not
+traced by the flag: it ran without a trace with the bit set, and the bit was
+still set when it had ended.
+
+*Errors.* #var("which") is one of #cmd("CMS_FLAG_HALT") and #cmd("CMS_FLAG_TRACE"),
+not both added together. Anything else, #cmd("0") and the sum of the two
+included, makes both functions return -1 and set #cmd("errno") to
+#cmd("EINVAL"), and #cmd("cms_flagset()") stores nothing. A test of the result
+therefore says #cmd("== 1"), as WORK does, and not "is not zero": -1 is not zero
+either.
+
+*What the store does.* The nucleus is in storage of key 0, and a CMS program
+runs with the PSW key 14. It can read the nucleus and cannot write to it.
+#cmd("cms_flagset()") opens a short window for the write: the PSW key becomes 0
+and the system mask disables the interruptions, and both are put back at once
+when the store is done. Nothing else runs with the key 0, and no interruption
+comes inside the window. The window holds the read of the byte as well, so that
+a bit that an immediate command sets at the same moment is not lost. The key and
+the mask are afterwards what the caller had before: a program that runs with
+the interruptions disabled has them disabled again. Reading does not need the
+window, which is why #cmd("cms_flag()") is a plain load.
+
+=== Words of NUCON <pg-cms-nucon-words>
+
+#idx("NUCON", "words")
+NUCON is the nucleus constant area. It begins at address 0 of the virtual
+machine and holds, among much else, the interruption PSWs. On the guest of the
+examples it is 3232 bytes long. #cmd("cms_nucon_get(offset, &value)") reads the
+word that is #var("offset") bytes from its start into #cmd("*value") and
+returns 0. #cmd("cms_nucon_set(offset, value)") stores #var("value") in that
+word, inside the same window as the flags, and returns 0. #var("offset") is a
+multiple of 4, and the word lies wholly inside NUCON. A call that does not meet
+this returns -1 with #cmd("errno") #cmd("EINVAL") and stores nothing. So does a
+read with #cmd("NULL") for #var("value").
+
+#note[*Take care with #cmd("cms_nucon_set()").* The library checks that the word
+is inside NUCON. It does not know what the word means, and it cannot tell a word
+you may change from one you may not. The area begins at 0 and holds the
+interruption PSWs, so a wrong #var("offset") overwrites what the machine needs
+to run. Never take the offset from input that has not been checked. Do not write
+it as a number from a manual or a dump either: the offset of a field comes from
+the #cmd("NUCON") macro of the CMS libraries of maclib370, which an assembler
+routine of your own assembles with the program. The library asks the macro for
+the place of the flag byte and the length of NUCON in the same way, so that no
+offset of the nucleus is written in a C source.]
 
 == Entering a Program Again <pg-cms-anchor>
 
