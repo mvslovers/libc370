@@ -23,7 +23,7 @@ Usage:  python3 sdk/mklibc.py build      # compile/assemble/archive into build/s
 
 A second target, VM/370 CMS (3.0.0, #790), is built from the same tree:
 
-        python3 sdk/mklibc.py build --target cms     # build/cms/libc.a
+        python3 sdk/mklibc.py build --target cms     # build/cms/libc.a, libc.txtlib
         python3 sdk/mklibc.py install --target cms   # <sysroot>/cms/{include,lib}
         python3 sdk/mklibc.py stage DIR --target cms # DIR/{include,lib}
 
@@ -456,12 +456,25 @@ def cmd_build():
         open_ = cmsinv.unresolved(objs)
         print(f"[libc] cms: {len(open_)} external reference(s) no member of the "
               f"archive defines; sdk/cmsinv.py unresolved lists them")
+        # 5. the same members as a CMS TXTLIB (#796): LOAD and RESLIB LOAD on
+        # the guest resolve what a TEXT deck leaves open against the libraries
+        # of GLOBAL TXTLIB, so a program linked there needs no copy of the
+        # library in its deck.  ar370 writes one when the name ends in .txtlib.
+        txtlib = f"{BUILD}/{TXTLIB}"
+        r = run([AR370, "rc", txtlib] + sorted(objs))
+        if r.returncode != 0:
+            print("[libc] ar370 (TXTLIB) failed:", r.stderr); return 1
+        print(f"[libc] OK -> {txtlib} ({os.path.getsize(txtlib) // 80} records)")
     return 0
 
 
 # the headers an install put down, relative to include/, one per line, in
 # <sysroot>/share/libc370: the next install removes exactly these (#636)
 HDR_MANIFEST = "include-files.txt"
+
+# the cms archive as a CMS TXTLIB, beside libc.a in build/cms and in
+# <sysroot>/cms/lib (#796); on the guest it is LIBC TXTLIB
+TXTLIB = "libc.txtlib"
 
 
 def shipped_headers(target=None):
@@ -562,6 +575,8 @@ def stage(inc, lib, mac):
     # libc.a, with the C startup @@CRT0 in it
     shutil.copy(libc, f"{lib}/libc.a")
     if TARGET == "cms":
+        # and the TXTLIB for linking on the guest (#796)
+        shutil.copy(f"{BUILD}/{TXTLIB}", f"{lib}/{TXTLIB}")
         return n, 0
     # assembler macros: hasp/ (the JES2 mappings) and maclib/ (libc370's own)
     # -> one dir as370 finds by default (<exedir>/../macros).  The IBM macros
@@ -588,7 +603,7 @@ def cmd_stage(prefix):
     if r is None:
         return 1
     if TARGET == "cms":
-        print(f"[stage] cms: {r[0]} headers, libc.a -> {prefix}")
+        print(f"[stage] cms: {r[0]} headers, libc.a, {TXTLIB} -> {prefix}")
         return 0
     print(f"[stage] {r[0]} headers, libc.a, {r[1]} macro files -> {prefix}")
     return 0
@@ -627,14 +642,15 @@ def cmd_install_cms():
     if os.path.basename(inc) != "include" or os.path.basename(base) != triple:
         print(f"[install] refusing to touch {inc}: not <prefix>/{triple}/include")
         return 1
-    if not os.path.exists(f"{BUILD}/libc.a"):
-        print("[install] build first (no", f"{BUILD}/libc.a" + ")"); return 1
+    for f in ("libc.a", TXTLIB):
+        if not os.path.exists(f"{BUILD}/{f}"):
+            print("[install] build first (no", f"{BUILD}/{f}" + ")"); return 1
     cinc, clib = os.path.join(base, "cms", "include"), os.path.join(base, "cms", "lib")
     n, stale, kept, _ = install_into(cinc, clib, None)
     print(f"[install] target {triple}, cms")
     print(f"[install] {n} headers -> {cinc} ({stale} libc370 headers of the"
           f" previous install removed, {kept} other files kept)")
-    print(f"[install] libc.a -> {clib}")
+    print(f"[install] libc.a, {TXTLIB} -> {clib}")
     return 0
 
 

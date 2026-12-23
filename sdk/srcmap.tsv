@@ -847,6 +847,9 @@ src/cms/wto/@@wtotb.c	src/cms/wto/@@wtotb.c	new in 3.0.0 (#791): wto_traceback()
 src/cms/stdio/cmsio.h	src/cms/stdio/cmsio.h	area-local private header, new in 3.0.0 (#792): the FSCB, the CMS handle and the return codes of the file system commands
 src/cms/stdio/@@rdterm.c	src/cms/stdio/@@rdterm.c	new in 3.0.0 (#792): __rdterm(): one line from the stack or the terminal, WAITRD with EDIT=NO
 src/cms/stdio/@@wrterm.c	src/cms/stdio/@@wrterm.c	new in 3.0.0 (#792): __wrterm(): one line to the terminal, TYPLIN with EDIT=YES
+src/cms/console/constack.c	src/cms/console/constack.c	new in 3.1.0 (#796): console_stack() of <cms/console.h>: a line onto the program stack, ATTN LIFO or FIFO
+src/cms/console/constkd.c	src/cms/console/constkd.c	new in 3.1.0 (#796): console_stacked(): the lines on the program stack, SENTRIES
+src/cms/console/consread.c	src/cms/console/consread.c	new in 3.1.0 (#796): console_read(): a line from the terminal past the stack, WAITRD with the direct flag
 src/cms/stdio/@@cmsid.c	src/cms/stdio/@@cmsid.c	new in 3.0.0 (#792): a CMS file name as fopen() takes it: fn ft [fm [F|V [lrecl]]], CONSOLE
 src/cms/stdio/@@cmsturn.c	src/cms/stdio/@@cmsturn.c	new in 3.1.0 (#804): __cmsturn(): the CMS side of the turn of a '+' stream, FINIS and the handle reads or writes
 src/cms/stdio/@@cmsrec.c	src/cms/stdio/@@cmsrec.c	new in 3.1.0 (#804, #818): the handle of a stream on a file, the trim of a text record, one record read ahead, the record count, the move to a record
@@ -881,3 +884,7 @@ src/cms/time/@@gettz.c	src/cms/time/@@gettz.c	new in 3.0.0 (#793): __gettz() of 
 src/cms/stdlib/@@svc202.asm	src/cms/stdlib/@@svc202.asm	new in 3.0.0 (#793): __svc202(): a CMS command through SVC 202 with PLIST, EPLIST and call type
 src/cms/stdlib/system.c	src/cms/stdlib/system.c	new in 3.0.0 (#793): system() of the CMS layer: the string made a PLIST and an EPLIST, SVC 202, R15
 src/internal/cmstz.h	src/internal/cmstz.h	area-local private header, new in 3.0.0 (#793): __diag0() and __cmstz()
+src/cms/crt/@@cmsfrm.asm	src/cms/crt/@@cmsfrm.asm	new in 3.1.0 (#817): A(PARMLIST) of the active entry's first frame, for <cms/call.h>
+src/cms/call/cmscall.c	src/cms/call/cmscall.c	new in 3.1.0 (#817): cms_calltype(), cms_plist(), cms_eplist(), cms_isproc(), cms_return() of <cms/call.h>
+src/cms/storage/@@dmsfre.asm	src/cms/storage/@@dmsfre.asm	new in 3.1.0 (#817): DMSFREE TYPE=USER without the malloc() prefix, for a block another program frees (the EVALBLOK)
+src/cms/storage/@@dmsfrt.asm	src/cms/storage/@@dmsfrt.asm	new in 3.1.0 (#817): DMSFRET of a __dmsfre() block

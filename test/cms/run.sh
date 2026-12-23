@@ -17,6 +17,8 @@
 #   CMS_INCLUDE   a header directory used instead of the sysroot's cms/include (-nostdinc)
 #   CMS_CFLAGS    compiler flags, default -O1 -Wall -Werror
 #   CMS_LDFLAGS   extra link words, for example -L<dir> -lc, or a library file
+#   CMS_LIBDIR    the cms/lib with libc.txtlib and libcc370rt.a for the programs linked
+#                 on the guest (!resident, !deck), default the sysroot's (found from cc370)
 #   VM370_TARGET  the vm370-target script, default on PATH
 #   GUEST         an instance of yours that is already up and set up; it is neither
 #                 started nor taken down.  Without it every program gets its own instance.
@@ -27,7 +29,7 @@
 #
 # The programs are started by hand; mbt does not run this suite.
 
-PROGRAMS="hello fileio rc args console disk files malloc time system env update records reenter crtenv"
+PROGRAMS="hello fileio rc args console disk files malloc time system env update records reenter crtenv stack txtlib call"
 
 HERE=$(cd "$(dirname "$0")" && pwd) || exit 2
 ROOT=$(cd "$HERE/../.." && pwd) || exit 2
@@ -44,7 +46,7 @@ command -v "$VM370" >/dev/null 2>&1 || [ -x "$VM370" ] || { echo "run.sh: vm370-
 
 [ $# -gt 0 ] && PROGRAMS="$*"
 mkdir -p "$BUILD" || exit 2
-rm -f "$BUILD/LIBC.txtlib"
+rm -f "$BUILD/libc.txtlib" "$BUILD/cc370rt.txtlib"
 
 INST=
 down() {
@@ -56,21 +58,17 @@ down() {
 trap 'down; exit 130' INT TERM
 trap down EXIT
 
-# every object of libc.a and libcc370rt.a in one TXTLIB, for the programs that are loaded
-# resident: RESLIB LOAD resolves their references against it (GLOBAL TXTLIB)
-make_txtlib() {
-    [ -f "$BUILD/LIBC.txtlib" ] && return 0
+# the libraries a program linked on the guest (!resident, !deck) resolves against: the
+# installed libc.txtlib as it is, and the compiler's run-time archive as a TXTLIB of its
+# own (drive.py txtlib), because its members are not in libc.txtlib
+txtlibs() {
+    [ -f "$BUILD/libc.txtlib" ] && [ -f "$BUILD/cc370rt.txtlib" ] && return 0
     libdir=${CMS_LIBDIR:-$(dirname "$(dirname "$(readlink -f "$(command -v "$CC370")")")")/cc370/cms/lib}
-    objs="$BUILD/libc-objs"
-    rm -rf "$objs"
-    mkdir -p "$objs" || return 1
-    for a in libc.a libcc370rt.a; do
-        [ -f "$libdir/$a" ] || { echo "run.sh: $libdir/$a not found" >&2; return 1; }
-        (cd "$objs" && ar x "$libdir/$a") || return 1
+    for a in libc.txtlib libcc370rt.a; do
+        [ -f "$libdir/$a" ] || { echo "run.sh: $libdir/$a not found (install the cms target, or set CMS_LIBDIR)" >&2; return 1; }
     done
-    # shellcheck disable=SC2046
-    ar370 rc "$BUILD/LIBC.txtlib" "$objs"/*.o || return 1
-    rm -rf "$objs"
+    cp "$libdir/libc.txtlib" "$BUILD/libc.txtlib" || return 1
+    python3 -I "$HERE/drive.py" txtlib "$BUILD/cc370rt.txtlib" "$libdir/libcc370rt.a" >/dev/null || return 1
 }
 
 fails=0
@@ -85,8 +83,11 @@ for p in $PROGRAMS; do
     inc=
     [ -n "$CMS_INCLUDE" ] && inc="-nostdinc -I$CMS_INCLUDE"
     out="$BUILD/t$p"
-    if grep -q '^!resident' "$HERE/$p.cmds"; then
-        # a TEXT deck, with LIBC.txtlib for RESLIB LOAD to resolve against (drive.py)
+    resident=; deck=
+    grep -q '^!resident' "$HERE/$p.cmds" && resident=1
+    grep -q '^!deck' "$HERE/$p.cmds" && deck=1
+    if [ -n "$resident" ] || [ -n "$deck" ]; then
+        # a TEXT deck, with the TXTLIBs for the guest's loader to resolve against (drive.py)
         rm -f "$BUILD/$p.text"
         # shellcheck disable=SC2086
         if ! "$CC370" -mcms $CMS_CFLAGS $inc -c -o "$BUILD/$p.text" "$HERE/$p.c"; then
@@ -94,12 +95,13 @@ for p in $PROGRAMS; do
             fails=$((fails + 1))
             continue
         fi
-        if ! make_txtlib; then
-            echo "FAIL $p: no LIBC.txtlib"
+        if ! txtlibs; then
+            echo "FAIL $p: no TXTLIBs"
             fails=$((fails + 1))
             continue
         fi
-    else
+    fi
+    if [ -z "$resident" ]; then
         rm -f "$out" "$out.vmarc"
         # shellcheck disable=SC2086
         if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$out" "$HERE/$p.c" -Wl,-vmarc $CMS_LDFLAGS; then

@@ -34,7 +34,7 @@ __aread(void *handle, void *rec, size_t *len)
 
     if (io->console) {
         n = 0;
-        rc = __rdterm((char *)io->buf, &n);
+        rc = __rdterm((char *)io->buf, &n, 0);
         if (rc) return 8;
         if (n < 0) n = 0;
         if (n > (int)io->bufsize) n = (int)io->bufsize;

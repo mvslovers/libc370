@@ -35,7 +35,8 @@ KEYWORDS = ("internal", "split", "removed")
 # above, but known here so the check below does not call them stray
 NEW = {"inttypes.h": "#314", "sys/_cc370.h": "#315", "stdbool.h": "#336", "iso646.h": "#336",
        "cms/stdio.h": "#818",
-       "dynit.h": "#52", "sys/_crt.h": "#816", "cms/crt.h": "#816"}
+       "dynit.h": "#52", "sys/_crt.h": "#816", "cms/crt.h": "#816", "cms/console.h": "#796",
+       "cms/call.h": "#817"}
 BEGIN, END = "<!-- headermap:begin -->", "<!-- headermap:end -->"
 
 # What the cms target does not install (#790): mvs/ and ibm/ are the MVS
@@ -43,10 +44,12 @@ BEGIN, END = "<!-- headermap:begin -->", "<!-- headermap:end -->"
 # services CMS 3.0.0 does not have, and unistd.h declares sleep() and usleep(),
 # which wait on an MVS ECB and STIMER.  Everything else, the ISO headers and
 # the portable ones (ext/, s370/, sys/_cc370.h), goes to both.  cms/ is
-# CMS's own (#816, #818) and is not installed for MVS.
+# CMS's own and the MVS build does not install it (#816, #796, #818).
 MVS_ONLY_DIRS = ("mvs", "ibm")
 MVS_ONLY = {"arpa/inet.h", "netinet/in.h", "netdb.h", "sys/socket.h",
             "sys/select.h", "dynit.h", "unistd.h"}
+# and what only the cms target installs (#816, #817, #818): cms/ is CMS's own
+# interface, as mvs/ is MVS's; such a row says "cms"
 CMS_ONLY_DIRS = ("cms",)
 SYSTEMS = ("mvs cms", "mvs", "cms", "-")
 
