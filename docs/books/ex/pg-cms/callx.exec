@@ -1,0 +1,10 @@
+/* CALLX: TCALL as a command, a function and a subroutine */
+'TCALL from the exec'
+address command 'TCALL from address command'
+x = tcall('a', 'two words', '')
+say 'the value is' x
+x = tcall('a', , 'c')
+say 'the value is' x
+call tcall 'one'
+say 'done'
+return 0
