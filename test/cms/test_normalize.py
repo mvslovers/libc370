@@ -2,6 +2,7 @@
 """Host test of drive.normalize: python3 test/cms/test_normalize.py (no guest needed)."""
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -39,6 +40,25 @@ class NormalizeEmulator(unittest.TestCase):
         # only HHC, an id and a severity letter are the emulator's
         self.assertEqual(drive.normalize("HHC is not a message"), "HHC is not a message\n")
         self.assertEqual(drive.normalize("HHCOUNT 5"), "HHCOUNT 5\n")
+
+
+class CmdsDirectives(unittest.TestCase):
+    def cmds(self, text):
+        fd, path = tempfile.mkstemp(suffix=".cmds")
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+        self.addCleanup(os.remove, path)
+        return path
+
+    def test_source_and_interp_are_read_as_directives(self):
+        path = self.cmds("!interp brexx130\n!source rexxvar.c\n!file RXVARX EXEC\nx\n!end\nrxvarx\n")
+        self.assertEqual(drive.directive(path, "interp"), "brexx130")
+        self.assertEqual(drive.directive(path, "source"), "rexxvar.c")
+        self.assertIsNone(drive.directive(path, "origin"))
+
+    def test_directives_are_no_steps(self):
+        path = self.cmds("!interp brexx130\n!source rexxvar.c\nrxvarx\n")
+        self.assertEqual(drive.read_cmds(path), [("cmd", "rxvarx")])
 
 
 if __name__ == "__main__":

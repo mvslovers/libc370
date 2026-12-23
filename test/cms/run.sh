@@ -25,11 +25,18 @@
 #   CMS_LIBDIR    the directory of libc.a and libcc370rt.a for a program that is loaded
 #                 into the resident library (!resident in its .cmds), default: cms/lib of
 #                 the sysroot beside the compiler (<prefix>/cc370/cms/lib)
+#   BREXX130      the directory of BREXX.text, the TEXT deck of a bREXX 1.3.0 build (cc370
+#                 -mcms).  A .cmds with "!interp brexx130" is run with it loaded as the
+#                 resident interpreter; without it that program is SKIPPED (printed, not a
+#                 failure), because the guest's own interpreter is bREXX 1.0.1
 #   BUILD         work directory, default build/cms-test
+#
+# A .cmds may name its C source with "!source FILE.c" (the program is then NAME's module, and
+# the guest's name is the source's); without it the source is NAME.c.
 #
 # The programs are started by hand; mbt does not run this suite.
 
-PROGRAMS="hello fileio rc args console disk files malloc heap time system env update records spill reenter crtenv stack txtlib call callval nucon conwait callfn callmem rexxvar dmsfrt signals"
+PROGRAMS="hello fileio rc args console disk files malloc heap time system env update records spill reenter crtenv stack txtlib call callval nucon conwait callfn callmem rexxvar rexxvar130 dmsfrt signals"
 
 HERE=$(cd "$(dirname "$0")" && pwd) || exit 2
 ROOT=$(cd "$HERE/../.." && pwd) || exit 2
@@ -37,7 +44,7 @@ CC370=${CC370:-cc370}
 VM370=${VM370_TARGET:-vm370-target}
 BUILD=${BUILD:-$ROOT/build/cms-test}
 CMS_CFLAGS=${CMS_CFLAGS:--O1 -Wall -Werror}
-export CC370_DIR VM370_TARGET="$VM370"
+export CC370_DIR BREXX130 VM370_TARGET="$VM370"
 
 [ -n "$CC370_DIR" ] || { echo "run.sh: CC370_DIR must name a cc370 checkout" >&2; exit 2; }
 command -v python3 >/dev/null 2>&1 || { echo "run.sh: python3 not found" >&2; exit 2; }
@@ -72,17 +79,40 @@ txtlibs() {
 }
 
 fails=0
+skipped=0
 for p in $PROGRAMS; do
-    if [ ! -f "$HERE/$p.c" ] || [ ! -f "$HERE/$p.cmds" ]; then
+    src=$p.c
+    s=$(sed -n 's/^!source //p' "$HERE/$p.cmds" 2>/dev/null | head -n 1)
+    [ -n "$s" ] && src=$s
+    if [ ! -f "$HERE/$src" ] || [ ! -f "$HERE/$p.cmds" ]; then
         echo "run.sh: no such program: $p" >&2
         fails=$((fails + 1))
         continue
     fi
 
+    # the resident interpreter the program runs on (!interp): the guest's own, or a bREXX 1.3.0
+    # build; without that build the program is skipped, visibly, and is not a failure
+    interp=$(sed -n 's/^!interp //p' "$HERE/$p.cmds" | head -n 1)
+    case $interp in
+        '') ;;
+        brexx130)
+            if [ -z "$BREXX130" ] || [ ! -f "$BREXX130/BREXX.text" ]; then
+                echo "SKIP $p: no bREXX 1.3.0 build (set BREXX130 to the directory of BREXX.text)"
+                skipped=$((skipped + 1))
+                continue
+            fi
+            ;;
+        *)
+            echo "FAIL $p: unknown interpreter '$interp' in $p.cmds"
+            fails=$((fails + 1))
+            continue
+            ;;
+    esac
+
     # compile and link as a user would; the guest's name for it is T<NAME>
     inc=
     [ -n "$CMS_INCLUDE" ] && inc="-nostdinc -I$CMS_INCLUDE"
-    out="$BUILD/t$p"
+    out="$BUILD/t${src%.c}"
     resident=; deck=; origin=
     grep -q '^!resident' "$HERE/$p.cmds" && resident=1
     grep -q '^!deck' "$HERE/$p.cmds" && deck=1
@@ -91,7 +121,7 @@ for p in $PROGRAMS; do
         # a TEXT deck, with the TXTLIBs for the guest's loader to resolve against (drive.py)
         rm -f "$BUILD/$p.text"
         # shellcheck disable=SC2086
-        if ! "$CC370" -mcms $CMS_CFLAGS $inc -c -o "$BUILD/$p.text" "$HERE/$p.c"; then
+        if ! "$CC370" -mcms $CMS_CFLAGS $inc -c -o "$BUILD/$p.text" "$HERE/$src"; then
             echo "FAIL $p: cc370 -mcms did not build it"
             fails=$((fails + 1))
             continue
@@ -102,10 +132,15 @@ for p in $PROGRAMS; do
             continue
         fi
     fi
+    if [ -n "$interp" ] && ! txtlibs; then
+        echo "FAIL $p: no TXTLIBs for the interpreter"
+        fails=$((fails + 1))
+        continue
+    fi
     if [ -z "$resident" ] && [ -z "$origin" ]; then
         rm -f "$out" "$out.vmarc"
         # shellcheck disable=SC2086
-        if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$out" "$HERE/$p.c" -Wl,-vmarc $CMS_LDFLAGS; then
+        if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$out" "$HERE/$src" -Wl,-vmarc $CMS_LDFLAGS; then
             echo "FAIL $p: cc370 -mcms did not build it"
             fails=$((fails + 1))
             continue
@@ -143,6 +178,7 @@ for p in $PROGRAMS; do
 done
 
 [ -z "$GUEST" ] && "$VM370" list
+[ "$skipped" -ne 0 ] && echo "$skipped program(s) skipped"
 if [ "$fails" -ne 0 ]; then
     echo "$fails program(s) failed"
     exit 1

@@ -1,0 +1,32 @@
+# rexxvar on bREXX 1.3.0: the same program and EXEC as rexxvar.cmds, every code of the
+# EXECCOMM interface answers (drop, N, P, the symbolic forms); run.sh skips it without BREXX130
+!interp brexx130
+!source rexxvar.c
+!file RXVARX EXEC
+/* RXVARX: the variables the program reads, sets, drops and lists */
+greeting = 'hello from exec'
+stem.1 = 'first'
+stem.2 = 'second'
+big = copies('ABCDEFGH', 10)
+gone = 'to be dropped'
+nm = 'GREETING'
+nm2 = 'NM2'
+i = 2
+other = 'still here'
+'trexxvar fetch'
+say 'after fetch greeting is' greeting
+'trexxvar set'
+say 'newvar is' newvar 'length' length(newvar)
+say 'greeting is' greeting 'length' length(greeting)
+'trexxvar drop'
+say 'gone is' symbol('GONE')
+'trexxvar next'
+'trexxvar private'
+'trexxvar symbolic'
+say 'greeting after symbolic set' greeting
+say 'stem.2 after symbolic set' stem.2
+say 'nm2 dropped: NM2 is' symbol('NM2')
+return 0
+!end
+rxvarx
+trexxvar terminal
