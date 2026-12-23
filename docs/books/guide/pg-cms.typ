@@ -1040,7 +1040,7 @@ standard streams do.
 === The Program Stack <pg-cms-stack>
 
 #idx("program stack")#idx("stack", "program stack")#idx("<cms/console.h>")
-#idx("console_stack")#idx("console_stacked")#idx("console_read")
+#idx("console_stack")#idx("console_stacked")#idx("console_read")#idx("console_wait")
 #idx("CONSOLE_LIFO")#idx("CONSOLE_FIFO")#idx("CONSOLE_LINE")#idx("&STACK")
 The program stack is a queue of lines that CMS keeps in front of the terminal.
 Every read of #cmd("stdin") takes the first line of the queue, and waits at the
@@ -1058,6 +1058,7 @@ lines are waiting. The header is installed for CMS only, in the directory
     [#cmd("console_stacked()")], [counts the lines on the stack.],
     [#cmd("console_read(buf, size)")], [reads a line from the terminal and
       leaves the stack alone.],
+    [#cmd("console_wait()")], [waits until the terminal output is written.],
   )
 ] <pg-cms-stack-tab>
 
@@ -1101,7 +1102,8 @@ most #cmd("CONSOLE_LINE") characters, so a buffer of #cmd("CONSOLE_LINE") + 1 by
 takes any line whole. The function returns the number of characters stored. It
 does not touch #cmd("stdin"): a program that reads with #cmd("console_read()") and
 with #cmd("fgets()") sees every line once. @pg-cms-ask puts a line on the stack and
-then asks the terminal.
+then asks the terminal. It waits for its prompt to be written first, as
+_Waiting for the screen_ below describes.
 
 #fig(caption: [ASK, a line from the terminal while a line is stacked])[
   #code(read("../ex/pg-cms/ask.c"), numbers: true)
@@ -1113,7 +1115,20 @@ then asks the terminal.
 
 The program waits for the line that is typed, here #cmd("Ada Lovelace"), and does not
 take the stacked line. The stack still holds that line afterwards, and #cmd("fgets()")
-reads it next.
+reads it next. The prompt is on the screen before the line is typed.
+
+*Waiting for the screen.* #idx("terminal", "waiting for output")#idx("console_wait")
+CMS types a line on the terminal asynchronously: it queues the line and returns at
+once. #cmd("printf()") and #cmd("fflush()") hand the line to CMS and do not wait for
+the screen, so a line that a program has written may not be on the screen yet when it
+goes on. A program that needs its output on the screen before the next step, a prompt
+before #cmd("console_read()") or a message before a long computation, calls
+#cmd("console_wait()"). It returns when CMS has written every line queued so far. It
+does not flush #cmd("stdout"): the characters still in the buffer of the stream have
+not reached CMS, so the program calls #cmd("fflush(stdout)") first, as ASK does between
+#cmd("printf()") and #cmd("console_wait()"). The function returns 0 when the output has
+been written, and -1 with #cmd("errno") set to #cmd("EIO") when CMS reports an error. A
+program that has written nothing gets 0 at once.
 
 *A line left on the stack.* A line that is still on the stack when the program ends
 is read by CMS, which takes it for its next command. A program can use this to hand
@@ -1134,8 +1149,8 @@ runs after it, and its output follows, with a #cmd("Ready;") of its own.
 
 The functions report two errors. #cmd("EINVAL") is a line over 130 characters, an
 order that is neither #cmd("CONSOLE_LIFO") nor #cmd("CONSOLE_FIFO"), and a buffer of
-0 bytes. #cmd("EIO") is a call that CMS refused or did not answer, and a read that
-failed.
+0 bytes. #cmd("EIO") is a call that CMS refused or did not answer, a wait for which CMS
+reports an error, and a read that failed.
 
 == Time and the Time Zone <pg-cms-time>
 

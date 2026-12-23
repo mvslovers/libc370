@@ -11,6 +11,7 @@ int main(void)
     console_stack("from the stack", 14, CONSOLE_LIFO);
     printf("Your name?\n");
     fflush(stdout);
+    console_wait();
     n = console_read(typed, sizeof typed);
     printf("the terminal gave %d characters: <%s>\n", n, typed);
     printf("%d stacked\n", console_stacked());
