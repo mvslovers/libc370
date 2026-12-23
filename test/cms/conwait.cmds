@@ -1,0 +1,3 @@
+# conwait: console_wait() after a number of lines, then a terminal read
+tconwait
+!type Typed after the wait

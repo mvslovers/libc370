@@ -3,7 +3,8 @@
 #include <sys/_cc370.h>
 #include <stddef.h>
 /* cms/console.h - the console of a CMS program beyond stdio: the program
-** stack, and a terminal read that goes past it (#796).
+** stack, a terminal read that goes past it (#796), and a wait for the
+** terminal output (#849).
 **
 ** CMS keeps a queue of input lines in front of the terminal, the program
 ** stack (the console stack of the manuals): &STACK of an EXEC and PUSH and
@@ -48,5 +49,15 @@ int console_stacked(void)                                  __asm__("CONSTKD");
 ** every line once.
 */
 int console_read(char *buf, size_t size)                   __asm__("CONSREAD");
+
+/* console_wait() - wait until all the terminal output of the virtual machine
+** has been written.  CMS queues a line for the terminal and returns at once
+** (printf() and fflush() included); a program that has to know the lines are
+** on the screen, before it asks for input or before it does something the
+** user must not see ahead of them, waits here.  The buffer of stdout is not
+** flushed: call fflush(stdout) first.  Returns 0; -1 with errno EIO when CMS
+** reports an error.
+*/
+int console_wait(void)                                     __asm__("CONSWAIT");
 
 #endif /* CMS_CONSOLE_H */
