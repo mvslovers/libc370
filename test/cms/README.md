@@ -1,6 +1,6 @@
 # test/cms: the CMS programs on a VM/370 guest
 
-Twelve small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
+Thirteen small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
 (`<sysroot>/cms/include` and `cms/lib/libc.a`), run on a throwaway VM/370 Community Edition
 guest, and their console output compared with the files in `fixtures/`. They are started by
 hand; mbt does not run them.
@@ -43,6 +43,7 @@ colliding with CMS commands), and the commands in `NAME.cmds` run it.
 | `system` | `tsystem` | `system(NULL)`, `QUERY SEARCH`, an unknown command, a failing command, a bad option, an option in parentheses (`(FNAME)`): the return code is what CMS returns; lower case and blanks; an empty string (`EINVAL`); `CP MSG` keeps the case of its text; 100 words go to CMS, 101 give -1 and `E2BIG` |
 | `env` | `tenv` | `putenv`, `getenv`, `setenv` with and without rewrite, `unsetenv`, an empty value; `TZ=2:30` and `TZ=-5` move `localtime()` |
 | `call` | `tcall`, typed with arguments, and from a REXX EXEC as a command, with `ADDRESS COMMAND`, as a function and as a subroutine | `<cms/call.h>`: the call type of each way, the PLIST tokens, the EPLIST (name, text, file block word), for a function call every argument with its length (an empty one, one with blanks), `cms_isproc()` for `CALL`; the value `cms_return()` gives back arrives in the EXEC's variable, a second call replaces it, a call from a command gives `EINVAL` |
+| `callval` | `tcallval` as a function from a REXX EXEC, four times | the edges of `cms_return()`: an empty value, 3900 bytes that arrive intact, a length no 24-bit block can hold (`EINVAL`, and the value given before stays), 500 values of 60000 bytes in a row, each replacing the one before (the blocks are given back; a leak runs the free storage out after 250) |
 
 ## NAME.cmds and the fixtures
 

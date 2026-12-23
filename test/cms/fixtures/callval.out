@@ -1,0 +1,11 @@
+> callvx
+empty: rc=0
+empty length 0
+big: rc=0
+big length 3900 intact 1
+first: rc=0
+huge: rc=-1 errno=22 (EINVAL)
+huge value first
+loop: 500 rounds, last rc=0
+loop value last
+Ready;
