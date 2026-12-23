@@ -1,0 +1,36 @@
+> erase ttxtlib module a
+Ready;
+> listfile libc txtlib a
+LIBC     TXTLIB   A1
+Ready;
+> global txtlib
+Ready;
+> load ttxtlib (clear
+THE FOLLOWING NAMES ARE UNDEFINED:
+@@CRT0   PRINTF   @@UDIVDI
+Ready(00004);
+> global txtlib libc cc370rt
+Ready;
+> load ttxtlib (clear
+Ready;
+> genmod ttxtlib
+Ready;
+> ttxtlib one Two
+linked on the guest: argc=3
+argv(1)=<one>
+argv(2)=<Two>
+big/1000=12345678901234
+Ready;
+> reslib load ttxtlib ( name txtres
+Ready;
+> reslib list
+ENTRY ID  E.P.A.  PAGE  AMT  KEY  ATTRIBUTES
+DMSREX <resident>
+TXTRES <resident>
+Ready;
+> txtres from reslib
+linked on the guest: argc=3
+argv(1)=<from>
+argv(2)=<reslib>
+big/1000=12345678901234
+Ready;

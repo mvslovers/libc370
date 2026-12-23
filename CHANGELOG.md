@@ -33,6 +33,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   search (`libc.a` is an archive of `ar370`, linked on the workstation). The
   MVS `libc.a` is the same member for member (`@@ver.o` excepted) in every
   change of the target.
+- **CMS: the program stack, a terminal read past it, and the library as a
+  TXTLIB (#796).** `<cms/console.h>`, the first header of `include/cms/`
+  (installed for CMS only): `console_stack()` puts a line on the program
+  stack, in front (`CONSOLE_LIFO`) or behind (`CONSOLE_FIFO`), and refuses a
+  line over 130 characters (`CONSOLE_LINE`) instead of letting CMS cut it;
+  `console_stacked()` counts the lines on the stack; `console_read()` reads a
+  line from the terminal past the stack, which keeps its lines. `stdin` still
+  takes the stack first. The CMS build also writes `libc.txtlib`, installed
+  beside `libc.a` in `cms/lib`: on the guest, as `LIBC TXTLIB` in `GLOBAL
+  TXTLIB`, it resolves what a TEXT deck leaves open for `LOAD` and `RESLIB
+  LOAD`, so a program linked or loaded resident there carries no copy of the
+  library. The compiler's run-time members are not in it. `test/cms/stack.c`
+  and `test/cms/txtlib.c` show both on a VM/370 Community Edition guest.
 - **A second build target, VM/370 CMS (#790).** `python3 sdk/mklibc.py build
   --target cms` (or `make build-cms`) builds `build/cms/libc.a` with
   `cc370 -mcms` and `as370 -mcms`, and `install --target cms` puts the headers
