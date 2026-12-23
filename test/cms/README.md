@@ -1,6 +1,6 @@
 # test/cms: the CMS programs on a VM/370 guest
 
-Twelve small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
+Fourteen small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
 (`<sysroot>/cms/include` and `cms/lib/libc.a`), run on a throwaway VM/370 Community Edition
 guest, and their console output compared with the files in `fixtures/`. They are started by
 hand; mbt does not run them.
@@ -42,7 +42,20 @@ colliding with CMS commands), and the commands in `NAME.cmds` run it.
 | `time` | `!clock`, `ttime` | a fixed instant through `gmtime` and `strftime`; the `utc` and `local` lines must be within five minutes after the guest's `CP QUERY TIME`; zone offset 0 (the guest is on GMT); `mktime(localtime(t)) == t` |
 | `system` | `tsystem` | `system(NULL)`, `QUERY SEARCH`, an unknown command, a failing command, a bad option, an option in parentheses (`(FNAME)`): the return code is what CMS returns; lower case and blanks; an empty string (`EINVAL`); `CP MSG` keeps the case of its text; 100 words go to CMS, 101 give -1 and `E2BIG` |
 | `env` | `tenv` | `putenv`, `getenv`, `setenv` with and without rewrite, `unsetenv`, an empty value; `TZ=2:30` and `TZ=-5` move `localtime()` |
+| `reenter` | `treenter` (resident, see below) | a program that runs itself again through `system()` while its first entry is active: after the inner entry has ended the first finds its `errno`, its unflushed `stdout` buffer, its `rand()` and `strtok()` state, `crtapp1` and `crtapp2`, its blocks and the anchor as it left them; the inner entry starts with a clear `crtapp1` and an anchor of its own |
+| `crtenv` | `tcrtenv` | `__crtnew()` makes a second environment (and refuses a stack it cannot have), `__crtset()` switches to it and back, `malloc()`, `printf()`, `errno` and `atexit()` work in it and the first environment is unchanged; `__crtfree()` flushes and ends it, refuses a program's own environment and leaves no anchor when it frees the active one; 100 environments one after the other come back |
 | `call` | `tcall`, typed with arguments, and from a REXX EXEC as a command, with `ADDRESS COMMAND`, as a function and as a subroutine | `<cms/call.h>`: the call type of each way, the PLIST tokens, the EPLIST (name, text, file block word), for a function call every argument with its length (an empty one, one with blanks), `cms_isproc()` for `CALL`; the value `cms_return()` gives back arrives in the EXEC's variable, a second call replaces it, a call from a command gives `EINVAL` |
+
+## Programs loaded into the resident library
+
+A first line `!resident` in `NAME.cmds` makes `run.sh` compile the program to a TEXT deck (`-c`) instead of
+linking a MODULE, and `drive.py` loads it as a routine of the resident library: `LIBC TXTLIB` (every object
+of `libc.a` and `libcc370rt.a`, made by `run.sh` from the sysroot's `cms/lib`, or `CMS_LIBDIR`) and the TEXT
+deck go to the reader, `GLOBAL TXTLIB LIBC` and `RESLIB LOAD NAME ( NAME T<NAME>` make it `T<NAME>`. CMS then
+calls that one copy by name, and a command it runs that names it again enters the same code a second time.
+That is what `reenter` needs: a MODULE that runs itself is loaded again over the running image by CMS (its
+static words are 0 again), and the first entry cannot be found afterwards (`internals/cms-target.md`, "The
+active anchor").
 
 ## NAME.cmds and the fixtures
 
@@ -62,8 +75,8 @@ The normaliser has a host test that needs no guest: `python3 test/cms/test_norma
 ## Decisions the fixtures hold
 
 Where the CMS layer of 3.0.0 had a choice to make, the fixture holds the choice, and a
-difference means the layer or the fixture is wrong. All eleven programs match them on the
-layer of #790 to #793.
+difference means the layer or the fixture is wrong. All eleven programs of #794 match them on the
+layer of #790 to #793; `reenter` and `crtenv` are #816.
 
 - `args`: a typed command takes its arguments from the EPLIST text, so the case is kept; the
   command name keeps the case it was typed or written in. `(` and `)` are tokens of their
@@ -80,6 +93,14 @@ layer of #790 to #793.
   binary stream); `ftell`, `fseek` and `rewind` work on an F file.
 - `system`: `system(NULL)` returns nonzero without running a command; an unknown command
   returns -3 and a failing command its CMS return code.
+- `reenter`: the inner entry sees an anchor that is not the first entry's and a clear `crtapp1`; when
+  it has ended, the first entry has its anchor, `errno`, the text it had not flushed, the `rand()`
+  sequence, the `strtok()` position, `crtapp1` and `crtapp2` and its blocks; the text of the first
+  entry that was not flushed comes after the lines of the inner one, which flushes its own.
+- `crtenv`: a new environment starts with `errno` 0 and a clear `crtapp1`; `atexit()` and the
+  unflushed `stdout` text of an environment run and appear when `__crtfree()` ends it; `__crtnew()` with
+  a stack of 2 GB gives NULL; freeing the active environment leaves no anchor (no `printf()` until a
+  `__crtset()`).
 - `call`: a command typed at the terminal and a command a REXX EXEC issues arrive as call
   type 11 (X'0B') with an EPLIST; `ADDRESS COMMAND` gives 1; a function or subroutine call
   gives 5, the text set to the name. The REXX of the guest leaves an omitted argument out of

@@ -1,8 +1,10 @@
 *  CMSFRAME - the first frame of a C program on CMS (libc370, src/cms)
 *
-*  @@CRT0 gets one block from DMSFREE and lays this out at its start;
-*  @@EXITA reads the length and the back chain from it to free the
-*  block and return to CMS; @@CMSFRM hands A(PARMLIST) to <cms/call.h>
+*  @@CRTBR gets one block from DMSFREE and lays this out at its start,
+*  for @@CRT0 (a program's entry) and for __crtnew() (an environment
+*  without a program).  @@EXITA reads the length, the back chain and
+*  the anchor of the previous entry from it to free the block and
+*  return to CMS.  @@CMSFRM hands A(PARMLIST) to <cms/call.h>
 *  (src/cms/call/cmscall.c mirrors PARMLIST as struct cmswords, so
 *  the words stay in this order).  CLIBCRT and CLIBGRT have to be
 *  copied in before this member.
@@ -11,6 +13,8 @@ SAVEAREA DS    18F
 DUMMYPTR DS    F                 => language work area, unused in C
 THEIRSTK DS    F                 => Next Available Byte (NAB)
 STKBLEN  DS    F                 length of the DMSFREE block in bytes
+CRTPREV  DS    F                 the anchor (@@CRTANC) when this entry
+*                                began: @@EXITA puts it back
 PARMLIST DS    0F                Parameter list passed to @@START
 ARGPLIST DS    F                 A(PLIST)
 ARGEPLST DS    F                 A(EPLIST)

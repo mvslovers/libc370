@@ -1,0 +1,4 @@
+# reenter: the program runs itself through system() while its first entry is active;
+# it is a resident routine, so the second entry runs the same code, not a second load
+!resident
+treenter

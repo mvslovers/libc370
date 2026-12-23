@@ -4,7 +4,7 @@
 #include <stddef.h>
 
 /* cms/call.h - how CMS called the program, and the value it gives back to
-** a REXX caller (libc370 3.1.0, #817).  CMS only.
+** a REXX caller (libc370 3.0.0, #817).  CMS only.
 **
 ** CMS enters a MODULE with two lists: R1 points at the PLIST, eight-byte
 ** tokens in upper case ended by a fence of eight X'FF', and carries the

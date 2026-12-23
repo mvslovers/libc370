@@ -99,7 +99,7 @@ targets. A seam is a name `src/mvs/` defines and `src/cms/` defines again:
 
 | seam | names | CMS side |
 |---|---|---|
-| `crt` | `@@CRTGET`, `@@GRTGET`, `@@PPAGET`, `@@WSAGET` | #791: a static anchor set by the CMS `@@CRT0` (a MODULE is the image of one virtual machine) |
+| `crt` | `@@CRTGET`, `@@GRTGET`, `@@PPAGET`, `@@WSAGET` | #791: a static anchor set by the CMS `@@CRT0`; #816: saved in the entry's frame and put back by `@@EXITA`, switched by `__crtset()` (see "The active anchor") |
 | `storage` | `@@GETM`, `@@FREEM` | #791: `DMSFREE`/`DMSFRET` |
 | `exit` | `@@EXIT` | #791: return to CMS with the return code in R15 |
 | `wto` | `WTO`, `WTOF`, `@@WF*`, `@@WTOTB` | #791: the console |
@@ -111,6 +111,81 @@ targets. A seam is a name `src/mvs/` defines and `src/cms/` defines again:
 asks for and who defines it on MVS: a seam, a replaced TU, or the compiler's
 run-time (`libcc370rt.a`, which the link adds). When the CMS layer is complete
 only the run-time is left.
+
+### The active anchor
+
+Everything the runtime keeps for one run of a program (`errno`, the standard
+streams and the open files, the `atexit()` functions, the environment, the
+`rand()` and `strtok()` state) is in CLIBCRT and CLIBGRT, and the one thing that
+finds them is the word `@@CRTANC` (`src/cms/crt/@@crtget.asm`). `__crtget()`
+returns it; `__grtget()` reads `CRTGRT` from it. This is the rule, and it is
+the point of the design:
+
+> **The active anchor is exactly one word, and no translation unit of the
+> library keeps a copy of it across a call.**
+
+A function takes `__crtget()` (or `__grtget()`) when it needs it and keeps the
+result in a local variable at most: a local lives in the frame of the entry
+that took it, which is where that entry's anchor is right. It does not store it
+in storage that outlives the call or that another entry can reach: a `static`
+or global variable, a field of CLIBGRT, of a `FILE` or of any structure the
+program hands around. Then `__crtset(crt)`, which stores one word, moves the
+whole runtime to another environment, and a later task switch is one such call.
+A change that caches the anchor (a static `CLIBCRT *`, a pointer kept in a
+`FILE`) breaks it.
+
+Checked for #816 on the sources the cms archive is built from (everything under
+`src/` but `src/mvs/`): the only objects of type `CLIBCRT *` and `CLIBGRT *` are
+locals and parameters, plus `crtgrt`, which is how CLIBCRT reaches the process
+area and is the same word for every environment that shares one. `@@CRTANC` is
+read and written in `@@CRTGET`, `@@CRTSET`, `@@GRTGET`, `@@CRT0` and `@@EXITA`
+and nowhere else:
+
+```
+grep -rnE "^\s*(static|extern)?\s*(const\s+)?(CLIBCRT|CLIBGRT)\s*\*" src --include=*.c --include=*.h
+grep -rn "CRTANC" src | grep -v "^src/mvs"
+```
+
+What keeps the word right (#816):
+
+- `@@CRT0` reads `@@CRTANC` before it stores its own anchor and puts the old
+  value in the `CRTPREV` word of its first frame (`maclib/cmsframe.copy`, after
+  `STKBLEN`); `@@EXITA` stores it back before it frees the block. An entry that
+  is started while another is active therefore leaves the first one's anchor as
+  it found it, and the first entry's `errno`, `stdout` buffer and files are
+  there when the second has ended. A first entry saves 0 and leaves 0, as
+  before.
+- `__crtnew(stacklen)` makes the block of an environment that no program runs
+  in: `@@CRTBR` (the code `@@CRT0` also uses) lays the first frame, CLIBCRT,
+  CLIBGRT and the stack, and `__rtinit()` sets the flags that let the standard
+  streams and the environment open on first use. The anchor is not touched.
+  `__crtfree(crt)` makes it active for a moment and calls `__exit()`: the
+  `atexit()` functions of that environment, its files and its arrays, and
+  `@@EXITA`, which frees the block and, because the frame has no back chain to
+  CMS (the word at +4 is 0), returns to its caller instead of CMS. It refuses
+  a frame that has a back chain: that is a program's entry, which ends itself.
+- The environment's stack is reserved and not used. The code that runs after
+  `__crtset()` stays on the caller's C stack; running on the other one is the
+  business of whatever switches tasks, which is not in this library.
+
+A program that switches with `__crtset()` switches back before it returns,
+before it calls another program of this library and before it ends: `@@EXITA`
+frees the block of the active anchor.
+
+**What does not work: a MODULE that runs itself.** The first entry's image is
+loaded by CMS at the load address of the MODULE. When a program of this library
+starts itself through SVC 202 (`system()`, or any other way) and CMS finds it as
+a MODULE file, CMS loads the image again over the running one, with its data
+as the file has it: `@@CRTANC` and every static word are 0 again, the second
+entry sees no anchor to save, and the first one cannot be found afterwards
+(measured on the guest: a static word the first entry had set is 0 in the
+second). That is the case the saved word cannot help, and it is not new. What
+works is an entry that CMS does not load: a routine of the resident library
+(`RESLIB LOAD`, which is what `test/cms/reenter.c` measures: CMS calls the one
+copy by name for the second entry as well), and a program that calls its own
+entry directly. A resident routine shares its static data between its entries,
+so what is kept in a static word is kept for all of them; the runtime's own
+state is not static, it is in the two areas.
 
 ### Shared TUs that name the DCB
 
