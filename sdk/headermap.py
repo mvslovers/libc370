@@ -33,7 +33,8 @@ KEYWORDS = ("internal", "split", "removed")
 # headers added after 2.0.0: not 1.x headers, so no row in the 1.x map
 # above, but known here so the check below does not call them stray
 NEW = {"inttypes.h": "#314", "sys/_cc370.h": "#315", "stdbool.h": "#336", "iso646.h": "#336",
-       "dynit.h": "#52", "sys/_crt.h": "#816", "cms/crt.h": "#816", "cms/console.h": "#796"}
+       "dynit.h": "#52", "sys/_crt.h": "#816", "cms/crt.h": "#816", "cms/console.h": "#796",
+       "cms/call.h": "#817"}
 BEGIN, END = "<!-- headermap:begin -->", "<!-- headermap:end -->"
 
 # What the cms target does not install (#790): mvs/ and ibm/ are the MVS
@@ -45,16 +46,18 @@ BEGIN, END = "<!-- headermap:begin -->", "<!-- headermap:end -->"
 MVS_ONLY_DIRS = ("mvs", "ibm")
 MVS_ONLY = {"arpa/inet.h", "netinet/in.h", "netdb.h", "sys/socket.h",
             "sys/select.h", "dynit.h", "unistd.h"}
+# and what only the cms target installs (#816, #817): cms/ is CMS's own
+# interface, as mvs/ is MVS's
+CMS_ONLY_DIRS = ("cms",)
 SYSTEMS = ("mvs cms", "mvs", "-")
 
 
 def ships(header, target):
     """Does the target install this header (a path under include/)?"""
-    if header.split("/")[0] == "cms":
-        return target == "cms"
+    top = header.split("/")[0]
     if target == "mvs":
-        return True
-    return header.split("/")[0] not in MVS_ONLY_DIRS and header not in MVS_ONLY
+        return top not in CMS_ONLY_DIRS
+    return top not in MVS_ONLY_DIRS and header not in MVS_ONLY
 
 
 def load():

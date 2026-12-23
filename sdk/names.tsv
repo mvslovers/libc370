@@ -264,6 +264,11 @@ CMBFLAGW	ibm/jes2/cmb.h
 CMBL	ibm/jes2/cmb.h
 CMBTYPED	ibm/jes2/cmb.h
 CMBTYPEX	ibm/jes2/cmb.h
+CMS_ARGS_END	cms/call.h
+CMS_CALL_COMMAND	cms/call.h
+CMS_CALL_FUNCTION	cms/call.h
+CMS_CALL_TERMINAL	cms/call.h
+CMS_PLIST_END	cms/call.h
 CMTT	mvs/mtt.h
 CMTT_EYE	mvs/mtt.h
 CODEMK	ibm/mvs/iefvkeys.h
@@ -4160,6 +4165,7 @@ accept	sys/socket.h
 acee	ibm/mvs/ihaacee.h
 acos	math.h
 acosl	math.h
+adlen	cms/call.h
 alclist	mvs/dslist.h
 and	iso646.h
 and_eq	iso646.h
@@ -4241,10 +4247,16 @@ clock64	ext/time64.h
 clock64_t	ext/time64.h
 clock_t	time.h
 closesocket	mvs/socket.h
+cms_calltype	cms/call.h
+cms_eplist	cms/call.h
+cms_isproc	cms/call.h
+cms_plist	cms/call.h
+cms_return	cms/call.h
 cmtt_free	mvs/mtt.h
 cmtt_get_array	mvs/mtt.h
 cmtt_new	mvs/mtt.h
 com	mvs/console.h
+command	cms/call.h
 compl	iso646.h
 connect	sys/socket.h
 conngrp	ibm/mvs/ihaacee.h
@@ -4292,6 +4304,7 @@ cvt	ibm/mvs/cvt.h
 cvtfix	ibm/mvs/cvt.h
 cvtxtnt1	ibm/mvs/cvt.h
 cvtxtnt2	ibm/mvs/cvt.h
+data	cms/call.h
 dcb	ibm/mvs/dcbd.h
 dcbdvtbl	ibm/mvs/dcbd.h
 de12	mvs/pds.h
@@ -4345,8 +4358,10 @@ ecb_timed_waitlist	mvs/ecb.h
 ecb_wait	mvs/ecb.h
 ecb_waitarray	mvs/ecb.h
 ecb_waitlist	mvs/ecb.h
+eplist	cms/call.h
 errno	errno.h
 estae	mvs/recovery.h
+evalblok	cms/call.h
 exit	stdlib.h
 exitlist	ibm/mvs/dcbd.h
 exp	math.h
@@ -4591,6 +4606,7 @@ mtxnew	mvs/mutex.h
 mtxnheld	mvs/mutex.h
 mtxtry	mvs/mutex.h
 mtxunlk	mvs/mutex.h
+next	cms/call.h
 next_dsab	mvs/dd.h
 not	iso646.h
 not_eq	iso646.h

@@ -1,6 +1,6 @@
 # test/cms: the CMS programs on a VM/370 guest
 
-Fifteen small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
+Sixteen small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
 (`<sysroot>/cms/include` and `cms/lib/libc.a`), run on a throwaway VM/370 Community Edition
 guest, and their console output compared with the files in `fixtures/`. They are started by
 hand; mbt does not run them.
@@ -47,6 +47,9 @@ lines send them to the guest.
 | `env` | `tenv` | `putenv`, `getenv`, `setenv` with and without rewrite, `unsetenv`, an empty value; `TZ=2:30` and `TZ=-5` move `localtime()` |
 | `reenter` | `treenter` (resident, see below) | a program that runs itself again through `system()` while its first entry is active: after the inner entry has ended the first finds its `errno`, its unflushed `stdout` buffer, its `rand()` and `strtok()` state, `crtapp1` and `crtapp2`, its blocks and the anchor as it left them; the inner entry starts with a clear `crtapp1` and an anchor of its own |
 | `crtenv` | `tcrtenv` | `__crtnew()` makes a second environment (and refuses a stack it cannot have), `__crtset()` switches to it and back, `malloc()`, `printf()`, `errno` and `atexit()` work in it and the first environment is unchanged; `__crtfree()` flushes and ends it, refuses a program's own environment and leaves no anchor when it frees the active one; 100 environments one after the other come back |
+| `call` | `tcall`, typed with arguments, and from a REXX EXEC as a command, with `ADDRESS COMMAND`, as a function and as a subroutine | `<cms/call.h>`: the call type of each way, the PLIST tokens, the EPLIST (name, text, file block word), for a function call every argument with its length (an empty one, one with blanks), `cms_isproc()` for `CALL`; the value `cms_return()` gives back arrives in the EXEC's variable, a second call replaces it, a call from a command gives `EINVAL` |
+| `stack` | `tstack`, `tstack direct` with a typed line | `<cms/console.h>`: four lines stacked LIFO and FIFO come back from `fgets(stdin)` in the order gamma, alpha, beta, Delta, and `console_stacked()` counts 0, 4, 0; a line of 130 is stacked whole and read back whole, 131 is refused with `EINVAL` and nothing stacked, an empty line is stacked and read back empty; a wrong order and a buffer of 0 bytes give `EINVAL`; with a line on the stack `console_read()` waits at the terminal, gets the typed line in its case, and the stack still holds its line, which `fgets` reads next; nothing is left on the stack at the end |
+| `txtlib` | `!deck` of the TEXT deck, `LIBC TXTLIB` and `CC370RT TXTLIB`; `load`, `genmod`, the MODULE; `reslib load ( name`, `reslib list`, the resident command | without a library `LOAD` names the three open externals of the deck (`@@CRT0`, `PRINTF`, `@@UDIVDI`) and ends with 4; with `GLOBAL TXTLIB LIBC CC370RT` it resolves them, the `GENMOD` runs with its arguments and a `long long` division, `RESLIB LOAD` resolves the same way and the resident command runs too |
 
 ## Programs loaded into the resident library
 
@@ -59,8 +62,6 @@ calls that one copy by name, and a command it runs that names it again enters th
 That is what `reenter` needs: a MODULE that runs itself is loaded again over the running image by CMS (its
 static words are 0 again), and the first entry cannot be found afterwards (`internals/cms-target.md`, "The
 active anchor").
-| `stack` | `tstack`, `tstack direct` with a typed line | `<cms/console.h>`: four lines stacked LIFO and FIFO come back from `fgets(stdin)` in the order gamma, alpha, beta, Delta, and `console_stacked()` counts 0, 4, 0; a line of 130 is stacked whole and read back whole, 131 is refused with `EINVAL` and nothing stacked, an empty line is stacked and read back empty; a wrong order and a buffer of 0 bytes give `EINVAL`; with a line on the stack `console_read()` waits at the terminal, gets the typed line in its case, and the stack still holds its line, which `fgets` reads next; nothing is left on the stack at the end |
-| `txtlib` | `!deck` of the TEXT deck, `LIBC TXTLIB` and `CC370RT TXTLIB`; `load`, `genmod`, the MODULE; `reslib load ( name`, `reslib list`, the resident command | without a library `LOAD` names the three open externals of the deck (`@@CRT0`, `PRINTF`, `@@UDIVDI`) and ends with 4; with `GLOBAL TXTLIB LIBC CC370RT` it resolves them, the `GENMOD` runs with its arguments and a `long long` division, `RESLIB LOAD` resolves the same way and the resident command runs too |
 
 ## NAME.cmds and the fixtures
 
@@ -115,6 +116,11 @@ layer of #790 to #793; `reenter` and `crtenv` are #816.
   back; `console_read()` leaves the stack alone.
 - `txtlib`: the compiler's run-time members are not in `LIBC TXTLIB`; the guest needs a
   TXTLIB of them beside it, which the test makes from `libcc370rt.a`.
+- `call`: a command typed at the terminal and a command a REXX EXEC issues arrive as call
+  type 11 (X'0B') with an EPLIST; `ADDRESS COMMAND` gives 1; a function or subroutine call
+  gives 5, the text set to the name. The REXX of the guest leaves an omitted argument out of
+  the list. The fixture does not show `RESULT` after a subroutine call: what the guest's REXX
+  puts there is the interpreter's business, not the library's.
 
 The console log carries the emulator's own messages (`HHC`, two letters, three digits, then a severity letter; a five-digit id is
 accepted too) at

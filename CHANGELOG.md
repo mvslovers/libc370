@@ -26,11 +26,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   the target for a programmer (#795), and `internals/design-2.0.md` records
   what the target did for phase 4 of the 2.0 plan (#607). **Not in 3.0.0:**
   `PRINTER`, `PUNCH` and `READER` as streams, the program stack as a facility of
-  the program, the value of a function called from REXX, `GLOBALV` and an
-  environment file, the `+` modes of `fopen()` and `tmpfile()`, `sleep()`,
-  `usleep()`, the socket layer and the services of MVS (their headers are not
-  installed), recovery from an abend, and a library the CMS command `LOAD` can
-  search (`libc.a` is an archive of `ar370`, linked on the workstation). The
+  the program, `GLOBALV` and an environment file, the `+` modes of `fopen()`
+  and `tmpfile()`, `sleep()`, `usleep()`, the socket layer and the services of
+  MVS (their headers are not installed), recovery from an abend, and a library
+  the CMS command `LOAD` can search (`libc.a` is an archive of `ar370`, linked
+  on the workstation). The
   MVS `libc.a` is the same member for member (`@@ver.o` excepted) in every
   change of the target.
 - **CMS: the program stack, a terminal read past it, and the library as a
@@ -166,6 +166,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     `__crtfree()`); `run.sh` and `drive.py` load a program into the resident
     library when its `.cmds` starts with `!resident`. The MVS `libc.a` is the
     same member for member (`@@ver.o` excepted).
+
+- **CMS: `<cms/call.h>`, how CMS called the program and the value it returns
+  to REXX (#817).** A program for CMS can read the call as CMS made it, beside
+  `argc` and `argv`: `cms_calltype()` is the call type (the high byte of R1:
+  `CMS_CALL_TERMINAL` X'0B' for a command typed at the terminal or issued by
+  a REXX EXEC, `CMS_CALL_COMMAND` X'01' for a command from a program or
+  `ADDRESS COMMAND`, `CMS_CALL_FUNCTION` X'05' for a function or subroutine
+  called from REXX); `cms_plist()` is the tokenised list (`PLIST`, eight
+  upper-case characters a token, ended by eight X'FF'); `cms_eplist()` is the
+  extended list (`EPLIST`: the command name, the text as typed, and for a
+  function call the arguments as `ADLEN` pairs of address and length, so an
+  argument arrives with its blanks and its case), or NULL when the call type
+  has none; `cms_isproc()` says whether the program was called as a
+  subroutine (REXX `CALL`), the X'80' flag in R0. `cms_return(data, len)`
+  gives the value of a function back to the REXX caller: it takes an
+  `EVALBLOK` from CMS free storage, copies the value in and stores its address
+  where the EPLIST says; `x = fn('a', 'bc')` in an EXEC receives it in `x`.
+  A second call replaces the value; a call from a command fails with `EINVAL`.
+  The start-up code keeps the flag byte of R0 in the first frame for this
+  (`maclib/cmsframe.copy`), `argv` is built as before. The header is installed
+  for CMS only, as `mvs/` is for MVS. `test/cms/call` measures the four ways of
+  calling on the guest. The MVS `libc.a` is the same member for member
+  (`@@ver.o` excepted).
 
 ### Changed
 - **`sdk/headermap.tsv` has a `systems` column** that says which build targets
