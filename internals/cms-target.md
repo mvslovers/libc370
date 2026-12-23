@@ -194,6 +194,24 @@ A program that switches with `__crtset()` switches back before it returns,
 before it calls another program of this library and before it ends: `@@EXITA`
 frees the block of the active anchor.
 
+**Calls from C: `cms_function()` and `cms_subroutine()` (#844).** A call of type
+X'05' with the bare name finds a MODULE or a function package; CMS does not find
+a REXX EXEC that way (measured on VM/370 CE: -3, for a REXX EXEC and for a plain
+CMS EXEC, with and without the caller's own REXX word). REXX calls an EXEC with
+the command `EXEC` in front of the name, so the library does the same: when the
+bare name gives -3 and `STATE name EXEC *` finds the file, the call is made again
+with PLIST `EXEC`, name, and the same EPLIST. A callee that is a MODULE of this
+library is loaded at the load address of the running program (see "What does
+not work" below); a test
+that calls one loads its caller at another origin with `!origin` in its `.cmds`
+(`test/cms/drive.py`: TEXT deck, `LOAD ( ORIGIN`, `GENMOD`). The value of an EXEC
+is its EXIT or RETURN expression, which the interpreter writes into the EVALBLOK
+whether the call is a function or a subroutine: a function call gives it to the
+caller, a subroutine call discards it. R15 is the interpreter's return code, 0 when
+the EXEC ran (measured: `exit 7` as a function gives the value 7, as a subroutine
+R15 is 0). A program typed at the terminal finds the EXEC the same way as one run
+from an EXEC (measured: the same lines, the same values).
+
 **What does not work: a MODULE that runs itself.** The first entry's image is
 loaded by CMS at the load address of the MODULE. When a program of this library
 starts itself through SVC 202 (`system()`, or any other way) and CMS finds it as

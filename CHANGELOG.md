@@ -53,6 +53,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   comes first. Returns 0; -1 with `errno` `EIO` when CMS reports an error. The
   parameter list is built on the stack, the function holds nothing static. The
   MVS `libc.a` is the same member for member (`@@ver.o` excepted).
+- **CMS: `cms_function()` and `cms_subroutine()`, a REXX EXEC or an external
+  function called from C (#844).** Call type X'05' with the name and an argument
+  list of (address, length) pairs, as REXX makes it. A function call gives the
+  value the callee returns in a `malloc()` buffer with its length; the EVALBLOK
+  CMS makes is given back before the call returns, 1000 calls leave the free
+  storage as they were. A name that is neither a MODULE nor an EXEC gives -3; an
+  EXEC is called through the command `EXEC`, as REXX does. The value of an EXEC
+  is its EXIT or RETURN expression: a function call gives it, a subroutine call
+  discards it, and R15 is the interpreter's return code (0 when the EXEC ran).
+  The measurements are in `internals/cms-target.md`.
 - **CMS stdio: the update modes `r+`, `w+` and `a+`, the `,record` option and
   `tmpfile()` (#804).** A stream opened with a `+` reads and writes the same
   CMS file. CMS has a file active for reading or for writing until `FINIS`,

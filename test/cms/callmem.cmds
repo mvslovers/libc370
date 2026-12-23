@@ -1,0 +1,12 @@
+# callmem: 1000 calls of a REXX EXEC from C; the free storage is the same before and after
+!file MEMCALLE EXEC
+/* MEMCALLE: a value of 3000 bytes */
+return copies('0123456789', 300)
+!end
+!file MEMRUN EXEC
+/* MEMRUN: runs the program as a command, so REXX is active for its calls */
+tcallmem
+say 'MEMRUN: tcallmem returned' rc
+return 0
+!end
+memrun

@@ -1,0 +1,7 @@
+> memrun
+Out of memory, bytes needed=4096
+Out of memory, bytes needed=4096
+1000 calls: value of 3000 bytes each
+free storage counted before and after: the same
+MEMRUN: tcallmem returned 0
+Ready;
