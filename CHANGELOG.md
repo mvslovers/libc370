@@ -367,6 +367,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   from 7 to 3 resident pages on a VM/370 CE guest (`RESLIB LIST`); the new
   `test/cms/signals.c` is that program and pins the behaviour. The MVS
   `libc.a` is unchanged.
+- **CMS: three pulls out of hello world, 8 pages to 6 (#858).** On a VM/370 CE
+  guest (`RESLIB LIST`) a program that writes one line is 6 resident pages,
+  was 8; one that formats with `printf()` is 11, was 12. The link log of hello
+  world, 29 668 bytes before and 23 788 after:
+  - `malloc()` types its out-of-memory line itself, with the terminal writer
+    the stream layer links already, instead of through `wto()`, its line
+    splitter and the `wtofmt()` helpers (-1 228 bytes). The text is the same.
+  - `@@CMSID` adds up the digits of the record length instead of calling
+    `strtol()` (-964 bytes).
+  - `__fputc()` and `__fpopn()` reach the update-mode code (`__fpswt()`,
+    `__fpupc()` and the readers behind them) through weak references; `fopen()`
+    and `freopen()` hold the strong one (`src/cms/stdio/@@fpupk.c`), so a
+    program that opens no file of its own does not link it (-3 688 bytes).
+  The MVS `libc.a` is unchanged member for member (`sdk/libcmp.py`).
 - **`sdk/headermap.tsv` has a `systems` column** that says which build targets
   install a header (`mvs cms`, `mvs`, or `-`). The files that read it are
   `sdk/headermap.py` and the design document's rendered table; a consumer
