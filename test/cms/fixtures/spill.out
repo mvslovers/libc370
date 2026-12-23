@@ -67,6 +67,9 @@ write V, longest 9: ok
 a V file for appending: recfm V lrecl 9
 a V file for appending: ok
 append a longer record: ok
+flush it: ok
+a V file while it is written: recfm V lrecl 12
+a V file while it is written: ok
 close the V file: ok
 a V file, longest 12: recfm V lrecl 12
 a V file, longest 12: ok

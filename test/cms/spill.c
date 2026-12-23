@@ -218,6 +218,8 @@ int main(void)
     if (f != NULL) {
         recfm("a V file for appending", f, 'V', 9);
         check("append a longer record", fputs("0123456789ab\n", f) >= 0);
+        check("flush it", fflush(f) == 0);
+        recfm("a V file while it is written", f, 'V', 12);
         check("close the V file", fclose(f) == 0);
     }
     f = fopen("SPLW DATA A1", "r");

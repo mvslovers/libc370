@@ -694,7 +694,8 @@ replaces a record of a #cmd("V") file only by one of the same length
   #table(columns: (0.9in, 1fr),
     [File], [What is taken],
     [#cmd("F")], [A line that is shorter than the record length is filled with
-      blanks to it. A longer line goes in up to the record length.],
+      blanks to it. A longer line goes on in the next record, which it replaces
+      (@pg-cms-spill).],
     [#cmd("V")], [A line as long as the line the stream reads from the record, and
       no other. A text stream reads a record without the blanks and NULs at its
       end, so these are not part of the line\; the record keeps its stored length,
@@ -702,10 +703,11 @@ replaces a record of a #cmd("V") file only by one of the same length
   )
 ] <pg-cms-over-tab>
 
-When a line does not fit, #cmd("fputs()") or #cmd("fputc()") fails with
-#cmd("EOPNOTSUPP"). The characters before the one that does not fit are written,
-and the stream is behind them\; it can go on, as the example shows. At the end of
-the file there is no record to go over, and the line is appended as a new record.
+When a line does not fit a #cmd("V") record, #cmd("fputs()") or #cmd("fputc()")
+fails with #cmd("EOPNOTSUPP"). The characters before the one that does not fit
+are written, and the stream is behind them\; it can go on, as the example shows.
+At the end of the file there is no record to go over, and the line is appended as
+a new record.
 
 @pg-cms-update-c makes a file of 12-byte records and a file of variable records
 and writes over both. It then appends to the second with #cmd("a+"), and asks CMS
@@ -732,6 +734,38 @@ first line after #cmd("rewind()") and wrote #cmd("violet") at the end. The
 and 28, the file is not there, after #cmd("fclose()"). The column of
 #cmd("LISTFILE") before the number of records is the record length: 12 for
 #cmd("FIXED DATA"), and 6 for #cmd("VAR DATA"), that of #cmd("violet").
+
+=== A Line Over the End of a Record <pg-cms-spill>
+
+#idx("record", "over the end")#idx("r+", "on CMS")
+On an #cmd("F") file a stream with a plus sign, and a stream put at a record by
+#cmd("cmssetrec()"), is a stream of characters over the records. What does not fit
+the record the stream is writing goes on in the next record and replaces what is
+there\; at the end of the file it appends. A line of 13 characters written at
+record 3 of a file of #cmd("F 7") fills record 3 and begins record 4:
+
+```
+FILE *fp = fopen("TEST FILE A", "r+");       /* F 7, Line 1 to Line 5 */
+cmssetrec(fp, 3);
+fputs("Done 3 Long 4\n", fp);                /* record 3: Done 3,
+                                                record 4: Long 4 */
+```
+
+A write by byte position does the same. In a file of #cmd("F 6"), whose text
+stream counts 7 bytes to a record (the line and its newline), #cmd("fseek(fp, 13L,
+SEEK_SET)") is the end of record 2, and a #cmd("fwrite()") of #cmd("Done 3") there
+is record 3. A line of more than two records goes on through as many as it needs,
+the newline ends the last, and what follows in that record is filled with blanks.
+
+A #cmd("V") record is not affected: it takes a line of its own length and no
+other (@pg-cms-over-tab).
+
+The strict form, where a record is one write and nothing goes over its end, is a
+stream opened with the option #cmd("record") (@pg-cms-recmode). A stream only
+written, opened #cmd("\"a,record\""), put at a record with #cmd("cmssetrec()"),
+writes the record it is given, and a record longer than the record length of the
+file is refused with #cmd("EINVAL") before anything is written. The option does
+not go with a plus sign: #cmd("\"r+,record\"") fails with #cmd("EINVAL"), as on MVS.
 
 === Records Instead of Lines <pg-cms-recmode>
 
@@ -840,10 +874,10 @@ erases it. A file that nothing was written to does not exist and needs no erasin
 #idx("cms/stdio.h")#idx("record", "number")#idx("record", "functions")
 A CMS file is a sequence of records, numbered from 1, and a stream of
 #cmd("<stdio.h>") shows it as lines or bytes and counts its position in bytes.
-The header #cmd("<cms/stdio.h>") has seven functions for a
+The header #cmd("<cms/stdio.h>") has eight functions for a
 stream that #cmd("fopen()") opened on a file: they say where the stream is in
-records, move it to a record, count the records and the bytes of the file, and
-look one record ahead. The header is for CMS only. It is not installed for MVS,
+records, move it to a record, count the records and the bytes of the file, give
+the record format and length, and look one record ahead. The header is for CMS only. It is not installed for MVS,
 and a program that builds for both includes it under #cmd("#ifdef __CMS__").
 
 #tab(caption: [The functions of #cmd("<cms/stdio.h>")])[
@@ -856,6 +890,8 @@ and a program that builds for both includes it under #cmd("#ifdef __CMS__").
       write appends],
     [#cmd("cmsrecs(fp)")], [the number of records in the file],
     [#cmd("cmsfilelen(fp)")], [the length of the file in bytes, as stored],
+    [#cmd("cmsrecfm(fp, &fm, &len)")], [the record format, #cmd("F") or
+      #cmd("V"), and the record length],
     [#cmd("cmsnextlen(fp)")], [the number of bytes the next line read returns],
     [#cmd("cmsateof(fp)")], [1 when the next read returns end of file, 0 when it
       returns data],
@@ -907,6 +943,13 @@ file, the sum of the lengths of the records for a #cmd("V") file, which costs a
 read of every record. A text stream returns fewer characters than that, because
 the blanks at the end of a record are not part of a line, and one more for each
 line, its newline.
+
+#cmd("cmsrecfm()") stores the record format of the file in #var("fm"), the
+character #cmd("F") or #cmd("V"), and the record length in #var("len"), as
+#cmd("LISTFILE") shows them: the record length of an #cmd("F") file, and the length
+of the longest record of a #cmd("V") file. A program that writes over records
+needs it to split a line at the record length. A file that nothing was written to
+does not exist yet, and gives the format and length it will be made with.
 
 === The Position in Bytes After a Move
 

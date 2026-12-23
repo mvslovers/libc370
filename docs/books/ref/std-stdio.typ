@@ -958,7 +958,8 @@ and with a #cmd("+"), and the option #cmd("record")\; the terminal takes
 #cmd("\"r\""), #cmd("\"w\"") and #cmd("\"a\"") only, and the others fail with
 #cmd("EINVAL"). A write
 over a record of a file opened #cmd("\"r+\"") or #cmd("\"w+\"") takes, on an
-#cmd("F") file, a line up to the record length and, on a #cmd("V") file, a line of
+#cmd("F") file, a line of any length (what does not fit goes on in the next record)
+and, on a #cmd("V") file, a line of
 the line that the stream reads from the record (without the blanks and NULs at
 its end on a text stream, the whole record on a binary one)\; any other line fails
 with #cmd("EOPNOTSUPP"). #cmd("\"a+\"") makes the file when it is not there, as

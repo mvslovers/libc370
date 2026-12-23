@@ -24,8 +24,8 @@ Programmer's Guide_. The interfaces of this chapter come with LIBC/370 3.0.0.
       (@cms-crt)],
     [#cmd("<cms/stdio.h>")], [the records of a file behind a stream:
       #cmd("cmsrecno()"), #cmd("cmssetrec()"), #cmd("cmsappend()"),
-      #cmd("cmsrecs()"), #cmd("cmsfilelen()"), #cmd("cmsnextlen()") and
-      #cmd("cmsateof()") (@cms-stdio)],
+      #cmd("cmsrecs()"), #cmd("cmsfilelen()"), #cmd("cmsrecfm()"),
+      #cmd("cmsnextlen()") and #cmd("cmsateof()") (@cms-stdio)],
   )
 ] <cms-headers-tab>
 
