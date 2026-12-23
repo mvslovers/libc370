@@ -266,9 +266,13 @@ What changes for a program: **a block of up to 2040 bytes that an entry did not
 free is gone when the entry ends** (until now it was lost to the virtual machine
 for good), and **a block must not outlive the entry that made it**. A program that hands storage to its caller uses `__dmsfre()`
 (`cms_return()` does). A block above 2040 bytes still lives until it is freed.
-`free()` of a block of another entry's heap, or while no entry is active, is
-dropped: the block lies in the chunk of the entry that made it. The heap is not
-entered from an interrupt exit of the same entry: one heap an entry, no lock.
+`free()` of a heap block goes to the free list of the active entry's heap,
+whichever entry's chunk the block lies in; while no entry is active, or while
+the active entry has no heap yet, it is dropped. A block of an outer entry that
+an inner entry frees is reused by the inner entry and lies unused in the outer
+entry's chunk once the inner one has ended, until the outer entry ends. The
+heap is not entered from an interrupt exit of the same entry: one heap an
+entry, no lock.
 
 The cost of a `DMSFREE` by size (1000 pairs of `DMSFREE` and `DMSFRET`, lowest of
 four runs, virtual/total seconds): 2 KB 0.02/0.05, 16 KB 0.02/0.05, 24 KB
