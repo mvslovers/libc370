@@ -36,7 +36,8 @@ KEYWORDS = ("internal", "split", "removed")
 NEW = {"inttypes.h": "#314", "sys/_cc370.h": "#315", "stdbool.h": "#336", "iso646.h": "#336",
        "cms/stdio.h": "#818",
        "dynit.h": "#52", "sys/_crt.h": "#816", "cms/crt.h": "#816", "cms/console.h": "#796",
-       "cms/call.h": "#817"}
+       "cms/call.h": "#817",
+       "cms/nucon.h": "#846"}
 BEGIN, END = "<!-- headermap:begin -->", "<!-- headermap:end -->"
 
 # What the cms target does not install (#790): mvs/ and ibm/ are the MVS

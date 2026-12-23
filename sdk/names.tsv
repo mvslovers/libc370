@@ -268,6 +268,8 @@ CMS_ARGS_END	cms/call.h
 CMS_CALL_COMMAND	cms/call.h
 CMS_CALL_FUNCTION	cms/call.h
 CMS_CALL_TERMINAL	cms/call.h
+CMS_FLAG_HALT	cms/nucon.h
+CMS_FLAG_TRACE	cms/nucon.h
 CMS_PLIST_END	cms/call.h
 CMTT	mvs/mtt.h
 CMTT_EYE	mvs/mtt.h
@@ -4250,7 +4252,11 @@ clock_t	time.h
 closesocket	mvs/socket.h
 cms_calltype	cms/call.h
 cms_eplist	cms/call.h
+cms_flag	cms/nucon.h
+cms_flagset	cms/nucon.h
 cms_isproc	cms/call.h
+cms_nucon_get	cms/nucon.h
+cms_nucon_set	cms/nucon.h
 cms_plist	cms/call.h
 cms_return	cms/call.h
 cmsappend	cms/stdio.h

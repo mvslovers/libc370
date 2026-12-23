@@ -7,6 +7,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Added
+- **CMS: `<cms/nucon.h>`, the immediate flags and the words of the nucleus
+  (#846).** `cms_flag()` and `cms_flagset()` read and set the halt flag
+  (`CMS_FLAG_HALT`, what the immediate command `HI` sets) and the trace flag
+  (`CMS_FLAG_TRACE`, `TS`; `TE` clears it) of the EXEC flag byte of the
+  nucleus; `cms_nucon_get()` and `cms_nucon_set()` read and write a word of
+  NUCON by its offset. An offset that is not on a word or not inside NUCON is
+  refused with -1 and `EINVAL`, and nothing is stored. Installed for the CMS
+  target only. Reading is a load. Writing needs the PSW key 0 and the system
+  mask disabled; the window is the store itself (for a flag the read and the
+  change as well, so that a bit another routine sets is not lost), and the key
+  and the mask are put back as the caller had them (a program that runs with
+  interruptions disabled keeps them disabled). The place of the flag byte and
+  the length of NUCON come from the `NUCON` macro of maclib370's CMS libraries
+  when the library is assembled, not from literals. The routines are written
+  here; GCCLIB's `CMSSETFL` and `CMSSETNU` were read for the behaviour only.
+  `test/cms/nucon` measures it on a VM/370 Community Edition guest: each flag
+  set and cleared with the raw byte read back, the PSW key (14) and the mask
+  as before after every call, a refused offset stores nothing, and a REXX
+  EXEC started with the trace flag set runs in its interactive trace.
 - **CMS stdio: the update modes `r+`, `w+` and `a+`, the `,record` option and
   `tmpfile()` (#804).** A stream opened with a `+` reads and writes the same
   CMS file. CMS has a file active for reading or for writing until `FINIS`,
