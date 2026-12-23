@@ -7,6 +7,45 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Added
+- **CMS: a guard zone at the end of the C stack ends a program on a stack
+  overflow with a message; the default stack is 64 KB (#851).** The stack of a
+  program (and of an environment of `__crtnew()`) is one block of storage, and
+  an overflow wrote over whatever lay behind it, for about 170 KB on a VM/370
+  Community Edition guest, before CMS stopped the program with `DMSITP141T`.
+  A block of 32 KB or more now has a zone: its last 8 KB, in whole 2 KB
+  storage-key units, are given the key of the nucleus, and a SPIE exit turns a
+  store of the program into the zone into one line on the terminal,
+  `@@STKOVF - C stack overflow in NAME: 57520 of 65536 bytes used` (the program
+  name, the bytes used up to the store and the stack length), and the end of
+  the program with return code 4095: CMS prints `Ready(04095);`, the `atexit()`
+  functions have run and the files are closed. No dump, no operation exception;
+  the keys and the exit go back with the block, and the next program in the
+  same guest runs. A protection exception anywhere else, and anything the exit
+  cannot work out exactly (an `EX`, an operand it cannot read), is passed on
+  and ends as before. It costs nothing per function call and no byte per
+  function: the compiler's prolog is not changed (cc370 2.0.0 has no check);
+  per program entry it is 65 instructions, among them 1 `ISK`, 8 `SSK` and 2
+  SVC 14 (0.13 to 0.21 ms on the emulator, measured on the first version of the
+  exit), and every CMS MODULE grows by about 2 KB (the members `@@SPIEX`, 880
+  bytes, and `@@STKOVF`, 720 bytes, are new, `@@CRTBR` grows by 320 bytes and
+  `@@EXITA` by 80; `libc.a` goes from 404372 to 406516 bytes).
+  The default stack of a CMS program goes from 256 KB to **64 KB** (56 KB are
+  usable, the zone is the rest); `unsigned __stklen = N;` sets another length
+  as before (`@@STKLEN`). The CMS target is new in 3.0.0: no released program
+  has the larger default. **What the zone does not catch:** only stores are
+  caught, a fetch beyond the stack is not; **a frame larger than the zone, a
+  local array of 8 KB or more, can step over it** and write behind the block
+  with no exception (no function of the library and none of the interpreter
+  has one, a user program can; the lever is `@@STKLEN`: give such a program a
+  stack with room to spare; the compiler-side check for these frames is
+  mvslovers/cc370#1044 in 2.1.0); a stack block under 32 KB (the stack and its head of 700 bytes) has no zone; a program
+  that sets its own `SPIE` replaces the exit. `<cms/crt.h>` and
+  `internals/cms-target.md` describe it; `test/cms/guard` is the fixture
+  (endless recursion with 64 KB and with 40000 bytes, a store into the
+  nucleus, a program with its own `SPIE`, two stack sizes one after the other,
+  two environments of `__crtnew()`, and a walk over the free storage that
+  counts the units with another key). The MVS `libc.a` is member for member
+  unchanged (`@@ver.o` excepted).
 - **CMS stdio: an update stream on an F file goes on in the next record, and
   `cmsrecfm()` (#843).** A line written over a record of an F file that does
   not fit it, by a `r+` or `w+` stream (also one put at a record with

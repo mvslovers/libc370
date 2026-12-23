@@ -25,6 +25,8 @@ NAME.cmds, one guest command per line:
     !deck FN FT FILE      the 80-byte records of FILE (under BUILD unless absolute: a TEXT
                           deck, a TXTLIB) become the file FN FT A, by READCARD
     !type TEXT            (after a command) a line typed at the terminal while the program waits
+    !module NAME          (plain MODULEs) another program of the test, NAME.c, as the MODULE T<NAME>
+    !abend COMMAND        a command that CMS ends with a DMSITP message and waits at "CMS": BEGIN follows
     !clock                run CP QUERY TIME, remember the time (for "utc" and "local" lines)
     !origin HEX           (first line) the program is a MODULE loaded at HEX, a TEXT deck with LOAD
                           ( ORIGIN HEX and GENMOD, over LIBC TXTLIB and CC370RT TXTLIB: a caller whose
@@ -110,6 +112,11 @@ CLOCK = re.compile(r"TIME IS (\d\d):(\d\d):(\d\d) GMT \w+ (\d\d)/(\d\d)/(\d\d)")
 CLOCK_TIME = re.compile(r"(?<!\d)(?: (?=\d:\d\d)\d|\d\d):\d\d(:\d\d)?\b")
 # a row of RESLIB LIST: name, entry point, page, pages, key; only the name is stable
 RESLIB = re.compile(r"^(\S{1,8})\s+[0-9A-F]{6}\s+[0-9A-F]{3}\s+\d+\s+\d+\s*$")
+# the line @@STKOVF types: the bytes used depend on the block's place (the guard zone is made
+# of 2 KB units); they are a fixture's <used> when they are in the last 10 KB of the stack
+STKOVF = re.compile(r"^(@@STKOVF - C stack overflow in \S+: )(\d+)( of )(\d+)( bytes used)$")
+# the address of a program interrupt that CMS reports is the place of the code
+ABEND_AT = re.compile(r"^(DMSITP141T [A-Z ]+ OCCURRED AT )[0-9A-F]{6}( IN ROUTINE )")
 STAMP = re.compile(r"\b(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\b")
 
 
@@ -138,6 +145,14 @@ def normalize(text):
         m = READY.match(line)
         if m:
             line = "Ready%s;" % (m.group(1) or "")
+        m = STKOVF.match(line)
+        if m:
+            used, total = int(m.group(2)), int(m.group(4))
+            if total - 10240 <= used <= total:
+                line = m.group(1) + "<used>" + m.group(3) + m.group(4) + m.group(5)
+            out.append(line)
+            continue
+        line = ABEND_AT.sub(r"\1<addr>\2", line)
         if line.startswith(("utc ", "local ")):
             line = STAMP.sub("<timestamp>", line)
         elif RESLIB.match(line):
@@ -191,6 +206,10 @@ def read_cmds(path):
             steps.append(("clock",))
         elif line.strip() == "!resident":
             steps.append(("resident",))
+        elif line.startswith("!module "):
+            steps.append(("module", line.split()[1]))
+        elif line.startswith("!abend "):
+            steps.append(("abend", line[len("!abend "):].strip()))
         elif line.startswith("!origin "):
             steps.append(("origin", line.split()[1]))
         elif line.startswith(("!source ", "!interp ")):
@@ -227,6 +246,17 @@ def read_text_and_libs(g, test, build, fn, text=None):
         if "ERROR: timed out" in text:
             sys.exit("FAIL %s: READCARD %s %s: %s" % (test, fn_, ft, text))
     g.cms("global txtlib libc cc370rt", 30)
+
+
+def load_module(g, test, tag, vmarc):
+    """The link output VMARC as the MODULE TAG on the guest: DISK LOAD, VMARC UNPACK."""
+    send(g.g, deck_of_vmarc(tag, vmarc))
+    out = g.cms("erase %s module a" % tag, 30) + g.cms("disk load", 120)
+    if "ERROR: timed out" in out:
+        sys.exit("FAIL %s: the archive did not load: %s" % (test, out))
+    out = g.cms("vmarc unpack %s vmarc a" % tag, 120)
+    if "MODULE" not in out or "ERROR: timed out" in out:
+        sys.exit("FAIL %s: VMARC UNPACK: %s" % (test, out))
 
 
 def load_origin(g, test, tag, build, origin):
@@ -302,13 +332,12 @@ def run(name, test, build, update):
         steps = [step for step in steps if step[0] != "file"]
         load_origin(g, test, tag, build, origin)
     else:
-        send(g.g, deck_of_vmarc(tag, vmarc))
-        out = g.cms("erase %s module a" % tag, 30) + g.cms("disk load", 120)
-        if "ERROR: timed out" in out:
-            sys.exit("FAIL %s: the archive did not load: %s" % (test, out))
-        out = g.cms("vmarc unpack %s vmarc a" % tag, 120)
-        if "MODULE" not in out or "ERROR: timed out" in out:
-            sys.exit("FAIL %s: VMARC UNPACK: %s" % (test, out))
+        load_module(g, test, tag, vmarc)
+        # more MODULEs of the same test (!module NAME): BUILD/NAME.vmarc as T<NAME>
+        for step in steps:
+            if step[0] == "module":
+                load_module(g, test, "T" + step[1].upper(), os.path.join(build, step[1] + ".vmarc"))
+        steps = [step for step in steps if step[0] != "module"]
 
     if interp:
         if interp != "brexx130":
@@ -348,7 +377,11 @@ def run(name, test, build, update):
             if clock is None:
                 sys.exit("FAIL %s: CP QUERY TIME not understood: %s" % (test, text))
             continue
-        if len(step) > 2:
+        if step[0] == "abend":
+            # a program CMS ends with a DMSITP message: CMS waits at "CMS" for BEGIN
+            text = g.g.hc("/" + step[1], r"^CMS$", 120)
+            text += g.cms("begin", 30)
+        elif len(step) > 2:
             # typed input: start the command, let the program reach its read, then type
             text = g.g.hc("/" + step[1], "ZZZ-never", 8)
             for typed in step[2:]:

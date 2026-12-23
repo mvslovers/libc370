@@ -53,6 +53,27 @@
          L     R3,0(,R2)                A(CLIBCRT)
          L     R1,CRTSAVE-CLIBCRT(,R3)  Block address
          USING STACK,R1
+*
+* The stack guard: the storage key of the zone's units back (DMSFRET
+* does not change a key: a block freed with the nucleus's key comes
+* back from the next DMSFREE with it, and the next program fails on its
+* first store), and the PICA that was active before the entry's.
+* SVC 14 gives no return code to test (see @@SPIEX).
+         L     R4,GDZLO
+         LTR   R4,R4
+         BZ    NOGUARD                  a block under 32 KB: none
+         L     R6,GDZHI
+         L     R7,GDKEY
+         LR    R10,R1
+GUARDLP  DS    0H
+         SSK   R7,R4
+         LA    R4,2048(,R4)
+         CR    R4,R6
+         BL    GUARDLP
+         L     R1,GDOLDP
+         SVC   14                       SPIE: the PICA from before
+         LR    R1,R10
+NOGUARD  DS    0H
          L     R0,STKBLEN               Length in bytes
          SRL   R0,3                     Doublewords
          L     R8,CRTPREV               The anchor before this entry

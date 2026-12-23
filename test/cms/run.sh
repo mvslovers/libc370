@@ -36,7 +36,7 @@
 #
 # The programs are started by hand; mbt does not run this suite.
 
-PROGRAMS="hello fileio rc args console disk files malloc heap time system env update records spill reenter crtenv stack txtlib call callval nucon conwait callfn callmem rexxvar rexxvar130 dmsfrt signals sigfull"
+PROGRAMS="hello fileio rc args console disk files malloc heap time system env update records spill reenter crtenv stack txtlib call callval nucon conwait callfn callmem rexxvar rexxvar130 dmsfrt signals sigfull guard"
 
 HERE=$(cd "$(dirname "$0")" && pwd) || exit 2
 ROOT=$(cd "$HERE/../.." && pwd) || exit 2
@@ -150,6 +150,23 @@ for p in $PROGRAMS; do
             fails=$((fails + 1))
             continue
         }
+    fi
+
+    # more MODULEs for the same guest (!module NAME in NAME.cmds): NAME.c linked the same way
+    bad=
+    for m in $(sed -n 's/^!module[ ]*\([A-Za-z0-9]*\).*/\1/p' "$HERE/$p.cmds"); do
+        mout="$BUILD/t$m"
+        rm -f "$mout" "$mout.vmarc"
+        # shellcheck disable=SC2086
+        if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$mout" "$HERE/$m.c" -Wl,-vmarc $CMS_LDFLAGS \
+            || ! mv "$mout.vmarc" "$BUILD/$m.vmarc"; then
+            echo "FAIL $p: cc370 -mcms did not build $m"
+            bad=1
+        fi
+    done
+    if [ -n "$bad" ]; then
+        fails=$((fails + 1))
+        continue
     fi
 
     g=${GUEST:-}

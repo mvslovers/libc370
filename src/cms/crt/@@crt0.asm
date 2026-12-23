@@ -15,8 +15,10 @@
 *   - gets ONE storage block for the program (@@CRTBR, DMSFREE        *
 *     TYPE=USER): the first frame, CLIBCRT, CLIBGRT and the C stack.  *
 *     @@STKLEN (a weak external, as on MVS) sets the stack length,    *
-*     default 256 KB.  There is no dynamic stack: PDPPRLG only moves  *
-*     the NAB in 76(13), and nothing checks for an overflow.          *
+*     default 64 KB.  There is no dynamic stack: PDPPRLG only moves   *
+*     the NAB in 76(13), and nothing in a prolog checks for an        *
+*     overflow; the last 8 KB of a block of 32 KB or more are a guard *
+*     zone (@@CRTBR, @@SPIEX, @@STKOVF).                              *
 *   - anchors CLIBCRT in @@CRTANC, which is what __crtget() returns.  *
 *     What @@CRTANC held (an entry of this program that is still      *
 *     active, or 0) is saved in the frame, in CRTPREV, and @@EXITA    *

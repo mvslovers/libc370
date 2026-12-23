@@ -1,0 +1,83 @@
+> tguard zone
+zone: 4 unit(s) of the stack block have another key
+Ready;
+> tguardl zone
+zone: 4 unit(s) of the stack block have another key
+Ready;
+> tguard rec
+recursing
+@@STKOVF - C stack overflow in TGUARD: <used> of 65536 bytes used
+atexit: the handler ran
+Ready(04095);
+> tguard show
+file: written before the overflow
+Ready;
+> tguardl keys
+Out of memory, bytes needed=65536
+Out of memory, bytes needed=4096
+Out of memory, bytes needed=4088
+keys: free storage walked
+keys: 0 unit(s) with another key than the stack's
+Ready;
+> tguardl rec
+recursing
+@@STKOVF - C stack overflow in TGUARDL: <used> of 40000 bytes used
+atexit: the handler ran
+Ready(04095);
+> tguardl show
+file: written before the overflow
+Ready;
+> tguard zone
+zone: 4 unit(s) of the stack block have another key
+Ready;
+> tguard keys
+Out of memory, bytes needed=65536
+Out of memory, bytes needed=4096
+Out of memory, bytes needed=4088
+keys: free storage walked
+keys: 0 unit(s) with another key than the stack's
+Ready;
+> tguard env
+env 40000: 4 unit(s) with another key
+env 40000: the first block has 4
+env 8192: 0 unit(s) with another key
+env 8192: the first block has 4
+env: after both, the first block has 4
+Out of memory, bytes needed=65536
+Out of memory, bytes needed=4096
+Out of memory, bytes needed=4088
+env: the free storage has 0 unit(s) with another key
+Ready;
+> tguard keys
+Out of memory, bytes needed=65536
+Out of memory, bytes needed=4096
+Out of memory, bytes needed=4088
+keys: free storage walked
+keys: 0 unit(s) with another key than the stack's
+Ready;
+> tguard prot
+prot: storing into the nucleus
+DMSITP141T PROTECTION EXCEPTION OCCURRED AT <addr> IN ROUTINE TGUARD.
+CMS
+> begin
+Ready;
+> tguardl keys
+Out of memory, bytes needed=65536
+Out of memory, bytes needed=4096
+Out of memory, bytes needed=4088
+keys: free storage walked
+keys: 0 unit(s) with another key than the stack's
+Ready;
+> tguard spie
+spie: set, the guard's PICA was there
+spie: own exit ran 2 time(s)
+spie: the guard's PICA is back
+@@STKOVF - C stack overflow in TGUARD: <used> of 65536 bytes used
+Ready(04095);
+> tguardl keys
+Out of memory, bytes needed=65536
+Out of memory, bytes needed=4096
+Out of memory, bytes needed=4088
+keys: free storage walked
+keys: 0 unit(s) with another key than the stack's
+Ready;

@@ -280,6 +280,95 @@ four runs, virtual/total seconds): 2 KB 0.02/0.05, 16 KB 0.02/0.05, 24 KB
 16 KB is as cheap as a small one; the stack block of 256 KB, which every entry
 takes, is 1.3 ms an entry of the 1.8 to 2.0 ms the entry costs with the heap.
 
+### The stack guard (#851)
+
+The C stack of a CMS program is one block of `DMSFREE` storage, and a stack
+that grows past its end writes into whatever lies behind the block (free
+storage, usually, with the same storage key: nothing stops it for 170 KB or
+so, measured). `@@CRTBR`, which makes the block for a program and for an
+environment of `__crtnew()`, therefore guards the end of it:
+
+- A block of 32 KB or more gets a zone: its last 8 KB, in whole 2 KB
+  storage-key units (the last unit boundary inside the block down, four
+  units), are set to the key of the nucleus (X'F0'; X'E0' if the block itself
+  has X'F0'). A store of the program (its key is X'E0') into a unit with
+  another key is a protection exception. The key of the block is read with
+  `ISK` first and put back by `@@EXITA`.
+- `@@CRTBR` also sets a SPIE exit (SVC 14) for interruption code 4,
+  `@@SPIEX`. CMS does not tell it where the instruction stored to, so it works
+  the address out of the instruction and the registers (RX, RS, SI, S, SS and
+  `MVCL`). If that address is in the zone, or up to 256 bytes below it (an SS
+  instruction can begin in front of the zone), the stack has overflowed: the
+  exit gives the program a fresh frame at the start of the stack and has it
+  resume at `@@STKOVF`, which types
+  `@@STKOVF - C stack overflow in NAME: 57520 of 65536 bytes used` straight to
+  the terminal (not through `stdio`, which may be what the program was in the
+  middle of) and calls `exit(4095)`. The `atexit()` functions run, the files
+  are closed, `@@EXITA` gives the keys and the previous PICA back and frees the
+  block, and CMS prints `Ready(04095);`. The frames the program had are given
+  up.
+- Anything else is passed on, so that CMS sees it as it would without the
+  guard: the PICA that was active before is set again and the instruction
+  runs once more. That is every protection exception outside the zone, an `EX`,
+  an operand the exit cannot work out, and every exception after an overflow
+  has been handled. A store outside the zone ends in `DMSITP141T` as before.
+
+The rule is the one of the active anchor: **nothing is static.** The PICA, the
+zone's bounds, the key, the old PICA, the registers at the fault and the
+"handled" flag are words of the block's head (`GDPICA` to `GDREGS` in
+`maclib/cmsframe.copy`), and `@@SPIEX` finds the block from the address of the
+PICA CMS hands it. Two entries of one program (a program that runs itself
+again) and an environment of `__crtnew()` have a guard each; the one that is
+active is the PICA that CMS calls. The code is RENT and REUS.
+
+Measured on VM/370 Community Edition (CMS 1.2, one Hercules CPU), not on real
+hardware:
+
+- A program and its blocks have the key X'E0', the nucleus X'F0'; keys go by
+  2 KB. `SSK`, `ISK` and `IPK` run in the program (supervisor state of the
+  virtual machine). `ISK` is given the address of the unit: an address that is
+  not aligned gave a specification exception.
+- `DMSFRET` frees a block and does not reset its keys: a block freed with the
+  zone's key comes back from the next `DMSFREE` of the same program with it.
+  CMS gives the keys of the user storage back at the end of the command, also
+  after `DMSITP141T` and after `HX`; `@@EXITA` does not rely on that, because an
+  environment of `__crtnew()` is freed while the program goes on.
+- SVC 14 has no return code: R0 and R15 are not changed, and any address, odd
+  ones too, is taken. The one result is R1, the PICA that was active, and the
+  one that is set again is the one `@@CRTBR` saw. There is nothing to test.
+- A protection exception is not repeated: after the exit returns, the program
+  goes on behind the instruction (the store is missing) unless the exit gives
+  the program another address, as `@@SPIEX` does. The exit may use R0, R1, R2,
+  R14 and R15; R3 to R13 are the program's.
+
+Limits, which the books state too:
+
+- **Only stores are caught.** A fetch beyond the stack is not.
+- **A frame larger than the zone (8 KB) can skip it** and write past the end of
+  the block with no exception: a function with `char a[12288]` whose frame
+  begins in front of the zone and that stores only at the top of the array
+  (measured: the store landed 1.7 KB behind the block). No function of the
+  library (largest frame 4200 bytes, `VWTOF`) or of the BREXX/370 port (512
+  bytes) has one; a user program can. The lever is the stack length,
+  `@@STKLEN` (`unsigned __stklen`): a program with frames of 8 KB or more sizes
+  its stack with room to spare, so that it does not come near the end. The
+  compiler-side check for such frames is mvslovers/cc370#1044 (2.1.0).
+- A block under 32 KB (the stack length plus a head of 688 bytes) has no zone: an
+  overflow ends in `DMSITP141T` as before, after writing over what is behind
+  the block.
+- A program that sets its own `SPIE` replaces the exit; one that sets it back
+  with the PICA it got from the first call has the guard again.
+- The unit size (2 KB) and the key values (E0, F0) are those of this system; the
+  code reads the key of the block and takes F0 for the zone.
+
+`test/cms/guard` is the fixture: the zone (4 units, none under 32 KB), the
+overflow with the default stack and with 40000 bytes (line, return code 4095,
+`atexit()` handler, the file closed with its content), a protection exception
+outside the zone, a program with its own exit for division by zero that sets
+the guard's PICA back, two environments of `__crtnew()` and the free storage
+after them, and, between programs of two stack sizes, a walk over the free
+storage that counts the units with another key than the stack's.
+
 ### Shared TUs that name the DCB
 
 Eleven TUs that were in both archives still mention the DCB or the DD in the

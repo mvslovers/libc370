@@ -27,6 +27,30 @@
 ** returns, before it calls another program and before it ends.
 ** The environment's own stack is reserved, not used: the functions called
 ** after __crtset() run on the caller's stack.
+**
+** The C stack of a program is one block of storage, 64 KB by default;
+** `unsigned __stklen = N;` in the program sets another length (the word the
+** start-up reads is @@STKLEN).  A block of 32 KB or more has a guard zone: the
+** last 8 KB of it, in whole 2 KB storage-key units, have the key of the
+** nucleus, and a store of the program into them is a protection exception,
+** which a SPIE exit turns into one line on the terminal
+**
+**     @@STKOVF - C stack overflow in NAME: 57520 of 65536 bytes used
+**
+** and the end of the program with return code 4095 (CMS: Ready(04095)).  Its
+** atexit() functions run and its files are closed.  The keys and the exit go
+** back when the program (or the environment) ends.  So 56 KB of a default
+** stack are usable.  The limits:
+**
+**  - only stores are caught, a fetch beyond the stack is not;
+**  - a frame larger than the zone (a local array of 8 KB or more) can step
+**    over it: such a program sizes its stack with @@STKLEN so that it does
+**    not come near the end of it;
+**  - a stack block under 32 KB (the stack and its head of 700 bytes) has no
+**    zone, an overflow is then a DMSITP141T as before;
+**  - a program that sets its own SPIE replaces the exit.
+**
+** __crtnew() makes the same zone for the stack of its environment.
 */
 
 /* The active anchor; NULL before the program has started and after its
@@ -40,7 +64,7 @@ extern CLIBCRT  *__crtget(void);
 extern void     __crtset(CLIBCRT *crt);
 
 /* Make an environment without starting a program in it.  stacklen is the
-   length of its C stack in bytes: 0, or less than 4096, takes 256 KB, the
+   length of its C stack in bytes: 0, or less than 4096, takes 64 KB, the
    default of a program.  Returns NULL when the virtual machine has not the
    storage (or stacklen is more than it can have).  The anchor stays as it
    was: it is the caller's to switch. */
