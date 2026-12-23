@@ -1,0 +1,20 @@
+> trecpos
+5 records, 23 bytes
+next line: 7 bytes, end of file: 0
+record 4: <parrot>
+record 5: <fish>
+end of file: 1, feof: 0
+ftell: Illegal seek
+after fseek: 0
+6 records
+record 1: <cat>
+record 2: <DOG>
+record 3: <hamster>
+record 4: <parrot>
+record 5: <fish>
+record 6: <rabbit>
+Ready;
+> listfile pets data a ( label
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+PETS     DATA     A1  V     7      6      1  12/23/26    9:33  MNT191
+Ready;

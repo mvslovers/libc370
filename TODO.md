@@ -1989,7 +1989,7 @@ Pointers only. The reasoning lives in the closing comments and the PRs.
     (`console_read()`), and the CMS build as `cms/lib/libc.txtlib` for `LOAD`
     and `RESLIB LOAD` on the guest. `test/cms/` `stack`, `txtlib`. The
     compiler's run-time members stay out of the TXTLIB: cc370#1037. Book:
-    #822.
+    #822, PR #836.
 
 - **2026-12-22, on `next`, for 3.0.0:**
   - #795 - the book chapter "Programs for CMS" (ML01-0003, chapter 14), the

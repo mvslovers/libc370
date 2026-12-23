@@ -22,6 +22,10 @@ Programmer's Guide_. The interfaces of this chapter come with LIBC/370 3.0.0.
     [#cmd("<cms/crt.h>")], [the runtime anchor of an entry: #cmd("__crtget()"),
       #cmd("__crtset()"), #cmd("__crtnew()") and #cmd("__crtfree()")
       (@cms-crt)],
+    [#cmd("<cms/stdio.h>")], [the records of a file behind a stream:
+      #cmd("cmsrecno()"), #cmd("cmssetrec()"), #cmd("cmsappend()"),
+      #cmd("cmsrecs()"), #cmd("cmsfilelen()"), #cmd("cmsnextlen()") and
+      #cmd("cmsateof()") (@cms-stdio)],
   )
 ] <cms-headers-tab>
 

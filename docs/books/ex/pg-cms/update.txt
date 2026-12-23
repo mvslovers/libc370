@@ -1,0 +1,17 @@
+> tupdate
+fixed data: <one> <the second> <three> <4>
+fputs: -1
+fputs: Operation not supported
+var data: <red> <GREEN> <BLUI>
+var data: <red> <GREEN> <BLUI> <violet>
+while open, STATE: 0
+after fclose, STATE: 28
+Ready;
+> listfile fixed data a ( label
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+FIXED    DATA     A1  F    12      4      1  12/23/26    9:35  MNT191
+Ready;
+> listfile var data a ( label
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+VAR      DATA     A1  V     6      4      1  12/23/26    9:35  MNT191
+Ready;
