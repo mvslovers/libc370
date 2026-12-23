@@ -10,9 +10,10 @@
                  ended by 8 bytes of X'FF'
        eplist    A(EPLIST), the extended parameter list
        calltype  the high byte of R1: X'0B' a command typed at the
-                 terminal, X'01' a command with an extended PLIST (from
-                 an EXEC, or from any program that passes one), X'05' a
-                 function call (REXX)
+                 terminal or issued by a REXX EXEC in its default
+                 environment, X'01' a command from ADDRESS COMMAND or
+                 from a program that passes an EPLIST (system()), X'05'
+                 a function call (REXX)
 
    The EPLIST of X'0B' and X'01' has four words:
        0  A(command name), 8 characters, blank padded
