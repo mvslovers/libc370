@@ -42,10 +42,15 @@ extern long cmsrecno(FILE *fp);
    an F file a shorter line is filled with blanks and a longer one may grow
    to the record length, in a V file only a line of the same length is
    taken (EOPNOTSUPP otherwise); at the end it appends.  A "a+" stream
-   still writes at the end.  On a stream open for writing only, the next
-   write replaces the record (a V record only at the same length, EIO
-   otherwise) or appends.  0, or -1 with errno: EINVAL for a number out of
-   range. */
+   still writes at the end.  A stream open for writing only ("w", or "a",
+   the one mode that opens a file that exists for writing without erasing
+   it) writes at the record it is put at: the next write replaces the
+   record or appends.  An F record takes a line up to its record length; a
+   V record takes only a line as long as the one read back from it, and is
+   refused otherwise (EIO, the write fails and the file is left as it
+   was).  Without a cmssetrec() the stream writes where fopen() put it,
+   "a" at the end.
+   0, or -1 with errno: EINVAL for a number out of range. */
 extern int  cmssetrec(FILE *fp, long recno);
 
 /* cmsrecs() - the number of records in the file.  A record counts as soon

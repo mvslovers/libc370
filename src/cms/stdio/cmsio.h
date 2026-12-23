@@ -32,6 +32,8 @@ typedef struct fscb {
 } FSCB;                         /* 30 (48 bytes)                            */
 
 /* what the commands answer in R15 (VM/370 CE 1.2, measured) */
+#define FSRC_NOSUCH     1   /* read: the file does not exist (STATE, ERASE
+                               and RENAME say 28 for that)                  */
 #define FSRC_NOTOPEN    6   /* FINIS: nothing of that name is active        */
 #define FSRC_TRUNC      8   /* read: the record is longer than the buffer,
                                BSIZE bytes were moved.  write: length 0     */
@@ -122,6 +124,9 @@ extern int  __rdterm(char *buf, int *len);
 extern int  __cmsstate(FSCB *cb, unsigned *nrec, int *lrecl);
 /* the errno of a failed command */
 extern int  __cmserr(int rc);
+/* __cmstmpn() - "TMPnnnn TMP", a name no file has, into s (12 bytes); NULL
+   when there is none (src/cms/stdio/tmpnam.c) */
+extern char *__cmstmpn(char *s);
 
 /* the records of a file behind a stream (#804, #818; src/cms/stdio/@@cmsrec.c) */
 /* __cmsfile() - the handle of a stream on a file; NULL with errno EBADF
@@ -131,8 +136,8 @@ extern CMSIO *__cmsfile(FILE *fp);
    buf: without the blanks and NULs at its end; a binary stream all of it */
 extern int  __cmstrim(const CMSIO *io, int n);
 /* __cmspeek() - the record `next` into buf, for __aread() to hand out:
-   0 and its stored length in *len; -1 past the last record; 8 on an
-   error */
+   0 and its stored length in *len; -1 past the last record, or when the
+   file is not there yet; 8 on an error */
 extern int  __cmspeek(CMSIO *io, int *len);
 /* __cmsnrec() - the records of the file, STATE: 0 and the count (0 for a
    file that is not there yet), or -1 with errno */

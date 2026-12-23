@@ -14,13 +14,29 @@
 #include "mvs/lock.h"
 #include "src/cms/stdio/cmsio.h"
 
+/* the record the stream is at, read ahead: its length as the stream gives
+   it, the newline of a text line counted; 0 at the end, -1 with errno */
+static long
+ahead(const FILE *fp, CMSIO *io)
+{
+    int     len;
+    int     rc = __cmspeek(io, &len);
+
+    if (rc < 0) return 0;
+    if (rc) {
+        errno = EIO;
+        return -1;
+    }
+    len = __cmstrim(io, len);
+    if (!(fp->flags & (_FILE_FLAG_BINARY | _FILE_FLAG_RECORD))) len++;
+    return len;
+}
+
 long
 cmsnextlen(FILE *fp)
 {
     CMSIO   *io;
     long    n       = -1;
-    int     len;
-    int     rc;
     int     owned;
 
     owned = __flock(fp);
@@ -38,17 +54,7 @@ cmsnextlen(FILE *fp)
             n = (long)(fp->endbuf - fp->upto) + (fp->ungetch != -1);
         }
         else {
-            rc = __cmspeek(io, &len);
-            if (rc < 0) {
-                n = 0;
-            }
-            else if (rc == 0) {
-                n = __cmstrim(io, len);
-                if (!(fp->flags & (_FILE_FLAG_BINARY | _FILE_FLAG_RECORD))) n++;
-            }
-            else {
-                errno = EIO;
-            }
+            n = ahead(fp, io);
         }
     }
     if (owned) unlock(fp, 0);

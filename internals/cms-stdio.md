@@ -76,7 +76,7 @@ Return codes of the commands, as they came back:
 | RC | read | write | other |
 |---|---|---|---|
 | 0 | the record | the record | |
-| 1 | no such file | | |
+| 1 | no such file (`__cmspeek()` takes it as the end: a `w+` or `a+` stream before its first write, `tmpfile()` before it is written) | | |
 | 4 | | a file mode that cannot be written (`*`) | |
 | 6 | | | `FINIS` of a file that is not active (the file was only STATEd) |
 | 8 | a record longer than the buffer: BSIZE bytes moved | length 0 | |
@@ -86,7 +86,7 @@ Return codes of the commands, as they came back:
 | 16 | | the format is not the file's | |
 | 17 | | a record over 65535 bytes | |
 | 19 | | the disk is full | |
-| 27 | | a V record is replaced by one of another length | |
+| 27 | | a V record is replaced by one of another length (seen in the probes of #804; a later probe, #825, had a `WRBUF` of another length at a record in the middle of a V file answered 0, and the records after it could not be read any more, so the library checks the length itself) | |
 | 28 | | | `STATE`, `ERASE`, `RENAME`: the file is not there, or the new name is |
 | 36 | | | `ERASE` on a read-only disk |
 
@@ -119,8 +119,10 @@ Other measurements the code rests on:
 - There is no empty file: `FSWRITE` of length 0 fails (8) and of zero
   records (`NOREC=0`) writes one.  CMS has no way to cut a file to nothing,
   so `"w"` is `ERASE`.
-- A V record cannot be replaced by one of another length (27); only F can be
-  rewritten in place.
+- A V record cannot be replaced by one of another length; only F can be
+  rewritten in place.  CMS answered 27 to it once and 0 another time, with
+  the records after the replaced one lost (see the table), so the library
+  does not leave the check to CMS.
 - `RENAME` is `RENAME fn ft fm fn ft fm` as eight-byte tokens ended by X'FF'
   x 8.  A new name of a file that exists fails with 28, like a missing file;
   the library looks at the new name first to tell the two apart.
@@ -221,7 +223,10 @@ is the file's own format, which the core (RECFM=U) does not know, so
   (`'\n'` inside the record) and a longer one are `EOPNOTSUPP`.  A text
   stream sees the record without its trailing blanks; `__awrite()` fills a
   replaced V record back to its stored length (`lastlen`), so a record that
-  had blanks at its end keeps its length.
+  had blanks at its end keeps its length.  The fill is blanks on a text
+  stream, also where the bytes `__aread()` dropped were X'00' (it trims
+  blanks and NULs alike): a V record that ended in NULs and is rewritten
+  with its own line comes back ending in blanks.
 
 A refused write leaves the bytes before the refusal written and the stream
 behind them, as on MVS.  At the end of the file `__fpupc()` finds end of
@@ -236,10 +241,22 @@ longest (`fp->lrecl`, the record length of an F file or the buffer of a V
 one, 4096 for a new V file without a length) is `EINVAL`.  `,record` with a
 `+` is `EINVAL`, as on MVS.
 
-`tmpfile()` (`src/cms/stdio/tmpfile.c`) opens the name `tmpnam()` gives with
-`"wb+"` and marks the stream `_FILE_FLAG_DYNAMIC`, which on MVS means a DD
-`fopen()` allocated; `__fpfree()`, which `__fpterm()` calls after the `FINIS`
-of `__aclose()`, erases the file.  Nothing written, no file, nothing to erase.
+`tmpfile()` (`src/cms/stdio/tmpfile.c`) opens a name `__cmstmpn()` makes
+(the maker of `tmpnam()`'s names, `tmpnam.c`; `tmpfile()` does not call
+`tmpnam()` itself, the sequence a checker reads as a race) with `"wb+"` and
+marks the stream `_FILE_FLAG_DYNAMIC`, which on MVS means a DD `fopen()`
+allocated; `__fpfree()`, which `__fpterm()` calls after the `FINIS` of
+`__aclose()`, erases the file.  Nothing written, no file, nothing to erase.
+The name is free when it is made and still free when `fopen()` STATEs it: a
+CMS virtual machine runs one task and its disk A is its own, so nothing can
+make the file in between, and the `"w"` of the open makes the file rather
+than erasing one.
+
+A `"w+"` or `"a+"` stream read before anything is written, and a `tmpfile()`
+read before it is written, are at the end of a file that does not exist:
+`RDBUF` answers 1, and `__cmspeek()` takes that as the end like 12.  `"a+"`
+on a file that is not there opens at position 0 and the first write makes
+the file (`test/cms/update`).
 
 ### The records of a file: `<cms/stdio.h>` (#818, 3.1.0)
 
@@ -278,8 +295,25 @@ and the core, under `__CMS__`:
 
 A `,record` stream has no such problem: its position is the record, and
 `__cmsgoto()` sets it.  A stream open for writing only writes at the record
-it is put at, replacing it (a V record only at its length, `EIO` otherwise)
-or appending.
+it is put at, replacing it or appending.  Its handle is not in `update`, so
+`__awrite()` has not read the record it replaces and does not know its
+length; for a V record it reads it first (`overlen()`: the record to write
+is kept aside, `__cmspeek()` reads the stored one, the copy comes back), and
+takes only a line as long as the stored record is to the stream (`__cmstrim()`,
+so a record that ended in blanks is matched by its line), filled back to
+the stored length as a replaced record of a `+` stream is.  Another length
+is refused with 8, which the core reports as `EIO`, and nothing is written:
+CMS would take the `WRBUF` and the records after it would be lost (the
+probe of #825).  The copy costs one allocation of the record's length for
+the write; a record of an F file needs none, its length is the file's.
+
+That holds for `"a"` as well as `"w"`, although C99 has an `"a"` stream
+write at the end: `"a"` is the one mode that opens a file that exists for
+writing without erasing it, so `cmssetrec()` on it is the way a program that
+only writes replaces a record (`test/cms/records`, "a stream open for
+writing only").  Without a `cmssetrec()` it appends, as C99 says; `"a+"` is
+different, its writes go to the end whatever the position, since it can
+read and has the core's append logic for that.
 
 ### The terminal
 

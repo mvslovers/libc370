@@ -21,7 +21,6 @@ vlength(CMSIO *io, unsigned nrec)
 {
     FSCB            *cb     = &io->fscb;
     unsigned long   total   = 0;
-    unsigned        r;
     int             rc;
 
     if (io->active == 'W' && __cmsfin(io)) {
@@ -29,7 +28,7 @@ vlength(CMSIO *io, unsigned nrec)
         return -1;
     }
     io->peek = 0;
-    for (r = 1; r <= nrec; r++) {
+    for (unsigned r = 1; r <= nrec; r++) {
         cb->itemno  = (unsigned short)r;
         cb->buffer  = io->buf;
         cb->bsize   = (int)io->bufsize;

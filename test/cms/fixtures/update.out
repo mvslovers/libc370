@@ -54,7 +54,29 @@ a+ writes at the end: ok
 close a+: ok
 V after a+: 5 lines <ONE|two|three|four|five>
 V after a+: ok
+open a+ on a new file: ok
+a+ on a new file starts at 0: ok
+nothing to read: ok
+no file before the first write: ok
+a+ writes the first line: ok
+rewind a+ on the new file: ok
+a+ reads it back: ok
+a+ appends a second: ok
+close a+ on the new file: ok
+V after a+ on a new file: 2 lines <first|second>
+V after a+ on a new file: ok
+open w+ on nothing: ok
+w+ has nothing to read: ok
+rewind w+ on nothing: ok
+still nothing: ok
+w+ writes after the read: ok
+rewind w+ after the write: ok
+w+ reads it back: ok
+close w+ on nothing: ok
+F after w+ on nothing: 1 lines <now>
+F after w+ on nothing: ok
 tmpfile: ok
+tmpfile is empty at first: ok
 tmpfile write: ok
 tmpfile rewind: ok
 tmpfile read: ok
@@ -88,6 +110,8 @@ Ready;
 Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
 UPDF     DATA     A1  F    20      6      1  <date>   <time>  MNT191
 UPDW     DATA     A1  V     5      5      1  <date>   <time>  MNT191
+UPDA     DATA     A1  V     6      2      1  <date>   <time>  MNT191
+UPDN     DATA     A1  F    20      1      1  <date>   <time>  MNT191
 UPDR     DATA     A1  F    10      2      1  <date>   <time>  MNT191
 UPDV     DATA     A1  V  4096      2      6  <date>   <time>  MNT191
 Ready;

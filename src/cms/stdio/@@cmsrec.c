@@ -45,14 +45,18 @@ __cmstrim(const CMSIO *io, int n)
 
 /* the record `next` into buf, kept there until __aread() takes it or a
    write makes it stale.  0 and its stored length; -1 past the last
-   record (12), and the file is not active after that (measured); 8 on
-   any other answer, also a record longer than the buffer (8, BSIZE
-   bytes moved: the buffer was sized to the longest record at the open) */
+   record (12), and the file is not active after that (measured), and -1
+   as well when the file is not there (1): a "w+" or "a+" stream before
+   its first write, tmpfile() before it is written, have no record to
+   read; 8 on any other answer, also a record longer than the buffer (8,
+   BSIZE bytes moved: the buffer was sized to the longest record at the
+   open) */
 int
 __cmspeek(CMSIO *io, int *len)
 {
     FSCB    *cb = &io->fscb;
     int     rc;
+    int     n;
 
     if (io->peek && io->peek == io->next) {
         *len = io->peeklen;
@@ -68,13 +72,15 @@ __cmspeek(CMSIO *io, int *len)
     cb->recfm   = io->recfm;
     cb->nbytes  = 0;
     rc = __cmscmd(cb, "RDBUF");
-    if (rc == FSRC_EOF) return -1;
+    if (rc == FSRC_EOF || rc == FSRC_NOSUCH) return -1;
     if (rc) return 8;
+    n = cb->nbytes;
+    if (n < 0) n = 0;
+    if (n > (int)io->bufsize) n = (int)io->bufsize;
     io->active  = 'R';
     io->peek    = io->next;
-    io->peeklen = cb->nbytes < 0 ? 0
-                : cb->nbytes > (int)io->bufsize ? (int)io->bufsize : cb->nbytes;
-    *len = io->peeklen;
+    io->peeklen = n;
+    *len = n;
     return 0;
 }
 
@@ -120,10 +126,16 @@ __cmsgoto(FILE *fp, CMSIO *io, unsigned recno)
     io->peek    = 0;
     io->last    = 0;
     fp->upto    = fp->buf;
-    if (!(fp->flags & _FILE_FLAG_DCBOUT)) fp->endbuf = fp->buf;
+    if (!(fp->flags & _FILE_FLAG_DCBOUT)) {
+        fp->endbuf = fp->buf;
+    }
     fp->ungetch = -1;
     fp->flags  &= ~_FILE_FLAG_EOF;
-    if (fp->flags & _FILE_FLAG_RECORD) fp->filepos = recno - 1;
-    else                               fp->xflags |= _FILE_XFLAG_RECPOS;
+    if (fp->flags & _FILE_FLAG_RECORD) {
+        fp->filepos = recno - 1;
+    }
+    else {
+        fp->xflags |= _FILE_XFLAG_RECPOS;
+    }
     return 0;
 }

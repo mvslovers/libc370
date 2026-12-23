@@ -1,7 +1,8 @@
 /* records: the record functions of <cms/stdio.h> (#818) on a V file of
  * records of different lengths, on an F file, on a stream open for writing
- * only, on a ",record" stream and on the terminal.  Every step prints one
- * line: "what: ok" or "what: FAILED".  RECV and RECF stay for the listing of
+ * only (an F record replaced, a V record only at its length), on a
+ * ",record" stream and on the terminal.  Every step prints one line: "what:
+ * ok" or "what: FAILED".  RECV, RECF and RECW stay for the listing of
  * records.cmds. */
 #include <cms/stdio.h>
 #include <errno.h>
@@ -24,6 +25,38 @@ static int line(FILE *f, const char *text)
     char buf[300];
 
     return fgets(buf, sizeof buf, f) != NULL && strcmp(buf, text) == 0;
+}
+
+/* the lines of a file joined with '|' and their number, against what they
+   must be */
+static void same(const char *what, const char *spec, int want_n, const char *want)
+{
+    char got[400];
+    char buf[300];
+    FILE *f = fopen(spec, "r");
+    int n = 0;
+    size_t used = 0;
+
+    got[0] = '\0';
+    if (f != NULL) {
+        while (fgets(buf, sizeof buf, f) != NULL) {
+            size_t l = strlen(buf);
+
+            if (l > 0 && buf[l - 1] == '\n') {
+                buf[--l] = '\0';
+            }
+            if (used + l + 2 < sizeof got) {
+                used += (size_t)sprintf(got + used, "%s%s", n ? "|" : "", buf);
+            }
+            n++;
+        }
+        if (ferror(f)) {
+            n = -1;
+        }
+        fclose(f);
+    }
+    printf("%s: %d lines <%s>\n", what, n, got);
+    check(what, n == want_n && strcmp(got, want) == 0);
 }
 
 /* a long result and the value it must have */
@@ -169,6 +202,51 @@ int main(void)
     if (f != NULL) {
         fclose(f);
     }
+
+    /* a writer replaces a V record at its length only: a line of another
+       length is refused and the records after it are kept.  RECV has x,
+       bbbbbbbbbb, CCC, ddddddd, eeeeeeeeeeeeeeeeeeee and f by now */
+    f = fopen("RECV DATA A1", "a");
+    check("open V a", f != NULL);
+    if (f != NULL) {
+        is("appending at record 7", cmsrecno(f), 7);
+        check("to record 2 for writing", cmssetrec(f, 2) == 0);
+        errno = 0;
+        check("a shorter line over a V record is refused",
+            fputs("bb\n", f) == EOF && errno == EIO);
+        clearerr(f);
+        is("still at record 2", cmsrecno(f), 2);
+        errno = 0;
+        check("a longer line is refused too",
+            fputs("bbbbbbbbbbbb\n", f) == EOF && errno == EIO);
+        clearerr(f);
+        check("a line of its length is taken", fputs("BBBBBBBBBB\n", f) >= 0);
+        is("at record 3", cmsrecno(f), 3);
+        check("and one over the record after it", fputs("ccc\n", f) >= 0);
+        is("still six records", cmsrecs(f), 6);
+        check("close V a", fclose(f) == 0);
+    }
+    same("V after the writer", "RECV DATA A1", 6, "x|BBBBBBBBBB|ccc|ddddddd|eeeeeeeeeeeeeeeeeeee|f");
+
+    /* a writer back on a record of the V file it is writing; the length
+       that counts is the line's, a blank the record ends in is kept */
+    f = fopen("RECW DATA A1 V", "w");
+    check("open V w", f != NULL);
+    if (f != NULL) {
+        check("three lines, the last ends in a blank", fputs("aaa\nbbbb\ncc \n", f) >= 0);
+        is("three records", cmsrecs(f), 3);
+        check("back to record 2", cmssetrec(f, 2) == 0);
+        errno = 0;
+        check("a longer line over record 2 is refused",
+            fputs("bbbbbbbb\n", f) == EOF && errno == EIO);
+        clearerr(f);
+        check("one of its length is taken", fputs("BBBB\n", f) >= 0);
+        check("a line as long as record 3 reads is taken", fputs("CC\n", f) >= 0);
+        is("the file keeps its 10 bytes", cmsfilelen(f), 10);
+        is("three records still", cmsrecs(f), 3);
+        check("close V w", fclose(f) == 0);
+    }
+    same("V after its writer", "RECW DATA A1", 3, "aaa|BBBB|CC");
 
     /* a ,record stream: the position is the record */
     f = fopen("RECF DATA A1", "r,record");

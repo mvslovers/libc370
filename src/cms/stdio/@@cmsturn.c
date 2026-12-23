@@ -46,7 +46,9 @@ __cmsturn(FILE *fp, int out)
         fp->endbuf = fp->buf + fp->blksize;
     }
     else {
-        if (!(fp->xflags & _FILE_XFLAG_RECPOS)) io->next = 1;
+        if (!(fp->xflags & _FILE_XFLAG_RECPOS)) {
+            io->next = 1;
+        }
         fp->endbuf = fp->buf;
     }
     if (rc) {

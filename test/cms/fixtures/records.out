@@ -110,6 +110,38 @@ still four records: ok
 a writer cannot look ahead: ok
 close a: ok
 TWO is record 2: ok
+open V a: ok
+appending at record 7: 7
+appending at record 7: ok
+to record 2 for writing: ok
+a shorter line over a V record is refused: ok
+still at record 2: 2
+still at record 2: ok
+a longer line is refused too: ok
+a line of its length is taken: ok
+at record 3: 3
+at record 3: ok
+and one over the record after it: ok
+still six records: 6
+still six records: ok
+close V a: ok
+V after the writer: 6 lines <x|BBBBBBBBBB|ccc|ddddddd|eeeeeeeeeeeeeeeeeeee|f>
+V after the writer: ok
+open V w: ok
+three lines, the last ends in a blank: ok
+three records: 3
+three records: ok
+back to record 2: ok
+a longer line over record 2 is refused: ok
+one of its length is taken: ok
+a line as long as record 3 reads is taken: ok
+the file keeps its 10 bytes: 10
+the file keeps its 10 bytes: ok
+three records still: 3
+three records still: ok
+close V w: ok
+V after its writer: 3 lines <aaa|BBBB|CC>
+V after its writer: ok
 open r,record: ok
 to record 3: ok
 the record is x: ok
@@ -134,4 +166,5 @@ Ready;
 Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
 RECV     DATA     A1  V    20      6      1  <date>   <time>  MNT191
 RECF     DATA     A1  F    10      4      1  <date>   <time>  MNT191
+RECW     DATA     A1  V     4      3      1  <date>   <time>  MNT191
 Ready;

@@ -2,8 +2,10 @@
  * files (#804).  "r+" writes over the record it read: in an F file a shorter
  * or a longer line up to the record length, in a V file one of the same
  * length; at the end it appends.  "w+" and "a+" read back what they wrote.
- * tmpfile() leaves no file behind.  Every step prints one line: "what: ok"
- * or "what: FAILED".  UPDF, UPDW, UPDR and UPDV stay for the listing of
+ * tmpfile() leaves no file behind.  "a+" on a file that is not there, "w+"
+ * and tmpfile() read before anything is written are at the end of nothing
+ * and write after that.  Every step prints one line: "what: ok" or "what:
+ * FAILED".  UPDF, UPDW, UPDA, UPDN, UPDR and UPDV stay for the listing of
  * update.cmds. */
 #include <errno.h>
 #include <stdio.h>
@@ -81,6 +83,8 @@ int main(void)
     /* a guest that ran this before still has the files */
     remove("UPDF DATA A1");
     remove("UPDW DATA A1");
+    remove("UPDA DATA A1");
+    remove("UPDN DATA A1");
     remove("UPDR DATA A1");
     remove("UPDV DATA A1");
 
@@ -195,7 +199,44 @@ int main(void)
     }
     same("V after a+", "UPDW DATA A1", 5, "ONE|two|three|four|five");
 
-    /* tmpfile: written, read back, gone after the close */
+    /* a+ on a file that is not there: at the start of nothing, no file
+       until the first write, which makes it */
+    f = fopen("UPDA DATA A1 V", "a+");
+    check("open a+ on a new file", f != NULL);
+    if (f != NULL) {
+        check("a+ on a new file starts at 0", ftell(f) == 0);
+        check("nothing to read", fgets(buf, sizeof buf, f) == NULL && feof(f) && !ferror(f));
+        clearerr(f);
+        errno = 0;
+        check("no file before the first write", fopen("UPDA DATA A1", "r") == NULL
+            && errno == ENOENT);
+        check("a+ writes the first line", fputs("first\n", f) >= 0);
+        check("rewind a+ on the new file", fseek(f, 0L, SEEK_SET) == 0);
+        check("a+ reads it back", fgets(buf, sizeof buf, f) != NULL
+            && strcmp(buf, "first\n") == 0);
+        check("a+ appends a second", fputs("second\n", f) >= 0);
+        check("close a+ on the new file", fclose(f) == 0);
+    }
+    same("V after a+ on a new file", "UPDA DATA A1", 2, "first|second");
+
+    /* w+ read before anything is written: the end, a rewind, then a write */
+    f = fopen("UPDN DATA A1 F 20", "w+");
+    check("open w+ on nothing", f != NULL);
+    if (f != NULL) {
+        check("w+ has nothing to read", fgets(buf, sizeof buf, f) == NULL && feof(f)
+            && !ferror(f));
+        clearerr(f);
+        check("rewind w+ on nothing", fseek(f, 0L, SEEK_SET) == 0);
+        check("still nothing", fgets(buf, sizeof buf, f) == NULL && feof(f) && !ferror(f));
+        clearerr(f);
+        check("w+ writes after the read", fputs("now\n", f) >= 0);
+        check("rewind w+ after the write", fseek(f, 0L, SEEK_SET) == 0);
+        check("w+ reads it back", fgets(buf, sizeof buf, f) != NULL && strcmp(buf, "now\n") == 0);
+        check("close w+ on nothing", fclose(f) == 0);
+    }
+    same("F after w+ on nothing", "UPDN DATA A1", 1, "now");
+
+    /* tmpfile: empty at first, written, read back, gone after the close */
     tmpnam(name);
     f = tmpfile();
     check("tmpfile", f != NULL);
@@ -209,6 +250,9 @@ int main(void)
 
             sprintf(name, "TMP%04d TMP A1", k);
         }
+        check("tmpfile is empty at first", fgets(buf, sizeof buf, f) == NULL && feof(f)
+            && !ferror(f));
+        clearerr(f);
         check("tmpfile write", fputs("temp 1\ntemp 2\n", f) >= 0);
         check("tmpfile rewind", fseek(f, 0L, SEEK_SET) == 0);
         check("tmpfile read", fgets(buf, sizeof buf, f) != NULL && strcmp(buf, "temp 1\n") == 0);

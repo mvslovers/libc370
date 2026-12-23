@@ -27,7 +27,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   (#818).** Seven functions for a stream `fopen()` opened on a CMS file,
   installed for the CMS target only: `cmsrecno()`, the record the next read
   or write takes; `cmssetrec()`, put the stream at a record (the next write
-  of a `r+` or `w+` stream goes over it, at the end it appends); `cmsrecs()`,
+  of a `r+` or `w+` stream goes over it, at the end it appends; a stream
+  open for writing only replaces the record, a V record only by a line of
+  its length, `EIO` otherwise); `cmsrecs()`,
   the records in the file; `cmsfilelen()`, its length in bytes as stored (a
   V file is read for it); `cmsateof()`, whether the next read returns end of
   file, before the read; `cmsnextlen()`, the length of what the next line
