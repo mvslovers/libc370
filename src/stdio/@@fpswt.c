@@ -204,8 +204,9 @@ skipto(FILE *fp, long pos)
 #ifdef __CMS__
 /* The core sees every CMS file as RECFM=U (internals/cms-stdio.md); what a
    record in place can take is the file's own format: an F record is filled
-   to its record length and may be written shorter or longer up to it, a V
-   record only at its length (#804). */
+   to its record length and may be written shorter or longer up to it, and
+   a longer line goes on in the next record (#843); a V record takes a line
+   only at its length (#804). */
 __asm__("\n&FUNC    SETC 'cmsfixed'");
 static int
 cmsfixed(FILE *fp)
@@ -240,7 +241,9 @@ cmsroom(FILE *fp)
  *     EOPNOTSUPP;
  *   - any other byte where the record's '\n' is: it would lengthen the
  *     record - EOPNOTSUPP.  Bytes before it in the same write stay
- *     written.
+ *     written.  On CMS an F record that has room takes the byte (the
+ *     line grows); a full one does not end the write: the byte starts the
+ *     next record, as the first byte of a record does (#843).
  *
  * At the end of the data set there is nothing to overwrite: the stream
  * turns round to EXTEND, as in slice 1, and the caller writes normally.
@@ -286,6 +289,15 @@ __fpupc(FILE *fp, int c)
                one and the '\n' moves on (#804) */
             fp->endbuf++;
             *(fp->endbuf - 1) = '\n';
+        }
+        else if (cmsfixed(fp)) {
+            /* the record is full: the stream is one of characters over
+               the records, so the line goes on in the next record, which
+               it replaces, and at the end of the file it appends (#843).
+               Past the line end, then as at the start of a record */
+            fp->upto++;
+            fp->filepos++;
+            return __fpupc(fp, c);
         }
         else
 #endif

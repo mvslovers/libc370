@@ -1,7 +1,8 @@
 # stdio on CMS
 
 Status: written in #792, for 3.0.0; the update modes, `,record` and
-`tmpfile()` (#804) and the record functions of `<cms/stdio.h>` (#818) for
+`tmpfile()` (#804), the record functions of `<cms/stdio.h>` (#818) and the
+character stream over the records of an F file and `cmsrecfm()` (#843) for
 3.1.0.  What the CMS layer under `src/cms/stdio/` does, the measurements it
 rests on, and the decisions a reader of the code would otherwise have to
 guess.  The measurements are from VM/370 Community
@@ -228,7 +229,8 @@ is the file's own format, which the core (RECFM=U) does not know, so
 
 - an F record is filled to its record length, so a shorter line is taken
   (blanks follow it) and a longer one grows up to the record length, the
-  `'\n'` moving on by one; past that, `EOPNOTSUPP`;
+  `'\n'` moving on by one; past that the stream goes on in the next record
+  (below, #843);
 - a V record is replaced only by one of the same length (27): a shorter line
   (`'\n'` inside the record) and a longer one are `EOPNOTSUPP`.  A text
   stream sees the record without its trailing blanks; `__awrite()` fills a
@@ -238,8 +240,8 @@ is the file's own format, which the core (RECFM=U) does not know, so
   blanks and NULs alike): a V record that ended in NULs and is rewritten
   with its own line comes back ending in blanks.
 
-A refused write leaves the bytes before the refusal written and the stream
-behind them, as on MVS.  At the end of the file `__fpupc()` finds end of
+A refused write (a V record) leaves the bytes before the refusal written and
+the stream behind them, as on MVS.  At the end of the file `__fpupc()` finds end of
 file, turns the handle to writing, and the write appends.  `"a+"` has no
 `UPDAT`: it reads anywhere and writes at the end, and `fopen()` reads the
 file once to count its size, as the MVS `fopen()` does (`_FILE_FLAG_POSEND`).
@@ -268,9 +270,54 @@ read before it is written, are at the end of a file that does not exist:
 on a file that is not there opens at position 0 and the first write makes
 the file (`test/cms/update`).
 
+#### A line over the end of an F record (#843)
+
+An update stream on an F file is a stream of characters over the records, as
+GCCLIB's is, and a program written for that library depends on it: a line of
+13 characters written at record 3 of an F 7 file is `Done 3 ` in record 3 and
+`Long 4` in record 4, and a `fwrite()` of `Done 3` at byte 13 of an F 6 file
+(the end of record 2 and its line end, 7 bytes a record on a text stream) is
+record 3.  Before, `__fpupc()` took the byte at the end of a full F record
+as a write that would lengthen it and refused with `EOPNOTSUPP`, and the
+records after it were not touched; the line that did not fit was wrong in the
+file all the same, so the refusal protected nothing.
+
+`__fpupc()` (`@@fpswt.c`, under `__CMS__`) now has a stream at the line end of
+an F record with no room left (`cmsroom()`) step over the line end and treat
+the byte as the first of the next record: `upto` and `filepos` move on by
+one, and the call runs again with the stream at the end of its buffer, where
+the record boundary code already is: it reads the next record (the record
+that was changed in place goes back first), or at the end of the file turns
+the handle to writing and the write appends.  That is the whole change; the
+recursion is one level deep, since the stream has left the line end.  A
+binary stream was never refused: its record has no line end, so it was
+always at a record boundary.
+
+A `'\n'` ends the line as before: inside the record the rest of it is filled
+with blanks and the stream is at the next record; at the line end of a full
+record it moves on.  A V record is not affected: `cmsfixed()` is false, so
+the refusal stays, and the file is not touched (a V record cannot be replaced
+by another length; the probe of #825).  Only the update path changed; a stream
+that is only written (`"w"`, `"a"`, put at a record by `cmssetrec()`) already
+sent a longer line on as several records, since the core flushes a full
+buffer to `__awrite()` and that goes to `next`.
+
+The strict form is the `,record` stream (one `fwrite()` is one record, a
+record over `fp->lrecl` is `EINVAL` before anything is written), on a stream
+that is only written: `"a,record"` and `cmssetrec()` replace a record, and
+`test/cms/spill` shows 13 bytes refused at record 3 of an F 7 file, then 7
+bytes taken, with the records after it kept.  `,record` is still `EINVAL`
+with a `+` (`@@fpmode.c`, shared with MVS), so there is no strict update
+stream; a program that wants one writes whole records to an `"a"` stream.
+Measured on VM/370 CE 1.2 with the library built from the same tree before
+and after (`test/cms/spill`): before, the two cases wrote `Done 3 ` and left
+record 4 as `Line 4`, and wrote nothing of `Done 3` at byte 13 (`EOPNOTSUPP`);
+after, record 3 is `Done 3`, record 4 is `Long 4` and record 3 of the F 6
+file is `Done 3`.
+
 ### The records of a file: `<cms/stdio.h>` (#818, 3.1.0)
 
-Seven functions on a stream `fopen()` opened on a file (`include/cms/stdio.h`,
+Eight functions on a stream `fopen()` opened on a file (`include/cms/stdio.h`,
 installed for the CMS target only; one TU each under `src/cms/stdio/`, the
 shared parts in `@@cmsrec.c`):
 
@@ -280,6 +327,7 @@ shared parts in `@@cmsrec.c`):
 | `cmssetrec(n)` | `__cmsgoto()`: pending output and a record changed in place go to the file, a handle that writes turns to reading, `next = n`; 1 to the record count plus one, else `EINVAL` |
 | `cmsrecs()` | `STATE` (`__cmsnrec()`); a file not there yet is 0 |
 | `cmsfilelen()` | F: records times the record length; V: a `RDBUF` of every record, summed |
+| `cmsrecfm()` | `STATE` on a copy of the handle's FSCB (#843): `'F'` or `'V'` and the record length of an F file or the longest record of a V file, what `LISTFILE` shows; a record written counts at once; a file that is not there yet gives the format and length the handle will make it with.  The terminal is `ESPIPE`, a stream that is not open `EBADF`, as for the others |
 | `cmsateof()` | the end-of-file indicator, a pushed-back character or a line partly read decide; else `__cmspeek()` reads the record ahead: 12 is 1 |
 | `cmsnextlen()` | the rest of the line in the buffer, else `__cmspeek()` and the trimmed length plus the newline (text), or the record (binary, `,record`) |
 | `cmsappend()` | `__cmsgoto()` to the record count plus one |

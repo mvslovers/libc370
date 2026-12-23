@@ -7,6 +7,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Added
+- **CMS stdio: an update stream on an F file goes on in the next record, and
+  `cmsrecfm()` (#843).** A line written over a record of an F file that does
+  not fit it, by a `r+` or `w+` stream (also one put at a record with
+  `cmssetrec()` or at a byte position with `fseek()`), now goes on in the
+  next record and replaces it, and at the end of the file appends, as an
+  update stream of other CMS C libraries does; `fputs("Done 3 Long 4\n")`
+  at record 3 of an F 7 file is `Done 3` in record 3 and `Long 4` in record
+  4. Before, the write was cut at the record length and refused with
+  `EOPNOTSUPP`, and the records after it were not touched. A V file is not
+  affected: a record takes a line of its own length. The strict form is a
+  stream opened with the option `record`, which writes whole records and
+  refuses one longer than the record length with `EINVAL`; the option does not
+  go with a `+`. New in `<cms/stdio.h>`: `cmsrecfm(fp, &recfm, &lrecl)`, the
+  record format (`'F'` or `'V'`) and the record length of an open file, the
+  length of the longest record for a V file, as `LISTFILE` shows them.
+  `test/cms/spill` is the fixture; the MVS `libc.a` is member for member
+  unchanged (`@@ver.o` excepted).
 - **CMS: `<cms/nucon.h>`, the immediate flags and the words of the nucleus
   (#846).** `cms_flag()` and `cms_flagset()` read and set the halt flag
   (`CMS_FLAG_HALT`, what the immediate command `HI` sets) and the trace flag

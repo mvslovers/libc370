@@ -1,0 +1,3 @@
+# spill: an update stream on an F file over the end of a record (#843); cmsrecfm()
+tspill
+listfile spl* data a ( label

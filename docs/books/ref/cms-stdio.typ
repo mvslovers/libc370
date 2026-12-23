@@ -7,7 +7,8 @@ A CMS file is a sequence of records, numbered from 1. A stream of
 #cmd("<stdio.h>") reads and writes it as lines or bytes and counts its position
 in bytes. The functions of #cmd("<cms/stdio.h>") say where a stream that was
 opened on a file is in records, put it at a record, count the records and the
-bytes of the file, and look one record ahead.
+bytes of the file, give the record format and length of the file, and look one
+record ahead.
 
 The header is for the CMS target only. It is not installed for MVS, and a program
 that includes it there does not compile. A program that builds for both systems
@@ -27,6 +28,8 @@ the _LIBC/370 Programmer's Guide_, chapter 14, "Programs for CMS", section
       (@cms-stdio-cmsrecs)],
     [#cmd("cmsfilelen()")], [the length of the file in bytes
       (@cms-stdio-cmsfilelen)],
+    [#cmd("cmsrecfm()")], [the record format and length of the file
+      (@cms-stdio-cmsrecfm)],
     [#cmd("cmsnextlen()")], [the length of the next line read
       (@cms-stdio-cmsnextlen)],
     [#cmd("cmsateof()")], [whether the next read returns end of file
@@ -116,7 +119,8 @@ end-of-file indicator is cleared and a character pushed back with
 The next read takes record #var("recno"). The next write of a stream opened
 #cmd("\"r+\"") or #cmd("\"w+\"") goes over that record, as a write after a read
 does: in an #cmd("F") file a line that is shorter is filled with blanks, and a
-longer one grows to the record length at most\; in a #cmd("V") file only a line
+longer one goes on in the next record and replaces it, and at the end of the file
+appends\; in a #cmd("V") file only a line
 as long as the line the stream reads from the record is taken (a text stream
 reads it without the blanks and NULs at its end), and any other fails with
 #cmd("EOPNOTSUPP").
@@ -265,6 +269,48 @@ The length, or -1.
 === Related
 
 @cms-stdio-cmsrecs.
+
+== cmsrecfm <cms-stdio-cmsrecfm>
+
+#idx("cmsrecfm")#idx("record", "format")#idx("record", "length")
+=== Format
+
+```
+#include <cms/stdio.h>
+
+int cmsrecfm(FILE *fp, char *recfm, size_t *lrecl);
+```
+
+=== Description
+
+#cmd("cmsrecfm()") stores the record format of the file behind the stream in
+#var("*recfm"), #cmd("'F'") or #cmd("'V'"), and the record length in
+#var("*lrecl"): the record length of an #cmd("F") file, and the length of the
+longest record of a #cmd("V") file. Both are what #cmd("LISTFILE") shows for the
+file. A file that nothing was written to does not exist yet, and gives the format
+and the length it will be made with: those of its name, or the default.
+
+=== Returns
+
+0, or -1.
+
+=== Errors
+
+#deflist(width: 1in,
+  [#cmd("EBADF")], [The stream is not open.],
+  [#cmd("ESPIPE")], [The stream is the terminal.],
+  [#cmd("EINVAL")], [#var("recfm") or #var("lrecl") is a null pointer.],
+  [#cmd("EIO")], [The file system did not answer.],
+)
+
+=== Notes
+
+The length of a #cmd("V") file is the one the file system has: a record counts as
+soon as it is written, and a line that is not yet ended does not.
+
+=== Related
+
+@cms-stdio-cmsfilelen, @cms-stdio-cmsrecs.
 
 == cmsnextlen <cms-stdio-cmsnextlen>
 
