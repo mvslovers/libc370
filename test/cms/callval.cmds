@@ -1,0 +1,15 @@
+# callval: the value cms_return() gives back, at its edges
+!file CALLVX EXEC
+/* callval: an empty value, a big one, one too long, a value replaced often */
+x = tcallval('empty')
+say 'empty length' length(x)
+x = tcallval('big')
+want = copies('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 150)
+say 'big length' length(x) 'intact' (x == want)
+x = tcallval('huge')
+say 'huge value' x
+x = tcallval('loop')
+say 'loop value' x
+return 0
+!end
+callvx

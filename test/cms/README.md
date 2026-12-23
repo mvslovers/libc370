@@ -1,6 +1,6 @@
 # test/cms: the CMS programs on a VM/370 guest
 
-Eighteen small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
+Nineteen small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
 (`<sysroot>/cms/include` and `cms/lib/libc.a`), run on a throwaway VM/370 Community Edition
 guest, and their console output compared with the files in `fixtures/`. They are started by
 hand; mbt does not run them.
@@ -50,6 +50,7 @@ lines send them to the guest.
 | `reenter` | `treenter` (resident, see below) | a program that runs itself again through `system()` while its first entry is active: after the inner entry has ended the first finds its `errno`, its unflushed `stdout` buffer, its `rand()` and `strtok()` state, `crtapp1` and `crtapp2`, its blocks and the anchor as it left them; the inner entry starts with a clear `crtapp1` and an anchor of its own |
 | `crtenv` | `tcrtenv` | `__crtnew()` makes a second environment (and refuses a stack it cannot have), `__crtset()` switches to it and back, `malloc()`, `printf()`, `errno` and `atexit()` work in it and the first environment is unchanged; `__crtfree()` flushes and ends it, refuses a program's own environment and leaves no anchor when it frees the active one; 100 environments one after the other come back |
 | `call` | `tcall`, typed with arguments, and from a REXX EXEC as a command, with `ADDRESS COMMAND`, as a function and as a subroutine | `<cms/call.h>`: the call type of each way, the PLIST tokens, the EPLIST (name, text, file block word), for a function call every argument with its length (an empty one, one with blanks), `cms_isproc()` for `CALL`; the value `cms_return()` gives back arrives in the EXEC's variable, a second call replaces it, a call from a command gives `EINVAL` |
+| `callval` | `tcallval` as a function from a REXX EXEC, four times | the edges of `cms_return()`: an empty value, 3900 bytes that arrive intact, a length no 24-bit block can hold (`EINVAL`, and the value given before stays), 500 values of 60000 bytes in a row, each replacing the one before (the blocks are given back; a leak runs the free storage out after 250) |
 | `stack` | `tstack`, `tstack direct` with a typed line | `<cms/console.h>`: four lines stacked LIFO and FIFO come back from `fgets(stdin)` in the order gamma, alpha, beta, Delta, and `console_stacked()` counts 0, 4, 0; a line of 130 is stacked whole and read back whole, 131 is refused with `EINVAL` and nothing stacked, an empty line is stacked and read back empty; a wrong order and a buffer of 0 bytes give `EINVAL`; with a line on the stack `console_read()` waits at the terminal, gets the typed line in its case, and the stack still holds its line, which `fgets` reads next; nothing is left on the stack at the end |
 | `txtlib` | `!deck` of the TEXT deck, `LIBC TXTLIB` and `CC370RT TXTLIB`; `load`, `genmod`, the MODULE; `reslib load ( name`, `reslib list`, the resident command | without a library `LOAD` names the three open externals of the deck (`@@CRT0`, `PRINTF`, `@@UDIVDI`) and ends with 4; with `GLOBAL TXTLIB LIBC CC370RT` it resolves them, the `GENMOD` runs with its arguments and a `long long` division, `RESLIB LOAD` resolves the same way and the resident command runs too |
 
@@ -87,7 +88,7 @@ The normaliser has a host test that needs no guest: `python3 test/cms/test_norma
 ## Decisions the fixtures hold
 
 Where the CMS layer of 3.0.0 had a choice to make, the fixture holds the choice, and a
-difference means the layer or the fixture is wrong. All eighteen programs match them on the
+difference means the layer or the fixture is wrong. All nineteen programs match them on the
 layer of #790 to #793, #796, #804, #816, #817 and #818.
 
 - `args`: a typed command takes its arguments from the EPLIST text, so the case is kept; the

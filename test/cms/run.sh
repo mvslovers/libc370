@@ -29,7 +29,7 @@
 #
 # The programs are started by hand; mbt does not run this suite.
 
-PROGRAMS="hello fileio rc args console disk files malloc time system env update records reenter crtenv stack txtlib call"
+PROGRAMS="hello fileio rc args console disk files malloc time system env update records reenter crtenv stack txtlib call callval"
 
 HERE=$(cd "$(dirname "$0")" && pwd) || exit 2
 ROOT=$(cd "$HERE/../.." && pwd) || exit 2
