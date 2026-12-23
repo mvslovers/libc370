@@ -117,3 +117,30 @@ first thing anyone would actually want to pin to.
   sysroot.
 - Should cc370 get the same treatment, or does libc370's CI building it from source cover
   enough?
+
+---
+
+## host-tests cancelled: "not acquired by Runner" (#813)
+
+Occasionally GitHub hands out no macOS arm64 runner, notice "Due to capacity
+constraints, jobs targeting macOS arm64 runners may experience longer queue
+times". After 15 minutes the `host-tests` job is cancelled with the annotation
+"The job was not acquired by Runner of type hosted even after multiple
+attempts". It has no steps and an empty runner name. On 2026-12-22 this made
+three runs on `main` and `next` red; a re-run of the job a day later was
+picked up within seconds to five minutes and passed in about 20 seconds.
+
+**Rule:** that annotation means "no test ran". Re-run the job (Actions, "Re-run
+failed jobs"); do not look for a cause in the change. A `host-tests` job that
+ran and failed is a real failure and is read like any other.
+
+**Why no fallback runner.** The job must stay on macOS (see the comment block
+of `build.yml`). A second runner, `macos-15-intel`, was tried in #813 and does
+not carry the tests: 7 of 59 fail on x86_64 (`tstenqdq`, `tstiolk`, `tstpfarg`,
+`tstpfflt`, `tstpfval`, `tstscnll`, `tstvsnp`; stack overflow reports in the
+printf tests, `%Lf` into a long double, a wrong captured qname), because
+they assume the arm64 ABI. Making them pass on both would be a port of the
+tests, not a CI change. Re-running automatically from a `workflow_run`
+workflow was considered and left out: it needs a second workflow with write
+access to Actions for a case that a person fixes with one click.
+

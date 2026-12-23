@@ -21,6 +21,11 @@
 #   default-version separator, so every such name becomes an empty symbol and
 #   they all collide ("multiple definition of `no symbol'").  Mach-O has no
 #   symbol versioning, and macOS is where the tests are written.
+#   If a PR shows host-tests cancelled after 15 minutes with the annotation
+#   "The job was not acquired by Runner of type hosted even after multiple
+#   attempts", no runner was available and no test ran (#813): re-run the
+#   job, do not change code.  There is no fallback runner: the tests do not
+#   pass on macOS x86_64 (macos-15-intel), see internals/ci-and-pinning.md.
 #
 # package (Linux)  the release artifacts of #326, on every run: the sysroot
 #   tarball, libc370-dev .deb, libc370-devel .rpm (nFPM, pinned by checksum),
