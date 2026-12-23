@@ -181,6 +181,12 @@ that names the TCB and the program properties area, and a dump of the
 anchor array. This is a sign that C code runs on a task the library does not
 know, for example in an exit routine entered on a system task.
 
+=== On CMS
+
+#cmd("<mvs/crt.h>") is not installed for CMS. The function is declared by
+#cmd("<cms/crt.h>") (@cms-crt-__crtget) and returns the one active anchor
+without a search and without a message.
+
 === Related
 @mvs-program-__ppaget, @mvs-program-__grtget
 

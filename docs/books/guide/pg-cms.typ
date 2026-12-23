@@ -105,10 +105,10 @@ stands for the installation prefix of CC/370.
   #screen(raw(read("../ex/pg-cms/install.txt")))
 ] <pg-cms-install-fig>
 
-The first line counts the sources of the build: 362 files of C and 12 of
+The first line counts the sources of the build: 364 files of C and 15 of
 assembler. The library is made of the same translation units as the one for MVS,
 except those that call a service of MVS. The second line says that 70 of them are
-left out, and that CMS versions take the place of 16 of them. The archive has 374
+left out, and that CMS versions take the place of 16 of them. The archive has 379
 members. The last line of the build says that seven external references remain
 open. They are the 64-bit arithmetic that #cmd("libcc370rt.a") of CC/370
 supplies, and #cmd("MAIN"), which the program defines; the link of a program
@@ -118,7 +118,7 @@ closes them.
 changes nothing in them:
 
 #deflist(width: 1.7in,
-  [#cmd("cc370/cms/include")], [the 30 headers that CMS has (@pg-cms-headers).
+  [#cmd("cc370/cms/include")], [the 32 headers that CMS has (@pg-cms-headers).
     The headers of an earlier install of the library for CMS are removed first.
     Other files in the directory stay.],
   [#cmd("cc370/cms/lib/libc.a")], [the library for CMS, an archive of
@@ -139,8 +139,8 @@ the program runs.]
 == Headers <pg-cms-headers>
 
 #idx("CMS", "headers")
-CMS has the headers of the C standard, the portable extensions and the
-architecture headers:
+CMS has the headers of the C standard, the portable extensions, the
+architecture headers and one header of its own, #cmd("<cms/crt.h>"):
 
 #tab(caption: [The headers installed for CMS])[
   #table(columns: (1.8in, 1fr),
@@ -152,10 +152,13 @@ architecture headers:
       #cmd("<stdbool.h>"), #cmd("<stddef.h>"), #cmd("<stdint.h>"),
       #cmd("<stdio.h>"), #cmd("<stdlib.h>"), #cmd("<string.h>"),
       #cmd("<strings.h>"), #cmd("<time.h>"), #cmd("<wchar.h>")],
+    [#cmd("cms/")], [#cmd("crt.h"), the runtime anchor
+      (@pg-cms-anchor)],
     [#cmd("ext/")], [#cmd("array.h"), #cmd("int64.h"), #cmd("strutil.h"),
       #cmd("time64.h"), #cmd("version.h")],
     [#cmd("s370/")], [#cmd("atomic.h"), #cmd("ccw.h"), #cmd("savearea.h")],
-    [#cmd("sys/")], [#cmd("_cc370.h"), which every header includes],
+    [#cmd("sys/")], [#cmd("_cc370.h"), which every header includes, and
+      #cmd("_crt.h"), which #cmd("<cms/crt.h>") includes],
   )
 ] <pg-cms-headers-tab>
 
@@ -191,7 +194,9 @@ A program for CMS enters at #cmd("@@CRT0"), a member of the library, as on MVS
   MVS;
 + sets the anchors that #cmd("__crtget()") and #cmd("__grtget()") return. A
   #cmd("MODULE") is the image of one virtual machine and has no task chain to
-  walk, so the anchor is one static address;
+  walk, so the anchor is one static address. If an anchor is already there,
+  because an entry of the program is still active, the routine keeps it in the
+  first frame and the end of the program puts it back (@pg-cms-anchor);
 + calls #cmd("@@START"), which makes #cmd("argc") and #cmd("argv"), calls
   #cmd("__premain()") if the program has it, and calls #cmd("main()").
 
@@ -543,9 +548,150 @@ program, because the program prints the line when #cmd("system()") has returned.
 The output of a command goes to the terminal and is not given back to the
 program.
 
-A program that starts another C #cmd("MODULE") of this library, with
-#cmd("system()") or in any other way through SVC 202, is not supported: the
-second #cmd("@@CRT0") would take the anchor of the first.
+A program that starts itself again through #cmd("system()"), or in any other way
+through SVC 202, enters its own code a second time while the first entry is
+still active. Whether that works depends on how CMS finds the program. See
+@pg-cms-anchor.
+
+== Entering a Program Again <pg-cms-anchor>
+
+#idx("anchor", "on CMS")#idx("re-entry", "on CMS")#idx("<cms/crt.h>")
+#idx("__crtget")#idx("__crtset")#idx("__crtnew")#idx("__crtfree")
+#idx("crtapp1")#idx("crtapp2")
+The library keeps what belongs to one run of a program in two areas that it
+allocates at the start: #cmd("errno"), the standard streams and the open files,
+the functions registered with #cmd("atexit()"), the environment, and the state of
+#cmd("rand()") and #cmd("strtok()"). The word that finds them is the _anchor_, and
+#cmd("__crtget()") returns it. On CMS exactly one anchor is the active one at a
+time, and every function that needs the areas goes through it.
+
+=== An Entry That CMS Does Not Load Again
+
+#cmd("@@CRT0") gives each entry of a program an anchor of its own. It keeps the anchor that
+was active when the entry began in the first frame, and the end of the entry puts
+it back. A program that is entered a second time while its first entry is still
+active therefore leaves the first entry's anchor as it found it: when the second
+entry has ended, the first finds its #cmd("errno"), its #cmd("stdout") buffer with
+the text that is not yet written, its files, the state of #cmd("rand()") and
+#cmd("strtok()"), the words #cmd("crtapp1") and #cmd("crtapp2") and its blocks of
+storage as it left them.
+
+This holds for an entry that CMS does not load again. The case that the tests of the
+library run is a routine of the resident library: it is made with #cmd("RESLIB LOAD") from a
+TEXT deck and a #cmd("TXTLIB") that holds the library (the library is not
+delivered as one, @pg-cms-missing\; the test of the library makes it from the
+members of #cmd("libc.a")), and CMS calls the one copy
+of its code by name for every entry, also for the one that the routine starts
+itself through #cmd("system()"). That copy has one set of static variables for all
+its entries. What a program keeps for one entry belongs in the areas of the anchor,
+for example in #cmd("crtapp1") and #cmd("crtapp2") (@pg-cms-anchor-own).
+@pg-cms-again-res is the run of the program of @pg-cms-again as such a routine: the
+inner entry finds the static word that the outer entry set, and the outer entry
+comes back.
+
+#fig(caption: [The run of AGAIN as a routine of the resident library])[
+  #screen(raw(read("../ex/pg-cms/againres.txt")))
+] <pg-cms-again-res>
+
+=== A MODULE That Starts a MODULE
+
+A program that CMS finds as a #cmd("MODULE") file is loaded from the file each
+time it is started. When such a program starts a #cmd("MODULE") through
+#cmd("system()"), CMS loads that file over the image that is running. This is so
+when the program starts itself and when it starts another #cmd("MODULE"), both
+built with the default load address. @pg-cms-again is a
+program that sets a static word before it starts itself, and @pg-cms-again-out its
+run.
+
+#fig(caption: [AGAIN, a #cmd("MODULE") that starts itself])[
+  #code(read("../ex/pg-cms/again.c"), numbers: true)
+] <pg-cms-again>
+
+#fig(caption: [The run of AGAIN])[
+  #screen(raw(read("../ex/pg-cms/again.txt")))
+] <pg-cms-again-out>
+
+The second entry finds the word as the file has it, 0, and the first entry does
+not come back: its last line is never written, and the run ends with the line
+#cmd("CMS") and no #cmd("Ready;"). The saved anchor cannot help, because the
+second entry does not find an anchor to save.
+
+@pg-cms-calla and @pg-cms-callb are two different programs, built as the
+#cmd("MODULE")s #cmd("TCALLA") and #cmd("TCALLB") with the default load address.
+@pg-cms-calla-out is the run of the first. The second program is loaded over the
+first and runs\; when it ends, the first is gone, and CMS reports a program
+interruption in #cmd("TCALLA") instead of the #cmd("Ready;") line.
+
+#fig(caption: [CALLA, a #cmd("MODULE") that starts another])[
+  #code(read("../ex/pg-cms/calla.c"), numbers: true)
+] <pg-cms-calla>
+
+#fig(caption: [CALLB, the #cmd("MODULE") that CALLA starts])[
+  #code(read("../ex/pg-cms/callb.c"), numbers: true)
+] <pg-cms-callb>
+
+#fig(caption: [The run of CALLA])[
+  #screen(raw(read("../ex/pg-cms/calla.txt")))
+] <pg-cms-calla-out>
+
+A #cmd("MODULE") that CMS loads from a file and that starts a #cmd("MODULE"),
+itself or another, is not supported when both have the default load address. The
+runs above use the default load address\; a different load address has not been
+tried. Load the
+program as a routine of the resident library, as described above, or do not let it
+start another.
+
+=== Your Own Environments <pg-cms-anchor-own>
+
+#idx("environment", "second runtime")
+A program can also make an environment that no program runs in, with an
+#cmd("errno"), standard streams and an environment array of their own, and
+switch to it, for code that switches between tasks of its own. The
+header #cmd("<cms/crt.h>") declares four functions:
+
+#tab(caption: [The functions of #cmd("<cms/crt.h>")])[
+  #table(columns: (2.1in, 1fr),
+    [Function], [What it does],
+    [#cmd("CLIBCRT *__crtget(void)")], [Returns the active anchor: #cmd("NULL")
+      before the program has started and after its last entry has ended.],
+    [#cmd("void __crtset(CLIBCRT *crt)")], [Makes #cmd("crt") the active
+      anchor. Nothing else changes. #cmd("NULL") is allowed and means no
+      anchor.],
+    [#cmd("CLIBCRT *__crtnew(size_t stacklen)")], [Makes an environment and
+      returns its anchor, or #cmd("NULL") when the virtual machine has not the
+      storage. #cmd("stacklen") is the length of its C stack in bytes: 0, or a
+      value below 4096, takes 256 KB. The active anchor is not changed.],
+    [#cmd("void __crtfree(CLIBCRT *crt)")], [Ends an environment of
+      #cmd("__crtnew()") as the end of a program does: the functions of
+      #cmd("atexit()") that were registered in it run, its files are closed and
+      its storage is given back. The active anchor is what it was before the
+      call, or #cmd("NULL") if it was #cmd("crt") itself. The environment of a
+      running program is not freed by it: the call does nothing.],
+  )
+] <pg-cms-crt-tab>
+
+The two words #cmd("crtapp1") and #cmd("crtapp2") of the structure #cmd("CLIBCRT")
+are the program's own. The library never uses them, and a new environment starts
+with both clear. @pg-cms-crtdemo makes a second environment, changes
+#cmd("errno") in it and comes back. @pg-cms-crtdemo-out is its run.
+
+#fig(caption: [CRTDEMO, a second environment])[
+  #code(read("../ex/pg-cms/crtdemo.c"), numbers: true)
+] <pg-cms-crtdemo>
+
+#fig(caption: [The run of CRTDEMO])[
+  #screen(raw(read("../ex/pg-cms/crtdemo.txt")))
+] <pg-cms-crtdemo-out>
+
+Two rules hold for a program that switches:
+
+- *Switch back* before the function returns, before it calls another program
+  (#cmd("system()") or any other SVC 202), and before the program ends. The end of
+  a program frees the block of the anchor that is active at that moment.
+- The stack of the new environment is reserved and not used. The code that runs
+  after #cmd("__crtset()") runs on the stack of the caller. Moving to the other
+  stack is the business of the code that switches tasks, and is not in the
+  library.
 
 == The Environment <pg-cms-env>
 
@@ -588,8 +734,9 @@ what it sees when it tries.
       is raised by #cmd("raise()") and #cmd("abort()") only: #cmd("abort()")
       raises #cmd("SIGABRT"), runs the handler if there is one, and ends the
       program with #cmd("EXIT_FAILURE").],
-    [a C program that starts another C #cmd("MODULE")], [Not supported
-      (@pg-cms-system).],
+    [a #cmd("MODULE") that starts a #cmd("MODULE") through SVC 202], [Not supported
+      with the default load address: CMS loads the second file over the running
+      image, itself or another (@pg-cms-anchor).],
     [#cmd("sleep()"), #cmd("usleep()")], [Not provided, as #cmd("<unistd.h>") is
       not installed.],
     [a library as a #cmd("TXTLIB") that CMS can search], [The library is
