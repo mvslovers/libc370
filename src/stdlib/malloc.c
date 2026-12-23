@@ -10,6 +10,9 @@
 #include "stdio.h"
 #include "mvs/wto.h"
 #include "src/internal/wtofmt.h"
+#ifdef __CMS__
+extern int __wrterm(const char *text, int len);
+#endif
 
 
 __PDPCLIB_API__ void *malloc(size_t size)
@@ -30,6 +33,25 @@ __PDPCLIB_API__ void *malloc(size_t size)
 	
     if (!ptr) {
         errno = ENOMEM;
+#ifdef __CMS__
+        {
+            /* the terminal line itself (#858): wto() and the helpers of
+               wtofmt() are some 1.3 KB that every program linked only for
+               this message, and the traceback has nothing to walk on CMS */
+            char    msg[48];
+            int     i = 28;
+            int     n = 0;
+            char    digits[10];
+
+            memcpy(msg, "Out of memory, bytes needed=", i);
+            do {
+                digits[n++] = (char)('0' + (unsigned)size % 10);
+                size /= 10;
+            } while (size);
+            while (n) msg[i++] = digits[--n];
+            __wrterm(msg, i);
+        }
+#else
         {
             /* without the printf family (#564): every program links
                malloc(), and wtof() made it link printf() too */
@@ -41,6 +63,7 @@ __PDPCLIB_API__ void *malloc(size_t size)
             wto(msg);
         }
         wto_traceback(0);
+#endif
     }
     return ptr;
 }
