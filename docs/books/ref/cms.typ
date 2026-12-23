@@ -9,7 +9,8 @@ those under #cmd("mvs/") are the interface to MVS. They exist for CMS only:
 the CMS target installs them, and the MVS target does not, so a program that
 includes one is a program for CMS. How to write, build and run such a program
 is the subject of chapter 14, "Programs for CMS", of the _LIBC/370
-Programmer's Guide_. The interfaces of this chapter come with LIBC/370 3.0.0.
+Programmer's Guide_. The interfaces of this chapter come with LIBC/370 3.0.0,
+except #cmd("<cms/nucon.h>"), which comes with 3.1.0.
 
 #tab(caption: [CMS headers])[
   #table(columns: (1.35in, 1fr),
@@ -22,6 +23,10 @@ Programmer's Guide_. The interfaces of this chapter come with LIBC/370 3.0.0.
     [#cmd("<cms/crt.h>")], [the runtime anchor of an entry: #cmd("__crtget()"),
       #cmd("__crtset()"), #cmd("__crtnew()") and #cmd("__crtfree()")
       (@cms-crt)],
+    [#cmd("<cms/nucon.h>")], [the immediate flags and the words of the
+      nucleus: #cmd("cms_flag()"), #cmd("cms_flagset()"),
+      #cmd("cms_nucon_get()") and #cmd("cms_nucon_set()"), with
+      #cmd("CMS_FLAG_HALT") and #cmd("CMS_FLAG_TRACE") (@cms-nucon)],
     [#cmd("<cms/stdio.h>")], [the records of a file behind a stream:
       #cmd("cmsrecno()"), #cmd("cmssetrec()"), #cmd("cmsappend()"),
       #cmd("cmsrecs()"), #cmd("cmsfilelen()"), #cmd("cmsnextlen()") and
@@ -228,6 +233,55 @@ reserved for the application and never used by the library, as on MVS
     [#cmd("__crtfree()")], [end such an environment (@cms-crt-__crtfree)],
   )
 ] <cms-crt-tab>
+
+== The Nucleus <cms-nucon>
+
+#idx("cms/nucon.h")#idx("NUCON")#idx("immediate commands")
+#idx("nucleus", "CMS")
+The header #cmd("<cms/nucon.h>") is installed for CMS only and comes with
+LIBC/370 3.1.0. It gives a program two things in the nucleus of CMS. One is
+the flag byte in which the immediate commands #cmd("HI"), #cmd("TS") and
+#cmd("TE") leave their mark, so that a program that runs for a while can honour
+them. The other is any word of NUCON, the nucleus constant area, which begins at
+address 0 of the virtual machine.
+
+#tab(caption: [The constants of #cmd("<cms/nucon.h>")])[
+  #table(columns: (1.7in, 0.6in, 1fr),
+    [Name], [Value], [Meaning],
+    [#cmd("CMS_FLAG_HALT")], [X'10'], [the halt bit of the EXEC flag byte,
+      set by #cmd("HI")],
+    [#cmd("CMS_FLAG_TRACE")], [X'01'], [the trace bit of the EXEC flag byte,
+      set by #cmd("TS") and cleared by #cmd("TE")],
+  )
+] <cms-nucon-const-tab>
+
+The nucleus is in storage of key 0, and a program for CMS runs with the PSW key
+14. Reading is a load. A function that writes opens a short window: the PSW
+key becomes 0 and the system mask disables the interruptions, for the store
+only. For a flag the window holds the read of the byte and the change as well,
+so that a bit that an immediate command sets at that moment is not lost. The key
+and the mask are afterwards what the caller had before. The functions keep
+nothing in static storage and are reentrant.
+
+The place of the flag byte and the length of NUCON come from the #cmd("NUCON")
+macro of the CMS libraries of maclib370 when the library is assembled. The
+offset of a word that a program passes to #cmd("cms_nucon_get()") or
+#cmd("cms_nucon_set()") comes from the same macro: see the note of
+#cmd("cms_nucon_set()").
+
+#tab(caption: [The functions of #cmd("<cms/nucon.h>")])[
+  #table(columns: (1.5in, 1fr),
+    [Function], [Provides],
+    [#cmd("cms_flag()")], [whether a flag is set (@cms-flag)],
+    [#cmd("cms_flagset()")], [set a flag or clear it (@cms-flagset)],
+    [#cmd("cms_nucon_get()")], [read a word of NUCON (@cms-nucon-get)],
+    [#cmd("cms_nucon_set()")], [write a word of NUCON (@cms-nucon-set)],
+  )
+] <cms-nucon-tab>
+
+The Programmer's Guide has a program, #cmd("WORK"), that honours the three
+commands, with the output of a run. See chapter 14, "Programs for CMS", section
+"Immediate Commands and the Nucleus".
 
 == cms\_calltype <cms-calltype>
 
@@ -550,3 +604,217 @@ active.
 
 === Related
 @cms-crt-__crtnew
+
+== cms\_flag <cms-flag>
+
+#idx("cms_flag")
+#idx("immediate commands", "polling")
+=== Format
+
+```
+#include <cms/nucon.h>
+
+int cms_flag(int which);
+```
+
+=== Description
+
+#cmd("cms_flag()") tells whether a flag of the EXEC flag byte of the nucleus is
+set. #var("which") is #cmd("CMS_FLAG_HALT"), which #cmd("HI") sets, or
+#cmd("CMS_FLAG_TRACE"), which #cmd("TS") sets and #cmd("TE") clears. The
+function reads the byte and changes nothing. It needs no window and does not
+change the PSW key or the system mask.
+
+=== Returns
+
+1 when the flag is set\; 0 when it is clear\; -1 when #var("which") is neither
+constant, with #cmd("errno") set.
+
+=== Errors
+
+#tab(caption: [The errors of #cmd("cms_flag()")])[
+  #table(columns: (1.1in, 1fr),
+    [#cmd("errno")], [Cause],
+    [#cmd("EINVAL")], [#var("which") is neither #cmd("CMS_FLAG_HALT") nor
+      #cmd("CMS_FLAG_TRACE"). The sum of the two, 0 and any other value are
+      refused.],
+  )
+] <cms-flag-errno-tab>
+
+=== Notes
+
+- -1 is not zero. A test that means "is set" says #cmd("cms_flag(which) == 1").
+- The library does not clear a flag. See #cmd("cms_flagset()").
+
+=== Example
+
+The Programmer's Guide, chapter 14, "Programs for CMS", section "Immediate
+Commands and the Nucleus", has the complete program #cmd("WORK"), which polls
+both flags between the steps of its work, and the run in which #cmd("HI"),
+#cmd("TS") and #cmd("TE") are typed.
+
+=== Related
+
+@cms-flagset, @cms-nucon-get
+
+== cms\_flagset <cms-flagset>
+
+#idx("cms_flagset")
+=== Format
+
+```
+#include <cms/nucon.h>
+
+int cms_flagset(int which, int on);
+```
+
+=== Description
+
+#cmd("cms_flagset()") sets a flag of the EXEC flag byte of the nucleus when
+#var("on") is not 0 and clears it when #var("on") is 0. #var("which") is
+#cmd("CMS_FLAG_HALT") or #cmd("CMS_FLAG_TRACE"). Every other bit of the byte is
+left as it is.
+
+The byte is in storage of key 0. The function opens a window for the change: the
+PSW key becomes 0 and the system mask disables the interruptions. The window holds
+the read of the byte, the change and the store, so that a bit that an immediate
+command sets in the meantime is not lost. The key and the mask are afterwards what
+the caller had before, also a mask that was disabled before the call.
+
+=== Returns
+
+0 when the flag is set or cleared\; -1 when #var("which") is neither constant,
+with #cmd("errno") set. Nothing is stored in that case, and no window is opened.
+
+=== Errors
+
+#tab(caption: [The errors of #cmd("cms_flagset()")])[
+  #table(columns: (1.1in, 1fr),
+    [#cmd("errno")], [Cause],
+    [#cmd("EINVAL")], [#var("which") is neither #cmd("CMS_FLAG_HALT") nor
+      #cmd("CMS_FLAG_TRACE"). The sum of the two, 0 and any other value are
+      refused.],
+  )
+] <cms-flagset-errno-tab>
+
+=== Notes
+
+- The function sets and clears one flag at a time. To change both, call it twice.
+- A flag that is set stays set until a program clears it. CMS does not clear the
+  halt bit when a command ends, so a program that has acted on #cmd("HI") clears
+  the bit, and the next program that polls does not see the old request.
+- A REXX EXEC that is started while the trace bit is set runs in its interactive
+  trace. A classic EXEC does not.
+
+=== Related
+
+@cms-flag, @cms-nucon-set
+
+== cms\_nucon\_get <cms-nucon-get>
+
+#idx("cms_nucon_get")
+=== Format
+
+```
+#include <cms/nucon.h>
+
+int cms_nucon_get(size_t offset, unsigned *value);
+```
+
+=== Description
+
+#cmd("cms_nucon_get()") reads the word of NUCON at #var("offset") into
+#cmd("*value"). #var("offset") counts bytes from the start of NUCON, which is
+address 0, and is a multiple of 4. The whole word lies inside NUCON. The read is a
+load and needs no window.
+
+=== Returns
+
+0 when the word is read\; -1 when it is not, with #cmd("errno") set and
+#cmd("*value") unchanged.
+
+=== Errors
+
+#tab(caption: [The errors of #cmd("cms_nucon_get()")])[
+  #table(columns: (1.1in, 1fr),
+    [#cmd("errno")], [Cause],
+    [#cmd("EINVAL")], [#var("offset") is not a multiple of 4\; or the word at
+      #var("offset") is not wholly inside NUCON, also an #var("offset") so large
+      that adding 4 would wrap around\; or #var("value") is #cmd("NULL").],
+  )
+] <cms-nucon-get-errno-tab>
+
+=== Notes
+
+- The length of NUCON comes from the #cmd("NUCON") macro of the CMS libraries of
+  maclib370. The last word that can be read is the one at the length minus 4.
+- The word is what the nucleus holds at that moment. The function does not
+  interpret it.
+- The offset of a field comes from the #cmd("NUCON") macro, not from a number
+  in the source. See #cmd("cms_nucon_set()").
+
+=== Related
+
+@cms-nucon-set, @cms-flag
+
+== cms\_nucon\_set <cms-nucon-set>
+
+#idx("cms_nucon_set")
+=== Format
+
+```
+#include <cms/nucon.h>
+
+int cms_nucon_set(size_t offset, unsigned value);
+```
+
+=== Description
+
+#cmd("cms_nucon_set()") stores #var("value") in the word of NUCON at
+#var("offset"). #var("offset") counts bytes from the start of NUCON, which is
+address 0, and is a multiple of 4. The whole word lies inside NUCON.
+
+The store is in storage of key 0. The function opens a window for it: the PSW key
+becomes 0 and the system mask disables the interruptions. The window is the store
+and nothing else. The key and the mask are afterwards what the caller had before,
+also a mask that was disabled before the call.
+
+=== Returns
+
+0 when the word is stored\; -1 when it is not, with #cmd("errno") set. Nothing is
+stored in that case, and no window is opened.
+
+=== Errors
+
+#tab(caption: [The errors of #cmd("cms_nucon_set()")])[
+  #table(columns: (1.1in, 1fr),
+    [#cmd("errno")], [Cause],
+    [#cmd("EINVAL")], [#var("offset") is not a multiple of 4\; or the word at
+      #var("offset") is not wholly inside NUCON, also an #var("offset") so large
+      that adding 4 would wrap around.],
+  )
+] <cms-nucon-set-errno-tab>
+
+=== Notes
+
+#note[*Take care.* The function checks that the word is inside NUCON. It does not
+know what the word means. NUCON begins at address 0 and holds, among much else, the
+interruption PSWs, so a wrong #var("offset") overwrites what the machine needs to
+run. Never take #var("offset") from input that has not been checked. Do not write
+it as a number from a manual or a dump either: the offset of a field comes from the
+#cmd("NUCON") macro of the CMS libraries of maclib370, which an assembler routine
+of your own assembles with the program.]
+
+- The function keeps no state, so it is reentrant.
+- For the immediate flags use #cmd("cms_flagset()"), which changes one bit and
+  keeps the others.
+
+=== Example
+
+The Programmer's Guide, chapter 14, "Programs for CMS", section "Immediate
+Commands and the Nucleus", subsection "Words of NUCON", explains the checks and
+the care that a write needs.
+
+=== Related
+
+@cms-nucon-get, @cms-flagset

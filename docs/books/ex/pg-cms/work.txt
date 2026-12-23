@@ -1,0 +1,11 @@
+> twork
+working; HI stops, TS shows the steps, TE hides them
+> ts
+step 5
+step 6
+step 7
+step 8
+> te
+> hi
+halt flag seen after step 12
+Ready;
