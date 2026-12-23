@@ -11,15 +11,17 @@
 *     R13 = A(CMS save area), R14 = return address, R15 = entry       *
 *                                                                     *
 *  What it does:                                                      *
-*   - gets ONE storage block for the program with DMSFREE TYPE=USER:  *
-*     the first frame, CLIBCRT, CLIBGRT and the C stack.  @@STKLEN    *
-*     (a weak external, as on MVS) sets the stack length, default     *
-*     256 KB.  There is no dynamic stack: PDPPRLG only moves the NAB  *
-*     in 76(13), and nothing checks for an overflow.                  *
-*   - lays CLIBCRT and CLIBGRT in the block and anchors CLIBCRT in    *
-*     @@CRTANC, which is what __crtget() returns.  A MODULE is the    *
-*     image of one virtual machine and one task; there is no TCB      *
-*     chain to walk (see @@CRTGET).                                   *
+*   - gets ONE storage block for the program (@@CRTBR, DMSFREE        *
+*     TYPE=USER): the first frame, CLIBCRT, CLIBGRT and the C stack.  *
+*     @@STKLEN (a weak external, as on MVS) sets the stack length,    *
+*     default 256 KB.  There is no dynamic stack: PDPPRLG only moves  *
+*     the NAB in 76(13), and nothing checks for an overflow.          *
+*   - anchors CLIBCRT in @@CRTANC, which is what __crtget() returns.  *
+*     What @@CRTANC held (an entry of this program that is still      *
+*     active, or 0) is saved in the frame, in CRTPREV, and @@EXITA    *
+*     puts it back: a program entered again from inside itself        *
+*     leaves the first entry's anchor as it found it (#816).  There   *
+*     is no TCB chain to walk (see @@CRTGET).                         *
 *   - calls @@START(plist, eplist, calltype), which does not return.  *
 *                                                                     *
 *  The layout of the block's head is CMSFRAME (maclib/), shared with  *
@@ -45,36 +47,19 @@
          LR    R10,R0                   EPLIST
 *
          WXTRN @@STKLEN
+         SR    R8,R8                    0: the default stack length
          ICM   R1,15,=V(@@STKLEN)       Get stack length address
-         BZ    USEDFLT                  No, use default
+         BZ    BUILD                    No, use default
          L     R8,0(,R1)                Yes, load stack size value
-         C     R8,=F'4096'              At least 4K?
-         BNL   PLUSHDR                  Yes, continue
-USEDFLT  DS    0H
-         L     R8,=A(STKDFLT)           Default stack length
-PLUSHDR  DS    0H
-         C     R8,=A(X'00FFF000')       A virtual machine has 16 MB at
-         BH    NOSTACK                  most: more is no stack, and the
-         AL    R8,=A(HDRLEN+7)          mask below must not turn it
-         N     R8,=X'00FFFFF8'          into a small one
-*
-         LR    R0,R8
-         SRL   R0,3                     Length in doublewords
-         DMSFREE DWORDS=(0),TYPE=USER,ERR=NOSTACK,MSG=NO
-*
-         LR    R2,R1                    -> block == first frame
-         USING STACK,R2
-         LR    R0,R2                    Clear the header: the
-         L     R1,=A(HDRLEN)            frame, the work area, CLIBCRT
-         SR    R14,R14                  and CLIBGRT
-         SR    R15,R15
-         MVCL  R0,R14
+BUILD    DS    0H
+         L     R15,=V(@@CRTBR)          The block: frame, CLIBCRT,
+         BALR  R14,R15                  CLIBGRT and the stack
+         LTR   R15,R15
+         BNZ   NOSTACK
+         USING STACK,R2                 R2 = the block = first frame
 *
          ST    R13,4(,R2)               Back chain to CMS's save area
          ST    R2,8(,R13)               and forward from it
-         ST    R8,STKBLEN               Block length, for DMSFRET
-         LA    R0,MAINSTK
-         ST    R0,THEIRSTK              => Next available byte (NAB)
 *
 * The parameter list of @@START: A(PLIST), A(EPLIST), call type
          LA    R0,0(,R11)
@@ -85,28 +70,12 @@ PLUSHDR  DS    0H
          SRL   R0,24
          ST    R0,ARGCTYPE
 *
-* CLIBGRT, the process level area
-         LA    R3,GRTAREA
-         USING @CLIBGRT,R3
-         MVC   GRTEYE,=CL8'CLIBGRT '
-         LA    R0,L'CLIBGRT
-         STH   R0,GRTCLIBL
-         DROP  R3
-*
-* CLIBCRT, the task level area
-         LA    R4,CRTAREA
-         USING @CLIBCRT,R4
-         MVC   CRTEYE,=CL8'CLIBCRT '
-         ST    R2,CRTSAVE               First frame, for @@EXITA
-         LA    R0,1
-         ST    R0,CRTSEED               rand() before srand(): 1
-         LA    R0,L'CLIBCRT
-         ST    R0,CRTCLIBL
-         ST    R3,CRTGRT
-         DROP  R4
-*
-* Anchor it: __crtget() returns this, __grtget() reads CRTGRT from it
+* Anchor CLIBCRT: __crtget() returns this, __grtget() reads CRTGRT from
+* it.  The anchor of an entry that is still active goes into the frame,
+* and @@EXITA puts it back (#816).
          L     R15,=V(@@CRTANC)
+         L     R0,0(,R15)
+         ST    R0,CRTPREV
          ST    R4,0(,R15)
 *
          LR    R13,R2                   Our frame
@@ -131,5 +100,4 @@ NOSTACK  DS    0H
          LM    R0,R12,20(R13)
          BR    R14
          LTORG
-STKDFLT  EQU   65536*4           default stack length, as on MVS
          END

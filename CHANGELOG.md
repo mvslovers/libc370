@@ -114,6 +114,43 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `internals/cms-system.md` has the measurements. The guest's zone is GMT, so a
   zone other than 0 from CP is not measured; `TZ` is. The MVS `libc.a` is the
   same member for member (`@@ver.o` excepted).
+- **CMS: the anchor of each entry is saved and put back; `<cms/crt.h>` (#816).**
+  A program that CMS enters again while a first entry of it is still active
+  (a resident command processor that runs a command that runs the processor
+  again, EXEC -> command -> EXEC) used to overwrite the anchor of the first
+  entry, and the inner entry's end cleared it: the first entry had lost its
+  `errno`, its standard streams and its files. `@@CRT0` now saves the anchor
+  it finds in the first frame (a new word `CRTPREV`, after `STKBLEN` in
+  `maclib/cmsframe.copy`) and `@@EXITA` puts it back, so the first entry finds
+  `errno`, its unflushed `stdout` buffer, its `rand()` and `strtok()` state, its
+  application words and its blocks as it left them. The frame layout changes
+  once, before the first CMS release.
+  - New public header `<cms/crt.h>` (installed for CMS only): `__crtget()`, the
+    active anchor, which exists; `__crtset(crt)`, which makes another
+    environment the active one; `__crtnew(stacklen)`, which makes an
+    environment (first frame, CLIBCRT, CLIBGRT, stack) without a program in it;
+    `__crtfree(crt)`, which ends it as a program's end does (the `atexit()`
+    functions, the files, the storage). The two words `crtapp1` and `crtapp2`
+    of CLIBCRT are the place for a program's own context of one entry. The
+    two structures CLIBGRT and CLIBCRT moved from `<mvs/crt.h>` to the new
+    `<sys/_crt.h>`, which `<mvs/crt.h>` includes: nothing changes for MVS code.
+  - The active anchor is exactly one word, and no translation unit of the
+    library keeps a copy of it in storage that outlives a call
+    (`internals/cms-target.md`, "The active anchor"). That keeps the way open to
+    several tasks in one virtual machine, where a task switch is one
+    `__crtset()`; the task list, waiting and the switch points are not part of
+    this change.
+  - **Limit that stays:** a MODULE that CMS finds in the file system and that
+    starts itself through SVC 202 is loaded again over the running image, so
+    its static data is back at the values of the file and the first entry
+    cannot be found; this cannot be helped from inside the library. A program
+    entered without a new load, a routine of the resident library (`RESLIB
+    LOAD`) or a call of its own entry, gets the behaviour above.
+  - `test/cms/` has two more programs: `reenter` (a resident routine that runs
+    itself through `system()`) and `crtenv` (`__crtnew()`, `__crtset()`,
+    `__crtfree()`); `run.sh` and `drive.py` load a program into the resident
+    library when its `.cmds` starts with `!resident`. The MVS `libc.a` is the
+    same member for member (`@@ver.o` excepted).
 
 ### Changed
 - **`sdk/headermap.tsv` has a `systems` column** that says which build targets

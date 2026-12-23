@@ -20,6 +20,10 @@ NAME.cmds, one guest command per line:
     !file FN FT           the lines up to !end become the F 80 file FN FT A on the guest
     !type TEXT            (after a command) a line typed at the terminal while the program waits
     !clock                run CP QUERY TIME, remember the time (for "utc" and "local" lines)
+    !resident             (first line) the program is not a MODULE but a TEXT deck loaded into the
+                          resident library with RESLIB LOAD, over LIBC TXTLIB: CMS calls it by name
+                          without loading its image again, so a command that runs it again enters
+                          the same code a second time (reenter)
 
 The recorded text is made reproducible: the command echo becomes "> command", the Ready
 line loses its T= times, dates, clock times and file sizes become placeholders, and the
@@ -163,6 +167,8 @@ def read_cmds(path):
             steps.append(("file", fn, ft, body))
         elif line.strip() == "!clock":
             steps.append(("clock",))
+        elif line.strip() == "!resident":
+            steps.append(("resident",))
         elif line.startswith("!type "):
             steps[-1] = steps[-1] + (line[len("!type "):],)
         else:
@@ -174,6 +180,22 @@ def setup(name):
     Guest(name).g.setup()
 
 
+def load_resident(g, test, tag, build):
+    """BUILD/NAME.text and BUILD/LIBC.txtlib (run.sh) to the guest; the program becomes the
+    resident routine T<NAME>, with what it needs from the library resolved at load time."""
+    for fn, ft, path in ((test.upper(), "TEXT", os.path.join(build, test + ".text")),
+                         ("LIBC", "TXTLIB", os.path.join(build, "LIBC.txtlib"))):
+        with open(path, "rb") as f:
+            send(g.g, f.read())
+        text = g.cms("readcard %s %s a" % (fn, ft), 120)
+        if "ERROR: timed out" in text:
+            sys.exit("FAIL %s: READCARD %s %s: %s" % (test, fn, ft, text))
+    g.cms("global txtlib libc", 30)
+    out = g.cms("reslib load %s ( name %s" % (test, tag), 120)
+    if "UNDEFINED" in out or "ERROR: timed out" in out or not re.search(r"^Ready;", out, re.M):
+        sys.exit("FAIL %s: RESLIB LOAD: %s" % (test, out))
+
+
 def run(name, test, build, update):
     tag = "T" + test.upper()
     vmarc = os.path.join(build, test + ".vmarc")
@@ -183,13 +205,17 @@ def run(name, test, build, update):
     g = Guest(name)
     clock = None
 
-    send(g.g, deck_of_vmarc(tag, vmarc))
-    out = g.cms("erase %s module a" % tag, 30) + g.cms("disk load", 120)
-    if "ERROR: timed out" in out:
-        sys.exit("FAIL %s: the archive did not load: %s" % (test, out))
-    out = g.cms("vmarc unpack %s vmarc a" % tag, 120)
-    if "MODULE" not in out or "ERROR: timed out" in out:
-        sys.exit("FAIL %s: VMARC UNPACK: %s" % (test, out))
+    if steps and steps[0] == ("resident",):
+        steps = steps[1:]
+        load_resident(g, test, tag, build)
+    else:
+        send(g.g, deck_of_vmarc(tag, vmarc))
+        out = g.cms("erase %s module a" % tag, 30) + g.cms("disk load", 120)
+        if "ERROR: timed out" in out:
+            sys.exit("FAIL %s: the archive did not load: %s" % (test, out))
+        out = g.cms("vmarc unpack %s vmarc a" % tag, 120)
+        if "MODULE" not in out or "ERROR: timed out" in out:
+            sys.exit("FAIL %s: VMARC UNPACK: %s" % (test, out))
 
     got = ""
     timestamps = []
