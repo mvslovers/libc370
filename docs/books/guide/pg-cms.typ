@@ -155,7 +155,8 @@ architecture headers and headers of its own in #cmd("include/cms/"):
     [#cmd("cms/")], [#cmd("crt.h"), the runtime anchor
       (@pg-cms-anchor)\; #cmd("call.h"): how CMS called the program and the value
       returned to REXX (@pg-cms-call)\; #cmd("console.h"): the program stack
-      and the terminal. Installed for CMS only.],
+      and the terminal\; #cmd("stdio.h"): the records of a file behind a stream
+      (@pg-cms-recfun). Installed for CMS only.],
     [#cmd("ext/")], [#cmd("array.h"), #cmd("int64.h"), #cmd("strutil.h"),
       #cmd("time64.h"), #cmd("version.h")],
     [#cmd("s370/")], [#cmd("atomic.h"), #cmd("ccw.h"), #cmd("savearea.h")],
@@ -502,8 +503,11 @@ fopen("fn ft [fm [F|V [lrecl]]]", mode)
 ] <pg-cms-name-tab>
 
 The terminal has the name #cmd("CONSOLE"), alone (@pg-cms-terminal). The modes
-are #cmd("r"), #cmd("w") and #cmd("a"), with #cmd("b") for a binary stream;
-@pg-cms-modes says what each does.
+are #cmd("r"), #cmd("w") and #cmd("a"), with #cmd("b") for a binary stream and a
+plus sign for a stream that reads and writes\; the option #cmd("record"), as in
+#cmd("\"rb,record\""), makes a stream of records (@pg-cms-recmode).
+@pg-cms-modes says what each does. The terminal takes #cmd("r"), #cmd("w") and
+#cmd("a") only.
 
 #tab(caption: [The modes of #cmd("fopen()") on CMS])[
   #table(columns: (0.7in, 1fr),
@@ -516,13 +520,18 @@ are #cmd("r"), #cmd("w") and #cmd("a"), with #cmd("b") for a binary stream;
       #cmd("fclose()") leaves no file, and the one that was there before is gone.],
     [#cmd("a")], [Writes after the last record, and makes the file if it is not
       there.],
+    [#cmd("r+")], [Opens a file that exists for reading and writing, and fails
+      with #cmd("ENOENT") if it does not. A write goes over a record
+      (@pg-cms-update).],
+    [#cmd("w+")], [Erases the file and makes it again, as #cmd("w") does. What
+      is written can be read back after #cmd("rewind()") or #cmd("fseek()"), and
+      a write after a read goes over a record (@pg-cms-update).],
+    [#cmd("a+")], [Opens a file that exists, or makes it as #cmd("a") does.
+      The stream is at the end of the file. It reads where #cmd("fseek()") or
+      #cmd("rewind()") has put it and
+      writes at the end only.],
   )
 ] <pg-cms-modes>
-
-The modes with a plus sign, #cmd("r+"), #cmd("w+") and #cmd("a+"), and the
-option #cmd("record") of MVS, as in #cmd("\"rb,record\""), are not available:
-#cmd("fopen()") fails with #cmd("EINVAL"), and so does #cmd("tmpfile()"), which
-needs one of them.
 
 === Text and Binary Streams
 
@@ -572,8 +581,13 @@ In a #cmd("V") file the record length is that of the longest record.
 #cmd("fseek()") and #cmd("ftell()") count what they count on MVS, the characters
 of the lines and one for each end of line. A seek backwards on a stream that is read
 opens the file again by the name it was opened with and reads forward to the place.
-A stream that is written cannot be moved: #cmd("fseek()") to any other place than
-where it is fails with #cmd("ESPIPE").
+A stream that is only written, opened with #cmd("w") or #cmd("a"), cannot be
+moved: #cmd("fseek()") to any other place than where it is fails with
+#cmd("ESPIPE"). A stream with a plus sign can be moved. A seek that goes
+backwards beyond the line in the buffer, or follows a write, turns the stream
+round: the file is finished and read again from its start up to the place, which
+takes as long as reading it does. #cmd("cmssetrec()") (@pg-cms-recfun) moves to a
+record without that.
 
 === A Session with Files
 
@@ -594,6 +608,113 @@ The #cmd("LISTFILE") listing shows the formats: #cmd("NOTES DATA") is #cmd("F") 
 with two records, #cmd("LOG DATA") is #cmd("V") with two records, the longest of
 three characters. The disk label in the last column is that of the guest.
 
+=== Writing Over a Record <pg-cms-update>
+
+#idx("update mode", "on CMS")#idx("r+")#idx("w+")#idx("a+")#idx("record", "written over")
+A stream can read and write the same file. A stream opened
+with #cmd("r+") reads the file from its first record\; one opened with #cmd("w+")
+starts empty. In both a write goes where the next read would go: it replaces the
+record that the next read would return, and when the stream is at the end of the
+file it appends a record. A program that has read a record and writes a line
+therefore replaces the record after the one it read\; to replace the record it just
+read, it puts the stream back with #cmd("cmssetrec()") (@pg-cms-recfun). A stream
+opened with #cmd("a+") is at the end from the start and writes at the end only.
+
+What a write can put over a record depends on the format of the file, because CMS
+replaces a record of a #cmd("V") file only by one of the same length
+(@pg-cms-over-tab).
+
+#tab(caption: [A line written over a record])[
+  #table(columns: (0.9in, 1fr),
+    [File], [What is taken],
+    [#cmd("F")], [A line that is shorter than the record length is filled with
+      blanks to it. A longer line goes in up to the record length.],
+    [#cmd("V")], [A line as long as the line the stream reads from the record, and
+      no other. A text stream reads a record without the blanks and NULs at its
+      end, so these are not part of the line\; the record keeps its stored length,
+      and the blanks come back. On a binary stream the line is the whole record.],
+  )
+] <pg-cms-over-tab>
+
+When a line does not fit, #cmd("fputs()") or #cmd("fputc()") fails with
+#cmd("EOPNOTSUPP"). The characters before the one that does not fit are written,
+and the stream is behind them\; it can go on, as the example shows. At the end of
+the file there is no record to go over, and the line is appended as a new record.
+
+@pg-cms-update-c makes a file of 12-byte records and a file of variable records
+and writes over both. It then appends to the second with #cmd("a+"), and asks CMS
+with #cmd("STATE") whether the file of a #cmd("tmpfile()") is there while the
+stream is open and after #cmd("fclose()"): #cmd("TMP0001 TMP") is the first name
+of the counter that #cmd("tmpnam()") and #cmd("tmpfile()") share.
+
+#fig(caption: [UPDATE, writing over records])[
+  #code(read("../ex/pg-cms/update.c"), numbers: true)
+] <pg-cms-update-c>
+
+#fig(caption: [The run of UPDATE])[
+  #screen(raw(read("../ex/pg-cms/update.txt")))
+] <pg-cms-update-out>
+
+In #cmd("FIXED DATA") the line #cmd("two") has become #cmd("the second"), the
+longer line, ten characters in a record of twelve. The line #cmd("three") was read
+before the write of #cmd("4"), so that write was at the end of the file and appended
+a fourth record. In #cmd("VAR DATA") the line #cmd("GREEN") went over #cmd("green") at its length. #cmd("BLUISH") is longer than #cmd("blue"): #cmd("fputs()") returns
+#cmd("EOF") with #cmd("errno") set to #cmd("EOPNOTSUPP"), and the record holds
+#cmd("BLUI"), the four characters that fitted. The #cmd("a+") stream read the
+first line after #cmd("rewind()") and wrote #cmd("violet") at the end. The
+#cmd("STATE") of the last two lines answers 0 while the temporary file is open,
+and 28, the file is not there, after #cmd("fclose()"). The column of
+#cmd("LISTFILE") before the number of records is the record length: 12 for
+#cmd("FIXED DATA"), and 6 for #cmd("VAR DATA"), that of #cmd("violet").
+
+=== Records Instead of Lines <pg-cms-recmode>
+
+#idx("record", "option")#idx("fread", "on CMS")#idx("fwrite", "on CMS")
+The option #cmd("record") makes a stream of records. One #cmd("fread()") returns
+one record and one #cmd("fwrite()") writes one. As on MVS, the character
+functions do not work on a record stream, and the option cannot be combined with a
+plus sign. @pg-cms-recmode-tab says what the four kinds of stream do with a
+record.
+
+#tab(caption: [A record stream on CMS])[
+  #table(columns: (1.2in, 1fr),
+    [Stream], [Record],
+    [read, text], [A record without the blanks and null characters at its
+      end.],
+    [read, binary], [The whole record, as stored.],
+    [write, text], [Filled with blanks to the record length of an #cmd("F")
+      file.],
+    [write, binary], [Filled with #cmd("X'00'") to the record length of an
+      #cmd("F") file.],
+  )
+] <pg-cms-recmode-tab>
+
+A record of a #cmd("V") file has no length word on CMS: the record is the bytes.
+A #cmd("fwrite()") of more bytes than the stream's longest record fails with
+#cmd("EINVAL") and writes nothing. The longest record is the record length of an
+#cmd("F") file\; for a #cmd("V") file it is the length of its longest record, and at
+least 4096 bytes when the file is opened for writing without a record length in
+its name.
+
+#cmd("fwrite()") on a record stream returns 1, the number of records written, and
+#cmd("fread()") returns the number of bytes of the record. The position of
+#cmd("ftell()") and #cmd("fseek()") is a number of records: 0 is the start of the
+file. @pg-cms-recio-c writes two records to a file of ten-byte records, tries a
+third that is too long, and reads the file back as text and as binary.
+
+#fig(caption: [RECIO, one record at a time])[
+  #code(read("../ex/pg-cms/recio.c"), numbers: true)
+] <pg-cms-recio-c>
+
+#fig(caption: [The run of RECIO])[
+  #screen(raw(read("../ex/pg-cms/recio.txt")))
+] <pg-cms-recio-out>
+
+The text stream returns the three characters of the first record, without the
+seven blanks that fill it, and the binary stream returns ten bytes for both
+records. After #cmd("fseek(fp, 1L, SEEK_SET)") the stream is at the second record.
+The write of twelve bytes is refused and leaves no record: the file has two.
+
 === Errors
 
 #idx("errno", "on CMS")
@@ -607,8 +728,9 @@ three characters. The disk label in the last column is that of the guest.
       does not allow, a file mode that is not a letter with an optional digit, or #cmd("*"), a
       format that is not #cmd("F") or #cmd("V"), a record length that is not 1 to
       65535, words after the record length, or #cmd("CONSOLE") with more words.
-      Also #cmd("w") or #cmd("a") with the file mode #cmd("*"), and the modes of
-      the previous section.],
+      Also #cmd("w") or #cmd("a") with the file mode #cmd("*"), the option
+      #cmd("record") with a plus sign, and #cmd("CONSOLE") with a plus sign or
+      with #cmd("record").],
     [#cmd("ENAMETOOLONG")], [a file name or type of more than eight characters.],
     [#cmd("ENODEV")], [#cmd("PRINTER"), #cmd("PUNCH") or #cmd("READER") (@pg-cms-missing).],
     [#cmd("EROFS")], [#cmd("w") of a file on a disk that is read-only (the
@@ -638,7 +760,128 @@ CMS does not replace a file that has the new name, and neither does
 #cmd("tmpnam()") returns a name of the form #cmd("TMPnnnn TMP"), one that no file
 on any disk has, as @pg-cms-files-out shows. A file with that name is made on the
 disk A. CMS has no temporary files that go away by themselves: whoever opens the
-name removes it.
+name with #cmd("fopen()") removes it.
+
+#idx("tmpfile", "on CMS")
+#cmd("tmpfile()") does it for the program. It takes such a
+name, opens the file with #cmd("\"wb+\"") on the disk A, and #cmd("fclose()")
+erases it. A file that nothing was written to does not exist and needs no erasing.
+@pg-cms-update-c shows the file there while the stream is open and gone after
+#cmd("fclose()").
+
+== The Records of a File <pg-cms-recfun>
+
+#idx("cms/stdio.h")#idx("record", "number")#idx("record", "functions")
+A CMS file is a sequence of records, numbered from 1, and a stream of
+#cmd("<stdio.h>") shows it as lines or bytes and counts its position in bytes.
+The header #cmd("<cms/stdio.h>") has seven functions for a
+stream that #cmd("fopen()") opened on a file: they say where the stream is in
+records, move it to a record, count the records and the bytes of the file, and
+look one record ahead. The header is for CMS only. It is not installed for MVS,
+and a program that builds for both includes it under #cmd("#ifdef __CMS__").
+
+#tab(caption: [The functions of #cmd("<cms/stdio.h>")])[
+  #table(columns: (1.9in, 1fr),
+    [Function], [Result],
+    [#cmd("cmsrecno(fp)")], [the number of the record the next read or write
+      takes],
+    [#cmd("cmssetrec(fp, n)")], [puts the stream at record #var("n")],
+    [#cmd("cmsappend(fp)")], [puts the stream at the end, so that the next
+      write appends],
+    [#cmd("cmsrecs(fp)")], [the number of records in the file],
+    [#cmd("cmsfilelen(fp)")], [the length of the file in bytes, as stored],
+    [#cmd("cmsnextlen(fp)")], [the number of bytes the next line read returns],
+    [#cmd("cmsateof(fp)")], [1 when the next read returns end of file, 0 when it
+      returns data],
+  )
+] <pg-cms-recfun-tab>
+
+The functions return -1 and set #cmd("errno") when they fail. The library
+describes each of them in the _LIBC/370 Library Reference_, in the chapter
+"\<cms/stdio.h\> — Records of CMS Files".
+
+=== Where the Stream Is and Where It Goes
+
+#cmd("cmsrecno()") answers the number of the record that the next read or write
+takes. After a line is read whole it is the record after it, while a line is partly
+read it is that line's, and a stream that writes is at the record its pending line
+becomes. #cmd("cmssetrec()") puts the stream at a record, 1 to the number of
+records plus one, which is the end of the file\; another number is #cmd("EINVAL").
+What the stream has pending is written first. The next read takes that record. On
+a stream with a plus sign the next write goes over it, as @pg-cms-update describes,
+and at the end of the file it appends. #cmd("cmsappend()") is
+#cmd("cmssetrec()") to the end, for a stream opened with #cmd("r+") or
+#cmd("w+") that is to append wherever it has read to. An #cmd("a+") stream writes
+at the end in any case. A stream that is only written, opened with #cmd("w") or
+#cmd("a"), writes at the record it is put at: it replaces it, or appends. For
+#cmd("a") this is the one case in which it does not write at the end\; #cmd("a+")
+does. A #cmd("V") record takes only a line as long as the line the stream reads
+from it (the blanks and NULs at its end are not part of it on a text stream) and
+is filled back to its stored length. A line of another length fails with
+#cmd("EIO") before anything is written, and the file is left as it was.
+
+A move by record costs no read of the file.
+
+=== Looking Ahead and Counting
+
+#cmd("cmsateof()") says before the read what #cmd("feof()") says after it: 1 when
+the next read of the stream returns end of file. #cmd("cmsnextlen()") is the
+number of bytes the next line read returns, on a text stream the characters of the
+line and its newline, on a binary stream the bytes of the record, and 0 at the end
+of the file\; the size of the buffer for #cmd("fgets()") is known before the call.
+Both read the next record ahead and keep it, and the read that follows costs
+nothing more. #cmd("cmsateof()") fails with #cmd("EBADF") on a stream that is only
+written.
+
+#cmd("cmsrecs()") is the number of records in the file. A record counts as soon
+as it is written, and a line that is not yet ended does not\; a file that nothing
+was written to has 0 records and does not exist yet. #cmd("cmsfilelen()") is the
+length in bytes as stored: the records times the record length for an #cmd("F")
+file, the sum of the lengths of the records for a #cmd("V") file, which costs a
+read of every record. A text stream returns fewer characters than that, because
+the blanks at the end of a record are not part of a line, and one more for each
+line, its newline.
+
+=== The Position in Bytes After a Move
+
+The position that #cmd("ftell()") and #cmd("fseek()") count is counted by what the
+stream has read and written. The bytes in front of record #var("n") are not known
+without reading them, so after #cmd("cmssetrec()") and #cmd("cmsappend()") the
+stream has no position in bytes until a seek from the start counts it again:
+
+- #cmd("ftell()") returns -1 and sets #cmd("errno") to #cmd("ESPIPE").
+- #cmd("fseek()") with #cmd("SEEK_SET") or #cmd("SEEK_END") puts the stream back
+  at the first record and counts from there, so that #cmd("ftell()") answers
+  again. #cmd("SEEK_END") counts to the end of the file.
+- #cmd("fseek()") with #cmd("SEEK_CUR") moves from where the stream is. Forward it
+  reads on. Backwards it moves within the line in the buffer, and further it fails
+  with #cmd("ESPIPE").
+- A stream opened with the option #cmd("record") has the record as its position,
+  and nothing is lost: #cmd("ftell()") answers the record number.
+
+@pg-cms-recpos-c writes a file of five lines and looks at it with the functions of
+the header. It puts a stream at the fourth record and asks for the length of the
+line, reads to the end and tests for end of file before the read hits it, shows
+what #cmd("ftell()") answers after the move, and appends and writes over a record
+through a stream opened with #cmd("r+").
+
+#fig(caption: [RECPOS, the records of a file])[
+  #code(read("../ex/pg-cms/recpos.c"), numbers: true)
+] <pg-cms-recpos-c>
+
+#fig(caption: [The run of RECPOS])[
+  #screen(raw(read("../ex/pg-cms/recpos.txt")))
+] <pg-cms-recpos-out>
+
+The five lines have 23 bytes as stored, the characters without a newline. The line
+after #cmd("cmssetrec(fp, 4)") is #cmd("parrot") and its newline, 7 bytes, and the
+stream is not at the end of the file. After the last line #cmd("cmsateof()")
+answers 1 while #cmd("feof()") is still 0: no read has met the end. The
+#cmd("ftell()") after the move fails with #cmd("ESPIPE"), and after
+#cmd("fseek(fp, 0L, SEEK_SET)") the position is 0 again. The stream of
+#cmd("r+") appended #cmd("rabbit") with #cmd("cmsappend()") and replaced
+#cmd("dog") by #cmd("DOG") at the same length. The listing at the end has
+the record length 7 and 6 records.
 
 == The Terminal <pg-cms-terminal>
 
@@ -910,8 +1153,8 @@ and #cmd("getenvi()") are not in the library for CMS.
 == What Is Not in 3.0.0 <pg-cms-missing>
 
 #idx("CMS", "limits")
-@pg-cms-missing-tab lists what a program cannot do on CMS in this release, and
-what it sees when it tries.
+@pg-cms-missing-tab lists what a program cannot do on CMS, and what it sees when
+it tries.
 
 #tab(caption: [What the library for CMS does not have])[
   #table(columns: (1.9in, 1fr),
@@ -921,8 +1164,6 @@ what it sees when it tries.
     [the program stack as a facility of the program (putting a line on it,
       asking how many there are)], [Not provided. #cmd("stdin") reads the lines
       that are on it, as @pg-cms-terminal describes.],
-    [update modes, #cmd("tmpfile()"), record I/O], [#cmd("EINVAL") or
-      #cmd("NULL"), see @pg-cms-files.],
     [#cmd("GLOBALV") and an environment file], [Not provided. The environment
       starts empty (@pg-cms-env).],
     [the services of MVS: dynamic allocation, VSAM, SMF, the console of MVS,

@@ -58,14 +58,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   "Programs for CMS" of the *LIBC/370 Programmer's Guide* (ML01-0003) describes
   the target for a programmer (#795), and `internals/design-2.0.md` records
   what the target did for phase 4 of the 2.0 plan (#607). **Not in 3.0.0:**
-  `PRINTER`, `PUNCH` and `READER` as streams, the program stack as a facility of
-  the program, `GLOBALV` and an environment file, the `+` modes of `fopen()`
-  and `tmpfile()`, `sleep()`, `usleep()`, the socket layer and the services of
-  MVS (their headers are not installed), recovery from an abend, and a library
-  the CMS command `LOAD` can search (`libc.a` is an archive of `ar370`, linked
-  on the workstation). The
-  MVS `libc.a` is the same member for member (`@@ver.o` excepted) in every
-  change of the target.
+  `PRINTER`, `PUNCH` and `READER` as streams, `GLOBALV` and an environment
+  file, `sleep()`, `usleep()`, the socket layer and the services of MVS (their
+  headers are not installed), and recovery from an abend. The MVS `libc.a` is
+  the same member for member (`@@ver.o` excepted) in every change of the
+  target.
 - **CMS: the program stack, a terminal read past it, and the library as a
   TXTLIB (#796).** `<cms/console.h>`, the first header of `include/cms/`
   (installed for CMS only): `console_stack()` puts a line on the program
@@ -140,7 +137,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   output in lines of at most 130 characters (a longer line is several), input
   from the program stack and then the keyboard, in the case it was typed.
   `internals/cms-stdio.md` has the measurements and the rules. Not in 3.0.0:
-  the `+` modes, `,record`, `tmpfile()`, the unit record devices.
+  the unit record devices.
 
 - **CMS: time zone, `system()` and the environment (#793).** The last part of
   the CMS layer; with it the cms archive has nothing left that a program cannot
@@ -241,6 +238,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   finds the macros in the copy `<sysroot>/maclib370/macros` that maclib370
   2.x keeps until its 3.0.0. `libc.a` is the same member for member; the
   library, its headers and the macros it installs are unchanged.
+- **The books describe the update modes, `,record`, `tmpfile()` and
+  `<cms/stdio.h>` (#818).** Programmer's Guide, chapter 14: the modes table of
+  the section "Files", the sections "Writing Over a Record", "Records Instead of
+  Lines" and "The Records of a File", each with a program that ran on a VM/370
+  Community Edition guest, and the table of what CMS does not provide, which
+  loses the row for these. Library Reference: a chapter for the seven functions of
+  `<cms/stdio.h>` and "On CMS" notes in `fopen()`, `tmpfile()`, `tmpnam()`,
+  `fseek()` and `ftell()`.
 
 ## [2.29.2] - 2026-11-08
 
