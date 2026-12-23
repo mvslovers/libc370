@@ -1,4 +1,69 @@
-/* @@WSAGET.C - writable static areas, per process, kept in the CLIBGRT.
-** The code is the MVS one: it needs the GRT, calloc() and lock(), and nothing
-** of MVS itself. */
-#include "src/mvs/wsa/@@wsaget.c"
+/* @@WSAGET.C - the CMS build of the MVS one (src/mvs/wsa/@@wsaget.c).
+**
+** The two error paths report with wtof(), and wtof() links the printf engine
+** (vwtof, vsnprint, examin, dblcvt and the 64-bit helpers, some 17 KB) into
+** every program that calls signal(): the signal handler table is kept here.
+** On CMS the same texts go out through wto() and wtofmt(); malloc() links
+** those already.
+*/
+#define CLIB_C
+#include <stdio.h>
+#include <stdlib.h>
+#include "mvs/crt.h"
+#include "mvs/wto.h"
+#include "stddef.h"
+#include "ibm/mvs/ihacde.h"
+#include "ext/array.h"
+#include "mvs/lock.h"
+#include "src/internal/wtofmt.h"
+
+void *
+__wsaget(void *key, unsigned len)
+{
+    CLIBGRT     *grt    = __grtget();
+    CLIBWSA     *wsa    = 0;
+    unsigned    size    = sizeof(CLIBWSA) + len;
+    unsigned    count;
+
+    if (!grt) return NULL;      /* no GRT: no writable statics (#85) */
+
+    lock(&grt->grtwsa,0);
+    count = arraycount(&grt->grtwsa);
+    while(count > 0) {
+        count--;
+        wsa = grt->grtwsa[count];
+        if (!wsa) continue;
+        if (wsa->wsakey == key && wsa->wsasize == size) break;
+        wsa = 0;
+    }
+
+    if (!wsa) {
+        wsa = calloc(1, size);
+        if (wsa) {
+            memcpy(wsa->wsaeye, CLIBWSA_EYE, sizeof(wsa->wsaeye));   /* 8, no NUL (#413) */
+            wsa->wsakey     = key;
+            wsa->wsasize    = size;
+            if ((unsigned)key > 0x00002000 && (unsigned)key < 0xFF000000) {
+                /* key *should* be an initializer structure pointer */
+                memcpy(wsa->wsastart, key, len);
+            }
+            if (arrayadd(&grt->grtwsa, wsa)) {
+                /* failed, likely out of memory */
+                wto("__wsaget() error adding new writable static area");
+                free(wsa);
+                wsa = 0;
+            }
+        }
+        else {
+            char    msg[64];
+            int     i = 0;
+
+            wtofmt_str(msg, &i, sizeof(msg), "__wsaget() out of memory for requested size ");
+            wtofmt_dec(msg, &i, sizeof(msg), size);
+            wto(msg);
+        }
+    }
+    unlock(&grt->grtwsa,0);
+
+    return (void*)(wsa ? wsa->wsastart : 0);
+}
