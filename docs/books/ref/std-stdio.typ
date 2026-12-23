@@ -952,12 +952,20 @@ and open its streams with #cmd("fopen(\"DD:INPUT\", \"r\")") and
 On CMS #cmd("fopen()") opens a CMS file. The name is
 #cmd("\"fn ft [fm [F|V [lrecl]]]\""): a file name, a file type, optionally a
 file mode, and for a new file its record format and record length\; the
-terminal is #cmd("\"CONSOLE\""). There are no data sets, DDs or members. The
-modes are #cmd("\"r\""), #cmd("\"w\"") and #cmd("\"a\""), with #cmd("b")\;
-the modes with a #cmd("+") and the option #cmd("record") fail with
-#cmd("EINVAL"). The failures set #cmd("errno") (#cmd("ENOENT"),
-#cmd("EINVAL"), #cmd("ENAMETOOLONG"), #cmd("ENODEV"), #cmd("EROFS") and
-others), which they do not on MVS. See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "Files".
+terminal is #cmd("\"CONSOLE\""). There are no data sets, DDs or members. A file
+takes the modes #cmd("\"r\""), #cmd("\"w\"") and #cmd("\"a\""), with #cmd("b")
+and with a #cmd("+"), and the option #cmd("record")\; the terminal takes
+#cmd("\"r\""), #cmd("\"w\"") and #cmd("\"a\"") only, and the others fail with
+#cmd("EINVAL"). The modes with a #cmd("+") and the option #cmd("record") are
+there from version 3.1.0\; in 3.0.0 they fail with #cmd("EINVAL"). A write
+over a record of a file opened #cmd("\"r+\"") or #cmd("\"w+\"") takes, on an
+#cmd("F") file, a line up to the record length and, on a #cmd("V") file, a line of
+the length of the record\; any other line fails with #cmd("EOPNOTSUPP").
+#cmd("\"a+\"") needs a file that exists (libc370\#830). The failures set #cmd("errno")
+(#cmd("ENOENT"), #cmd("EINVAL"), #cmd("ENAMETOOLONG"), #cmd("ENODEV"),
+#cmd("EROFS") and others), which they do not on MVS. The records of a file
+behind a stream are the subject of the chapter
+"\<cms/stdio.h\> — Records of CMS Files" of this book. See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "Files".
 
 === Related
 
@@ -1332,6 +1340,15 @@ failure.
   (@std-stdio-position).
 - On a record stream the position is a record number.
 
+=== On CMS
+
+On CMS a stream opened with a #cmd("+") moves as on MVS. After
+#cmd("cmssetrec()") or #cmd("cmsappend()") of @cms-stdio the byte position of the
+stream is not known\; #cmd("fseek()") with #cmd("SEEK_SET") or #cmd("SEEK_END")
+goes back to the first record and counts from there, and with #cmd("SEEK_CUR")
+it moves from where the stream is, backwards only within the line in the buffer
+(#cmd("ESPIPE") beyond it). See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "The Records of a File".
+
 === Related
 
 @std-stdio-ftell, @std-stdio-position.
@@ -1365,6 +1382,14 @@ in #var("pos").
   position that #cmd("ftell()") reports.
 - On a stream opened #cmd("\"a+\""), the position is the size of the data
   set, which #cmd("fopen()") counts by reading it.
+
+=== On CMS
+
+On CMS #cmd("ftell()") returns -1 with #cmd("errno") set to #cmd("ESPIPE") on a
+stream that #cmd("cmssetrec()") or #cmd("cmsappend()") of @cms-stdio has put at a
+record, until a #cmd("fseek()") from the start counts the position again. On a
+stream opened with the option #cmd("record") it is the number of records, and it
+answers. See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "The Records of a File".
 
 === Related
 
@@ -1631,9 +1656,12 @@ written.
 
 === On CMS
 
-On CMS #cmd("tmpfile()") returns #cmd("NULL") with #cmd("errno") set to
-#cmd("EINVAL"): it opens the file with #cmd("\"wb+\""), and CMS does not have
-the modes with a #cmd("+"). See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "Files".
+On CMS #cmd("tmpfile()") makes a file of the form #cmd("TMPnnnn TMP") on the
+disk A, with the name that #cmd("tmpnam()") gives, and opens it with
+#cmd("\"wb+\""). #cmd("fclose()") erases the file\; a file that nothing was
+written to does not exist and needs no erasing. CMS has no temporary file that
+goes away by itself. The function is there from version 3.1.0\; in 3.0.0 it
+returns #cmd("NULL") with #cmd("errno") set to #cmd("EINVAL"). See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "Files".
 
 === Related
 
@@ -1675,7 +1703,7 @@ On CMS #cmd("tmpnam()") makes a name of the form #cmd("TMPnnnn TMP"), a file
 name and a file type, that no file on any disk has. The name is 11 characters
 long, and #var("s") must have room for 12 with the null character. CMS has no
 temporary files that the system removes: the program that makes a file under
-the name removes it. See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "Removing, Renaming and Temporary Names".
+the name with #cmd("fopen()") removes it\; #cmd("tmpfile()") removes its own. See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, section "Removing, Renaming and Temporary Names".
 
 === Related
 

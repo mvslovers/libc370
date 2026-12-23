@@ -1,0 +1,15 @@
+> trecio
+3 bytes: 1
+10 bytes: 1
+12 bytes: 0, refused
+fwrite: Invalid argument
+text record: 3 bytes, ftell 1
+text record: 10 bytes, ftell 2
+binary record: 10 bytes
+binary record: 10 bytes
+after fseek(1): 10 bytes, starts with 0
+Ready;
+> listfile recio data a ( label
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+RECIO    DATA     A1  F    10      2      1  12/23/26    9:38  MNT191
+Ready;

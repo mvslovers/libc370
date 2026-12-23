@@ -58,7 +58,7 @@ says so briefly and concentrates on what is particular to MVS.
 
 The chapters follow the headers. The standard and POSIX headers come first,
 in alphabetical order, then sockets, then the MVS extensions grouped by
-subject, then the remaining extensions. Appendix A lists the mappings of MVS
+subject, then the remaining extensions and the header that is for CMS only. Appendix A lists the mappings of MVS
 control blocks that the library provides as C structures.
 
 == How to Read a Function Entry
@@ -126,6 +126,7 @@ A part that has nothing to say is left out.
 #part("mvs-security.html", include "ref/mvs-security.typ")
 #part("mvs-subsys.html", include "ref/mvs-subsys.typ")
 #part("ext.html", include "ref/ext.typ")
+#part("cms-stdio.html", include "ref/cms-stdio.typ")
 #part("s370.html", include "ref/s370.typ")
 
 #show: appendices

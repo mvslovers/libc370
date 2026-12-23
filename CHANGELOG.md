@@ -133,6 +133,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   finds the macros in the copy `<sysroot>/maclib370/macros` that maclib370
   2.x keeps until its 3.0.0. `libc.a` is the same member for member; the
   library, its headers and the macros it installs are unchanged.
+- **The books describe the update modes, `,record`, `tmpfile()` and
+  `<cms/stdio.h>` (#818).** Programmer's Guide, chapter 14: the modes table of
+  the section "Files", the sections "Writing Over a Record", "Records Instead of
+  Lines" and "The Records of a File", each with a program that ran on a VM/370
+  Community Edition guest, and the table of what CMS does not provide, which
+  loses the row for these. Library Reference: a chapter for the seven functions of
+  `<cms/stdio.h>` and "On CMS" notes in `fopen()`, `tmpfile()`, `tmpnam()`,
+  `fseek()` and `ftell()`. `fopen()` with `"a+"` of a file that does not exist
+  fails with `EIO` (#830); the Guide says so until that is fixed.
 
 ## [2.29.2] - 2026-11-08
 
