@@ -324,6 +324,25 @@ and nothing else of the 16 bytes changes.
   behaviour: `IPK`, `SPKA 0`, the store, `SPKA` back. The code here is written
   anew; GCCLIB turns every interruption on afterwards, this restores the mask
   it found.
+EXECCOMM (`<cms/rexxvar.h>`, #845). The REXX interpreter of the guest answers call type
+X'02' and decides which function codes work. Measured with `test/cms/rexxvar.c`:
+
+- CMS bREXX 1.0.1, the interpreter of VM/370 Community Edition 1.2: fetch (`F`) and
+  set (`S`) only. Drop, the N function, private information and the symbolic forms
+  come back with 0x80 (`CMS_SHV_BADF`) and no effect; the functions report -4
+  (`EOPNOTSUPP`). A fetch of a name that is not set gives 0x08 and copies nothing.
+- bREXX 1.3.0 (two builds, the same output): every code works. A set of a new variable gives `CMS_SHV_NEWV` in the block; a fetch of
+  a name that is not set gives `CMS_SHV_NEWV` and the derived name; a value longer
+  than the buffer gives `CMS_SHV_TRUNC` with the full length. `P PARM` with no
+  argument strings gives 0x10 on both releases.
+- The return bits of a block (NEWV, LVAR, TRUNC) are in its `shvret`. R15 carries the
+  errors: 0x08 and 0x10 as the interpreter leaves them (a `P PARM` with no argument
+  strings gives 0x10), and -1 to -4 from the call.
+- Symbolic codes (`s`, `f`, `d`) act on a name with its tail substituted (`STEM.I`
+  with `I = 2` is `STEM.2`); a simple symbol is not substituted. bREXX 1.3.0 has only
+  this path, so the direct forms act the same.
+- The minimum for the whole interface is bREXX 1.3.0; an older interpreter's codes are
+  reported as -4, not ignored.
 
 ## The MVS archive does not change
 

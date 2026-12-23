@@ -63,6 +63,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   is its EXIT or RETURN expression: a function call gives it, a subroutine call
   discards it, and R15 is the interpreter's return code (0 when the EXEC ran).
   The measurements are in `internals/cms-target.md`.
+- **CMS: the variables of the calling REXX EXEC, through EXECCOMM (#845).**
+  `<cms/rexxvar.h>` with the request block of the CMS layout, the function codes and
+  the return bits. `cms_rexxvars()` takes a chain of blocks and every code (fetch,
+  set, drop, the N walk, private information and the symbolic forms);
+  `cms_rexxget()`, `cms_rexxset()` and `cms_rexxdrop()` take one variable and give
+  its return bits. R15 carries -1, -2 and -3 (not called from an EXEC, `ENOENT`)
+  with `errno`; -4 (`EOPNOTSUPP`) means the interpreter does not answer the code.
+  The minimum is bREXX 1.3.0; the interpreter of VM/370 Community Edition 1.2
+  (bREXX 1.0.1) answers fetch and set only. The details are in
+  `internals/cms-target.md`.
 - **CMS stdio: the update modes `r+`, `w+` and `a+`, the `,record` option and
   `tmpfile()` (#804).** A stream opened with a `+` reads and writes the same
   CMS file. CMS has a file active for reading or for writing until `FINIS`,

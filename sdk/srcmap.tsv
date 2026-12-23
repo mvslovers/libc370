@@ -895,3 +895,4 @@ src/cms/nucon/@@nucinf.asm	src/cms/nucon/@@nucinf.asm	new in 3.1.0 (#846): __nuc
 src/cms/nucon/@@nucst.asm	src/cms/nucon/@@nucst.asm	new in 3.1.0 (#846): __nucst(), a word stored into NUCON in a key-0 window with the mask disabled, key and mask put back as found
 src/cms/nucon/@@nucbm.asm	src/cms/nucon/@@nucbm.asm	new in 3.1.0 (#846): __nucbm(), a byte of NUCON changed (AND, OR) in the same window
 src/cms/nucon/cmsnucon.c	src/cms/nucon/cmsnucon.c	new in 3.1.0 (#846): cms_flag(), cms_flagset(), cms_nucon_get(), cms_nucon_set() of <cms/nucon.h>
+src/cms/call/cmsrexxvar.c	src/cms/call/cmsrexxvar.c	new in 3.1.0 (#845): cms_rexxvars(), cms_rexxget(), cms_rexxset(), cms_rexxdrop() of <cms/rexxvar.h>
