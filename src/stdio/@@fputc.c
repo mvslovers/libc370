@@ -3,6 +3,14 @@
 #include <stdio.h>
 #include <errno.h>
 
+#ifdef __CMS__
+/* weak (#858): only a '+' stream gets to the update-mode code, and fopen()
+   and freopen() hold the strong reference (__fpupk), so a program that
+   opens no file of its own links none of it */
+extern int __fpswt(FILE *fp, int out) __attribute__((weak));
+extern int __fpupc(FILE *fp, int c) __attribute__((weak));
+#endif
+
 int
 __fputc(int c, FILE *fp)
 {

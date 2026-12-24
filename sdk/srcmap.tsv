@@ -898,3 +898,4 @@ src/cms/nucon/@@nucst.asm	src/cms/nucon/@@nucst.asm	new in 3.1.0 (#846): __nucst
 src/cms/nucon/@@nucbm.asm	src/cms/nucon/@@nucbm.asm	new in 3.1.0 (#846): __nucbm(), a byte of NUCON changed (AND, OR) in the same window
 src/cms/nucon/cmsnucon.c	src/cms/nucon/cmsnucon.c	new in 3.1.0 (#846): cms_flag(), cms_flagset(), cms_nucon_get(), cms_nucon_set() of <cms/nucon.h>
 src/cms/call/cmsrexxvar.c	src/cms/call/cmsrexxvar.c	new in 3.1.0 (#845): cms_rexxvars(), cms_rexxget(), cms_rexxset(), cms_rexxdrop() of <cms/rexxvar.h>
+src/cms/stdio/@@fpupk.c	src/cms/stdio/@@fpupk.c	new in 3.1.0 (#858): __fpupk, the strong reference to the update-mode code of a "+" stream, read by fopen() and freopen()

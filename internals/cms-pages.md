@@ -27,7 +27,8 @@ pulled it is the first earlier unit with an external reference to its entry.
 
 These hello-world numbers are from the first measurement; `next` at the time
 of #852 gives a module of 29 784 bytes, 8 pages, before and after the signal
-cut.
+cut. The heap of `malloc()` (#853) made it 32 272 bytes, and #858 takes it to
+26 368 bytes, 7 pages (below).
 
 The file layer is what `puts()` brings in: `puts` reaches `@@GTOUT`, which
 opens `stdout` through `@@STDLZ` and `@@FPOPN`, and with it `@@CMSID`,
@@ -85,6 +86,27 @@ Largest `libc.a` members of the interpreter and what pulls them:
 
 The MVS `libc.a` is unchanged (`sdk/libcmp.py`).
 
+## Three small pulls (#858)
+
+Three cuts that are each under a page, together one page of hello world: `malloc()` types its
+out-of-memory line with the terminal writer (`__wrterm()`) instead of `wto()` and the `wtofmt()`
+helpers; `@@CMSID` adds up the digits of the record length instead of calling `strtol()`; and
+`__fputc()` and `__fpopn()` reach the update-mode code (`__fpswt()`, `__fpupc()` and the readers
+behind them) through weak references, which `fopen()` and `freopen()` make strong through the
+table in `src/cms/stdio/@@fpupk.c`. `-Wl,-v` shows it: `hello` has no `autocall` for `@@FPUPK`,
+`@@FPSWT` or `@@FPUPC`; a program that calls `fopen(f, "r+")` or `freopen()` pulls all three.
+
+| Program (guest, `RESLIB LIST`) | `next` before #858 | with #858 |
+|---|---|---|
+| `hello` | 8 pages (module 32 272 bytes) | 7 pages (module 26 368 bytes) |
+| `printf("%s: %d args, %05d, %x\n", ...)` | 13 pages (module 50 160 bytes) | 12 pages (module 45 472 bytes) |
+| `signal()` only (`test/cms/signals.c`) | 3 pages (module 11 928 bytes) | 3 pages (module 12 088 bytes) |
+
+Of the 5 904 bytes of hello world, `malloc()` and `@@CMSID` are 2 200 and the update-mode code
+3 704. `signals` grows by 160 bytes: `wto()` and the `wtofmt()` helpers were linked by `malloc()`
+and now come with `__wsaget()` alone. The module lengths are `module length` of the `-Wl,-v`
+log; `hello` is `test/cms/hello.c`, the `printf` program is not in `test/cms/`.
+
 ## What is left, and why
 
 - The printf engine is linked by every program that formats a number, and
@@ -93,6 +115,6 @@ The MVS `libc.a` is unchanged (`sdk/libcmp.py`).
   a medium change (the formatter is shared with MVS).
 - The file layer comes with the first `stdout` write (about 20 KB in hello
   world). Making `stdout` lighter is a design question, not a cut.
-- Each of these is under a page on its own: the `wto` chain of `malloc()`'s
-  out-of-memory report (about 1.4 KB), `strtol` in `@@cmsid` (1 KB), the
-  update-mode reader that `@@FPUPC` pulls (1.6 KB).
+- Hello world is 7 pages (26 368 bytes); 6 pages would take about 1 800 bytes
+  more. The members left in it are the file layer, `fclose()`, `calloc()` and
+  `free()`, the string functions the file layer calls and the start-up code.
