@@ -13,7 +13,6 @@
 */
 #include <ctype.h>
 #include <errno.h>
-#include <stdlib.h>
 #include <string.h>
 #include "src/cms/stdio/cmsio.h"
 
@@ -54,8 +53,7 @@ __cmsid(const char *name, CMSID *id)
     const char  *w;
     size_t      len;
     size_t      i;
-    char        *end;
-    long        n;
+    long        n = 0;
 
     memset(id, 0, sizeof(*id));
     if (!name) return EINVAL;
@@ -113,7 +111,11 @@ __cmsid(const char *name, CMSID *id)
     for (i = 0; i < len; i++) {
         if (!isdigit((unsigned char)w[i])) return EINVAL;
     }
-    n = strtol(w, &end, 10);
+    /* five digits at most, all checked: no strtol() (#858), which brings
+       a kilobyte of the conversion code into every program with a stream */
+    for (i = 0; i < len; i++) {
+        n = n * 10 + (w[i] - '0');
+    }
     if (n < 1 || n > CMS_MAXREC) return EINVAL;
     id->lrecl = (unsigned)n;
 

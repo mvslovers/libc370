@@ -23,6 +23,12 @@
 extern int  __fpmode(FILE *fp, const char *mode);
 extern int  __fpopen(FILE *fp);
 
+/* weak (#858): only a '+' stream gets to the update-mode code, and fopen()
+   and freopen() hold the strong reference (__fpupk), so a program that
+   opens no file of its own links none of it */
+extern int __fpswt(FILE *fp, int out) __attribute__((weak));
+extern int __fpupc(FILE *fp, int c) __attribute__((weak));
+
 /* the name as __fpopen() and a reopen read it: the words, upper case */
 static void
 canon(char *out, const CMSID *id)

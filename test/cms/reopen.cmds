@@ -1,0 +1,3 @@
+# reopen: freopen() with "r+" on a V file of the A disk
+treopen
+listfile reopn data a ( label
