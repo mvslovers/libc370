@@ -57,6 +57,14 @@
 #
 # MVS libc.a unchanged (a step of build)  a PR into next must leave the MVS
 #   archive the same, member for member (sdk/libcmp.py, @@ver.o excepted).
+#   A PR that changes it on purpose (a fix meant for both targets) carries
+#   the label mvs-change (#888).  The gate step then does not run; libcmp
+#   runs on as information only (continue-on-error), the Report shows its
+#   log, and the build, the warning count and the header check run as for
+#   any other PR.  The label means: the reviewer has compared the members
+#   libcmp names with what the PR means to change, and the CHANGELOG entry
+#   says so.  The workflow runs again when a label is added or removed
+#   (types below), because a re-run of an old run keeps the old payload.
 #
 # cms (Linux)  builds the cms target with cc370 from its next branch: -mcms and
 #   cc370's CMS macros exist there and in no release.  Until cc370 2.0.0 is
@@ -70,6 +78,7 @@ on:
   push:
     branches: [main, "2.0", next]
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_call:
     inputs:
       cc370_ref:
@@ -180,7 +189,19 @@ jobs:
       # first, so that the build below, the one that is kept and packaged, is
       # made with the real assembly date and time and not libcmp's fixed ones
       - name: MVS libc.a unchanged (PRs into next)
-        if: github.event_name == 'pull_request' && github.base_ref == 'next'
+        if: >-
+          github.event_name == 'pull_request' && github.base_ref == 'next'
+          && !contains(github.event.pull_request.labels.*.name, 'mvs-change')
+        run: |
+          set -o pipefail
+          python3 sdk/libcmp.py ${{ github.event.pull_request.base.sha }} 2>&1 | tee libcmp.log
+
+      # label mvs-change (#888): the same comparison, shown and not enforced
+      - name: MVS libc.a against the base (label mvs-change, information)
+        if: >-
+          github.event_name == 'pull_request' && github.base_ref == 'next'
+          && contains(github.event.pull_request.labels.*.name, 'mvs-change')
+        continue-on-error: true
         run: |
           set -o pipefail
           python3 sdk/libcmp.py ${{ github.event.pull_request.base.sha }} 2>&1 | tee libcmp.log

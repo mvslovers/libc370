@@ -405,6 +405,16 @@ listing. as370 stamps the assembly date and time into some members; both builds
 run with `ASMDATE` and `ASMTIME` fixed, so that two builds of one tree are one
 archive. CI runs it on every PR into `next`.
 
+A PR that changes the MVS archive on purpose, a fix meant for both targets,
+carries the label `mvs-change`. CI then does not fail on a differing member:
+`libcmp.py` runs as information (`continue-on-error`) and the job summary shows
+its log under "MVS libc.a against the base", while the build, its warning count
+and the header check run as for any PR. The label is not a waiver: the reviewer
+compares the members `libcmp.py` names with the PR's diff, and the CHANGELOG
+entry says that the MVS archive changes and which members. Adding or removing
+the label starts a new run (a re-run of an old run keeps its old payload, with
+the old labels). A PR without the label is held to the rule above.
+
 ## CI
 
 The `cms` job builds cc370 from its `next` branch (`-mcms` and its CMS macros
