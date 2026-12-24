@@ -130,8 +130,8 @@ def use_anchor(name):
     if name == "resident" and TARGET != "cms":
         sys.exit("--anchor resident is for --target cms")
     ANCHOR = name
-    if name == "resident":
-        BUILD = f"{ROOT}/build/cms-resident"
+    if TARGET == "cms":
+        BUILD = f"{ROOT}/build/cms-resident" if name == "resident" else f"{ROOT}/build/cms"
 
 
 def target_flags():
@@ -833,6 +833,23 @@ def cmd_clean():
     return 0
 
 
+def run_build_install(cmd, anchor_given=False):
+    """build, install or all.  The cms target is two builds, the static one and the
+    resident one (#908, #909), unless one of them is asked for; `all` builds both
+    and then installs the static one, which is what -lc and LIBC TXTLIB are (#916)."""
+    rc = 0
+    if cmd in ("build", "all"):
+        rc = cmd_build()
+        if rc == 0 and TARGET == "cms" and not anchor_given:
+            use_anchor("resident")
+            rc = cmd_build()
+            if rc == 0:
+                use_anchor("static")
+    if rc == 0 and cmd in ("install", "all"):
+        rc = cmd_install()
+    return rc
+
+
 if __name__ == "__main__":
     argv = sys.argv[1:]
     if "--target" in argv:                  # --target NAME, or --target=NAME
@@ -855,7 +872,6 @@ if __name__ == "__main__":
         use_anchor(a.split("=", 1)[1])
         argv.remove(a)
     cmd = argv[0] if argv else "all"
-    rc = 0
     if cmd == "clean":
         sys.exit(cmd_clean())
     if cmd == "stage":
@@ -873,13 +889,4 @@ if __name__ == "__main__":
             sys.exit("usage: python3 sdk/mklibc.py reslib NAME [--version X.Y.Z] "
                      "--target cms --anchor resident (NAME: letters, digits, - and _)")
         sys.exit(cmd_reslib(os.path.join(BUILD, "copies", argv[1]), ver))
-    if cmd in ("build", "all"):
-        rc = cmd_build()
-        # the cms target is two builds, the static one and the resident one (#908, #909),
-        # unless one of them is asked for
-        if rc == 0 and TARGET == "cms" and not anchor_given:
-            use_anchor("resident")
-            rc = cmd_build()
-    if rc == 0 and cmd in ("install", "all"):
-        rc = cmd_install()
-    sys.exit(rc)
+    sys.exit(run_build_install(cmd, anchor_given))

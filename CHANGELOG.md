@@ -510,6 +510,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `fseek()` and `ftell()`.
 
 ### Fixed
+- **CMS: `make install-cms` installs the static build as `libc.a` and
+  `libc.txtlib` (#916).** `all --target cms` builds the library twice, the static
+  one and the resident one, and installed afterwards from the directory it had
+  built last: the sysroot got the resident `libc.a` and `libc.txtlib`
+  (anchor in `NUSERFWD`, 5733 records) where `-lc` and `LIBC TXTLIB` want the
+  static ones (anchor in `@@CRTANC`, 5740 records), and the installed `libc.a` no
+  longer equalled the one of the release package. `all` now switches back to the
+  static build before it installs; the resident files (`libc370.text`,
+  `libcres.txtlib`, `libcres.a`) come from the resident build as before.
+  `build` followed by `install`, in two processes, was right already. The host
+  test `tstinstallcms` runs `all` and compares the installed files with the
+  static build. The MVS `libc.a` is not touched.
 - **`signal()`, `raise()` and `__sigdfl()` no longer store through a NULL
   handler table (#892, #872).** The table is a writable static area that
   `__wsaget()` takes from the heap on the first call; with the free storage run
