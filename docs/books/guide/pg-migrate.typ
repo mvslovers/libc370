@@ -639,6 +639,22 @@ What later 2.x releases ask of a program or a build:
       #cmd("NULL"). A caller that relies on getting the address space's own
       ACEE back from #cmd("racf_login()") cannot\; use
       #cmd("racf_get_acee()") for that.],
+    [2.30.0], [#cmd("wtof()"), #cmd("vwtof()"), #cmd("wtorf()"),
+      #cmd("vwtorf()") and #cmd("wtodumpf()") format with a formatter of
+      their own, not #cmd("vsnprintf()"): a program that calls them no
+      longer links the floating-point conversion and the 64-bit helpers (a
+      program that only calls #cmd("wtof()") with an integer and a string is
+      13.6 KB smaller). It does #cmd("%d %i %u %x %X %o %p %c %s %%") with
+      the flags #cmd("- 0 + #") and space, a width and a precision, and the
+      modifiers #cmd("h hh l z t"). A conversion it does not do
+      (#cmd("%e %f %g %a"), #cmd("%lld %llu %jd"), #cmd("%n")) is written as
+      it stands in the format (#cmd("%8.3f") stays #cmd("%8.3f")), its
+      argument is taken, and nothing is stored for #cmd("%n"). Up to 2.29.2
+      they were converted like #cmd("printf()").],
+      [Nothing for a message with the conversions above. A message that
+      prints a floating-point or a 64-bit value: format it with
+      #cmd("sprintf()") into a buffer and write the buffer with #cmd("%s")
+      (the program then links the printf engine itself, as before).],
     [3.0.0], [The build and the packages need maclib370 2.0.0 or later,
       below 3, where they needed 1.x. maclib370 2.x keeps each system in a
       directory of its own: the MVS system macros are in

@@ -416,14 +416,66 @@ authorization.
 === Writing a Message
 
 #idx("wtof")
-#cmd("wtof()") formats a message as #cmd("printf()") does and writes it with
-WTO. Begin each message with a message identifier of your own, so that the
+#cmd("wtof()") formats a message under the control of a format string, as
+#cmd("printf()") does for the conversions below, and writes it with WTO.
+Begin each message with a message identifier of your own, so that the
 operator, and any program that watches the console, can tell your messages
 apart:
 
 ```
 wtof("DEMO001I %u RECORDS COPIED FROM %s", count, dsn);
 ```
+
+#idx("wtof", "conversions")
+From release 2.30.0 on, #cmd("wtof()"), #cmd("vwtof()"), #cmd("wtorf()"),
+#cmd("vwtorf()") and #cmd("wtodumpf()") format with a formatter of their
+own, not with #cmd("vsnprintf()"). A program that writes a console message
+then does not link the printf engine and its floating-point conversion,
+which is about 14 KB. The formatter does these conversions, with the text
+and the length #cmd("vsnprintf()") gives:
+
+- #cmd("%d %i %u %x %X %o %p %c %s %%"). #cmd("%p") is always eight
+  upper-case hexadecimal digits.
+- The flags #cmd("-"), #cmd("0"), #cmd("+"), space and #cmd("#"), a width
+  and a precision, each also as #cmd("*") taken from the argument list.
+- The length modifiers #cmd("h"), #cmd("hh"), #cmd("l"), #cmd("z") and
+  #cmd("t"). A value of 32 bits is the widest.
+
+One difference from #cmd("vsnprintf()"): #cmd("+") and the blank flag have
+no effect on an unsigned conversion, as in C.
+
+A conversion the formatter does not do is not dropped. It is written as it
+stands in the format, so that the omission shows, and its argument is
+taken, so that the conversions after it still read theirs:
+
+#tab(caption: [Conversions #cmd("wtof()") does not do])[
+  #table(columns: (2.4in, 1.4in, 1fr),
+    table.header([*Conversion*], [*Argument taken*], [*Written*]),
+    [#cmd("%e %E %f %F %g %G %a %A")], [a double],
+      [the conversion as written: #cmd("%8.3f") stays #cmd("%8.3f")],
+    [#cmd("%ll...") and #cmd("%j...") (64 bit)], [two words],
+      [the conversion as written: #cmd("%lld") stays #cmd("%lld")],
+    [#cmd("%n")], [a pointer], [#cmd("%n")\; nothing is stored],
+    [any other letter, such as #cmd("%y")], [nothing],
+      [the conversion as written],
+  )
+] <pg-services-wtof-tab>
+
+A message that must show a floating-point or a 64-bit value formats it into
+a buffer with #cmd("sprintf()") and passes the buffer as #cmd("%s"):
+
+```
+char num[32];
+
+sprintf(num, "%.2f", ratio);
+wtof("DEMO002I RATIO IS %s", num);
+```
+
+The program then links the printf engine itself, as #cmd("wtof()") did
+before 2.30.0 (@pg-migrate).
+
+A formatted text is cut at 4095 characters\; the title of
+#cmd("wtodumpf()") is cut at 79.
 
 One message holds at most 124 characters\; #cmd("wtof()") splits a longer
 text, and writes one message for each line of a text that contains
