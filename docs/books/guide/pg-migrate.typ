@@ -638,6 +638,17 @@ What later 2.x releases ask of a program or a build:
       [Nothing for a caller that tests the return value against
       #cmd("NULL"). A caller that relies on getting the address space's own
       ACEE back from #cmd("racf_login()") cannot\; use
-      #cmd("racf_get_acee()") for that.]
+      #cmd("racf_get_acee()") for that.],
+    [2.30.0], [Needs CC/370 1.6.5 or later (was 1.6.0). Every public
+      header stops with #cmd("#error") under an older compiler. The
+      published #cmd("libc.a") is compiled with the minimum. Up to 2.29.2
+      that was CC/370 1.6.0, while a release run of a product that builds
+      the library from its sources used 1.6.5, and the two archives
+      differed in 57 of their 778 members. The differences are the code
+      generation fixes of CC/370 1.6.1 to 1.6.5\; no LIBC/370 function was
+      compiled wrongly. From 2.30.0 both are compiled with 1.6.5 and are
+      the same archive.], [Update CC/370 to 1.6.5. A load module built
+      with the 2.30.0 sysroot differs from one built with the 2.29
+      sysroot in the library's members, as after any LIBC/370 update.]
   )
 ] <pg-migrate-since-tab>
