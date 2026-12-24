@@ -1,0 +1,89 @@
+> tanchor
+field is the anchor: yes
+__crtget() is the anchor: yes
+__crtnew() leaves the field: yes
+__crtset() moves the field: yes
+__crtget() follows: yes
+a third one: yes
+and back to the second: yes
+and back to the first: yes
+__crtfree() leaves the first: yes
+100 environments one after the other: yes
+stdio works
+Ready;
+> tanchor look
+field before this program: clear
+field is this program's anchor: yes
+stdio works
+Ready;
+> query search
+MNT191  191  A    R/W
+CMSDSK  190  S    R/O
+MNT19C  19C  T    R/W
+MNT29D  19D  U/S  R/O
+MNT19E  19E  Y/S  R/O
+Ready;
+> state tanchor module a
+Ready;
+> tanchor look
+field before this program: clear
+field is this program's anchor: yes
+stdio works
+Ready;
+> tanchor spin
+spin: running
+> hx
+CMS
+> begin
+Ready;
+> tanchor look
+field before this program: an anchor left behind
+field is this program's anchor: yes
+stdio works
+Ready;
+> query search
+MNT191  191  A    R/W
+CMSDSK  190  S    R/O
+MNT19C  19C  T    R/W
+MNT29D  19D  U/S  R/O
+MNT19E  19E  Y/S  R/O
+Ready;
+> tanchor look
+field before this program: an anchor left behind
+field is this program's anchor: yes
+stdio works
+Ready;
+> tanchor reset
+reset: nothing to put back at the end
+Ready;
+> tanchor look
+field before this program: clear
+field is this program's anchor: yes
+stdio works
+Ready;
+> tanchor prot
+prot: storing into the nucleus
+DMSITP141T PROTECTION EXCEPTION OCCURRED AT <addr> IN ROUTINE TANCHOR.
+CMS
+> begin
+Ready;
+> tanchor look
+field before this program: an anchor left behind
+field is this program's anchor: yes
+stdio works
+Ready;
+> state tanchor module a
+Ready;
+> tanchor look
+field before this program: an anchor left behind
+field is this program's anchor: yes
+stdio works
+Ready;
+> tanchor reset
+reset: nothing to put back at the end
+Ready;
+> tanchor look
+field before this program: clear
+field is this program's anchor: yes
+stdio works
+Ready;

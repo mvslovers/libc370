@@ -30,13 +30,21 @@
 #                 resident interpreter; without it that program is SKIPPED (printed, not a
 #                 failure), because the guest's own interpreter is bREXX 1.0.1
 #   BUILD         work directory, default build/cms-test
+#   ANCHOR_BUILD  static: a program with "!anchor resident" is run on the static build as well
+#                 (it must fail: that is what the fixture proves).  resident: every program is
+#                 run on the resident build, whose fixtures are the ones of the static build
+#   ANCHOR_LIBDIR the directory of the resident build of the library (libc.a,
+#                 libc.txtlib; sdk/mklibc.py build --target cms --anchor resident),
+#                 default build/cms-resident.  A program whose .cmds has
+#                 "!anchor resident" is linked with it and loaded against its TXTLIB
+#                 (#908); the one TXTLIB of its guest is that build's
 #
 # A .cmds may name its C source with "!source FILE.c" (the program is then NAME's module, and
 # the guest's name is the source's); without it the source is NAME.c.
 #
 # The programs are started by hand; mbt does not run this suite.
 
-PROGRAMS="hello fileio rc args console disk files malloc heap time system env update records spill reenter crtenv stack txtlib call callval nucon conwait callfn callmem rexxvar rexxvar130 dmsfrt signals sigfull guard guardn reopen"
+PROGRAMS="anchor hello fileio rc args console disk files malloc heap time system env update records spill reenter crtenv stack txtlib call callval nucon conwait callfn callmem rexxvar rexxvar130 dmsfrt signals sigfull guard guardn reopen"
 
 HERE=$(cd "$(dirname "$0")" && pwd) || exit 2
 ROOT=$(cd "$HERE/../.." && pwd) || exit 2
@@ -52,8 +60,9 @@ command -v "$CC370" >/dev/null 2>&1 || { echo "run.sh: $CC370 not found" >&2; ex
 command -v "$VM370" >/dev/null 2>&1 || [ -x "$VM370" ] || { echo "run.sh: vm370-target not found" >&2; exit 2; }
 
 [ $# -gt 0 ] && PROGRAMS="$*"
-mkdir -p "$BUILD" || exit 2
-rm -f "$BUILD/libc.txtlib" "$BUILD/cc370rt.txtlib"
+mkdir -p "$BUILD" "$BUILD/resident" || exit 2
+rm -f "$BUILD/libc.txtlib" "$BUILD/cc370rt.txtlib" "$BUILD/resident/libc.txtlib" "$BUILD/resident/cc370rt.txtlib"
+ANCHOR_LIBDIR=${ANCHOR_LIBDIR:-$ROOT/build/cms-resident}
 
 INST=
 down() {
@@ -68,14 +77,20 @@ trap down EXIT
 # the libraries a program linked on the guest (!resident, !origin, !deck) resolves against: the
 # installed libc.txtlib as it is, and the compiler's run-time archive as a TXTLIB of its
 # own (drive.py txtlib), because its members are not in libc.txtlib
+# PB is the directory of the program being run: BUILD, or BUILD/resident for a program of the
+# resident build of the anchor, whose libc.txtlib is that build's (the compiler's run-time
+# archive is the same)
 txtlibs() {
-    [ -f "$BUILD/libc.txtlib" ] && [ -f "$BUILD/cc370rt.txtlib" ] && return 0
+    [ -f "$PB/libc.txtlib" ] && [ -f "$PB/cc370rt.txtlib" ] && return 0
     libdir=${CMS_LIBDIR:-$(dirname "$(dirname "$(readlink -f "$(command -v "$CC370")")")")/cc370/cms/lib}
-    for a in libc.txtlib libcc370rt.a; do
+    ldir=$libdir
+    [ "$PB" != "$BUILD" ] && ldir=$ANCHOR_LIBDIR
+    for a in libcc370rt.a; do
         [ -f "$libdir/$a" ] || { echo "run.sh: $libdir/$a not found (install the cms target, or set CMS_LIBDIR)" >&2; return 1; }
     done
-    cp "$libdir/libc.txtlib" "$BUILD/libc.txtlib" || return 1
-    python3 -I "$HERE/drive.py" txtlib "$BUILD/cc370rt.txtlib" "$libdir/libcc370rt.a" >/dev/null || return 1
+    [ -f "$ldir/libc.txtlib" ] || { echo "run.sh: $ldir/libc.txtlib not found (install the cms target, or set CMS_LIBDIR / ANCHOR_LIBDIR)" >&2; return 1; }
+    cp "$ldir/libc.txtlib" "$PB/libc.txtlib" || return 1
+    python3 -I "$HERE/drive.py" txtlib "$PB/cc370rt.txtlib" "$libdir/libcc370rt.a" >/dev/null || return 1
 }
 
 fails=0
@@ -109,19 +124,44 @@ for p in $PROGRAMS; do
             ;;
     esac
 
+    # the build of the anchor the program runs on (#908): the static one, which is what the
+    # sysroot has, or the resident one, linked in front of it and loaded against its TXTLIB
+    PB=$BUILD
+    anchorld=
+    anchor=$(sed -n 's/^!anchor //p' "$HERE/$p.cmds" | head -n 1)
+    [ "$ANCHOR_BUILD" = static ] && anchor=
+    [ "$ANCHOR_BUILD" = resident ] && anchor=resident
+    case $anchor in
+        '') ;;
+        resident)
+            if [ ! -f "$ANCHOR_LIBDIR/libc.a" ] || [ ! -f "$ANCHOR_LIBDIR/libc.txtlib" ]; then
+                echo "FAIL $p: no resident build in $ANCHOR_LIBDIR (python3 sdk/mklibc.py build --target cms --anchor resident)"
+                fails=$((fails + 1))
+                continue
+            fi
+            PB=$BUILD/resident
+            anchorld="-L$ANCHOR_LIBDIR -lc"
+            ;;
+        *)
+            echo "FAIL $p: unknown anchor '$anchor' in $p.cmds"
+            fails=$((fails + 1))
+            continue
+            ;;
+    esac
+
     # compile and link as a user would; the guest's name for it is T<NAME>
     inc=
     [ -n "$CMS_INCLUDE" ] && inc="-nostdinc -I$CMS_INCLUDE"
-    out="$BUILD/t${src%.c}"
+    out="$PB/t${src%.c}"
     resident=; deck=; origin=
     grep -q '^!resident' "$HERE/$p.cmds" && resident=1
     grep -q '^!deck' "$HERE/$p.cmds" && deck=1
     grep -q '^!origin' "$HERE/$p.cmds" && origin=1
     if [ -n "$resident" ] || [ -n "$deck" ] || [ -n "$origin" ]; then
         # a TEXT deck, with the TXTLIBs for the guest's loader to resolve against (drive.py)
-        rm -f "$BUILD/$p.text"
+        rm -f "$PB/$p.text"
         # shellcheck disable=SC2086
-        if ! "$CC370" -mcms $CMS_CFLAGS $inc -c -o "$BUILD/$p.text" "$HERE/$src"; then
+        if ! "$CC370" -mcms $CMS_CFLAGS $inc -c -o "$PB/$p.text" "$HERE/$src"; then
             echo "FAIL $p: cc370 -mcms did not build it"
             fails=$((fails + 1))
             continue
@@ -140,12 +180,12 @@ for p in $PROGRAMS; do
     if [ -z "$resident" ] && [ -z "$origin" ]; then
         rm -f "$out" "$out.vmarc"
         # shellcheck disable=SC2086
-        if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$out" "$HERE/$src" -Wl,-vmarc $CMS_LDFLAGS; then
+        if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$out" "$HERE/$src" -Wl,-vmarc $anchorld $CMS_LDFLAGS; then
             echo "FAIL $p: cc370 -mcms did not build it"
             fails=$((fails + 1))
             continue
         fi
-        mv "$out.vmarc" "$BUILD/$p.vmarc" 2>/dev/null || {
+        mv "$out.vmarc" "$PB/$p.vmarc" 2>/dev/null || {
             echo "FAIL $p: no $out.vmarc"
             fails=$((fails + 1))
             continue
@@ -155,11 +195,11 @@ for p in $PROGRAMS; do
     # more MODULEs for the same guest (!module NAME in NAME.cmds): NAME.c linked the same way
     bad=
     for m in $(sed -n 's/^!module[ ]*\([A-Za-z0-9]*\).*/\1/p' "$HERE/$p.cmds"); do
-        mout="$BUILD/t$m"
+        mout="$PB/t$m"
         rm -f "$mout" "$mout.vmarc"
         # shellcheck disable=SC2086
-        if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$mout" "$HERE/$m.c" -Wl,-vmarc $CMS_LDFLAGS \
-            || ! mv "$mout.vmarc" "$BUILD/$m.vmarc"; then
+        if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$mout" "$HERE/$m.c" -Wl,-vmarc $anchorld $CMS_LDFLAGS \
+            || ! mv "$mout.vmarc" "$PB/$m.vmarc"; then
             echo "FAIL $p: cc370 -mcms did not build $m"
             bad=1
         fi
@@ -187,9 +227,9 @@ for p in $PROGRAMS; do
     fi
 
     if [ -n "$UPDATE" ]; then
-        python3 -I "$HERE/drive.py" run "$g" "$p" "$BUILD" --update || fails=$((fails + 1))
+        python3 -I "$HERE/drive.py" run "$g" "$p" "$PB" --update || fails=$((fails + 1))
     else
-        python3 -I "$HERE/drive.py" run "$g" "$p" "$BUILD" || fails=$((fails + 1))
+        python3 -I "$HERE/drive.py" run "$g" "$p" "$PB" || fails=$((fails + 1))
     fi
     down
 done
