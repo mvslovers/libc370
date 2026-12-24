@@ -649,6 +649,22 @@ What later 2.x releases ask of a program or a build:
       compiled wrongly. From 2.30.0 both are compiled with 1.6.5 and are
       the same archive.], [Update CC/370 to 1.6.5. A load module built
       with the 2.30.0 sysroot differs from one built with the 2.29
-      sysroot in the library's members, as after any LIBC/370 update.]
+      sysroot in the library's members, as after any LIBC/370 update.],
+    [2.30.0], [#cmd("wtof()"), #cmd("vwtof()"), #cmd("wtorf()"),
+      #cmd("vwtorf()") and #cmd("wtodumpf()") format with a formatter of
+      their own, not #cmd("vsnprintf()"): a program that calls them no
+      longer links the floating-point conversion and the 64-bit helpers (a
+      program that only calls #cmd("wtof()") with an integer and a string is
+      13.6 KB smaller). It does #cmd("%d %i %u %x %X %o %p %c %s %%") with
+      the flags #cmd("- 0 + #") and space, a width and a precision, and the
+      modifiers #cmd("h hh l z t"). A conversion it does not do
+      (#cmd("%e %f %g %a"), #cmd("%lld %llu %jd"), #cmd("%n")) is written as
+      it stands in the format (#cmd("%8.3f") stays #cmd("%8.3f")), its
+      argument is taken, and nothing is stored for #cmd("%n"). Up to 2.29.2
+      they were converted like #cmd("printf()").],
+      [Nothing for a message with the conversions above. A message that
+      prints a floating-point or a 64-bit value: format it with
+      #cmd("sprintf()") into a buffer and write the buffer with #cmd("%s")
+      (the program then links the printf engine itself, as before).]
   )
 ] <pg-migrate-since-tab>
