@@ -27,6 +27,26 @@ HEAPANC  DS    A                 the entry's malloc() heap, 0 until the
 *                                first small block; @@EXITA frees it
 *                                (src/cms/storage/heap.c)
          DS    0D
+* The stack guard: the last 8 KB of the block, in whole 2 KB
+* storage-key units, have the key of the nucleus.  A store into them
+* is a protection exception, which the SPIE exit @@SPIEX turns into
+* @@STKOVF.  All of it is kept here, in the block of the entry that
+* set it, so that two entries of one program have a guard each and
+* nothing is static.  An environment of __crtnew() has none (GDZLO 0).
+GDPICA   DS    0F                SPIE parameter list: program mask
+GDPMASK  DS    X                 bits (none), exit address and the
+GDPEXIT  DS    AL3               interruption mask (bit for code 4)
+GDPINT   DS    XL2
+         DS    XL2
+GDZLO    DS    A                 guard zone start, 0 if none
+GDZHI    DS    A                 first byte after it
+GDOLDP   DS    A                 the PICA active before this one
+GDKEY    DS    F                 the zone's key before (low byte)
+GDDONE   DS    F                 overflow handled: pass the next
+GDUSED   DS    F                 bytes of stack used at the overflow
+GDRET    DS    F                 return address into CMS
+GDREGS   DS    16F               registers at the fault
+         DS    0D
 CRTAREA  DS    CL(L'CLIBCRT)     CLIBCRT of the one task
 GRTAREA  DS    CL(L'CLIBGRT)     CLIBGRT of the one process
          DS    0D

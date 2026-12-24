@@ -7,6 +7,48 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Added
+- **CMS: a guard zone at the end of the C stack ends a program on a stack
+  overflow with a message; the default stack is 64 KB (#851).** The stack of a
+  program is one block of storage, and
+  an overflow wrote over whatever lay behind it, for about 170 KB on a VM/370
+  Community Edition guest, before CMS stopped the program with `DMSITP141T`.
+  The block of a program of 32 KB or more now has a zone: its last 8 KB, in
+  whole 2 KB storage-key units, are given the key of the nucleus, and a SPIE
+  exit turns a
+  store of the program into the zone into one line on the terminal,
+  `@@STKOVF - C stack overflow in NAME: 57520 of 65536 bytes used` (the program
+  name, the bytes used up to the store and the stack length), and the end of
+  the program with return code 4095: CMS prints `Ready(04095);`, the `atexit()`
+  functions have run and the files are closed. No dump, no operation exception;
+  the keys and the exit go back with the block, and the next program in the
+  same guest runs. A protection exception anywhere else, and anything the exit
+  cannot work out exactly (an `EX`, an operand it cannot read), is passed on
+  and ends as before. It costs nothing per function call and no byte per
+  function: the compiler's prolog is not changed (cc370 2.0.0 has no check);
+  per program entry it is 65 instructions, among them 1 `ISK`, 8 `SSK` and 2
+  SVC 14 (0.13 to 0.21 ms on the emulator, measured on the first version of the
+  exit), and every CMS MODULE grows by about 2 KB (the members `@@SPIEX`, 880
+  bytes, and `@@STKOVF`, 720 bytes, are new, `@@CRTBR` grows by 320 bytes and
+  `@@EXITA` by 80; `libc.a` goes from 404372 to 406516 bytes).
+  The default stack of a CMS program goes from 256 KB to **64 KB** (56 KB are
+  usable, the zone is the rest); `unsigned __stklen = N;` sets another length
+  as before (`@@STKLEN`). The CMS target is new in 3.0.0: no released program
+  has the larger default. **What the zone does not catch:** only stores are
+  caught, a fetch beyond the stack is not; **a frame larger than the zone, a
+  local array of 8 KB or more, can step over it** and write behind the block
+  with no exception (no function of the library and none of the interpreter
+  has one, a user program can; the lever is `@@STKLEN`: give such a program a
+  stack with room to spare; the compiler-side check for these frames is
+  mvslovers/cc370#1044 in 2.1.0); a stack block under 32 KB (the stack and its head of 688 bytes) has no zone; a program
+  that sets its own `SPIE` replaces the exit. `<cms/crt.h>` and
+  `internals/cms-target.md` describe it; `test/cms/guard` is the fixture
+  (endless recursion with 64 KB and with 40000 bytes, a store into the
+  nucleus, a program with its own `SPIE`, two stack sizes one after the other,
+  two environments of `__crtnew()` (they have no zone and no exit: the PICAs
+  are a stack, and an environment ends in any order), a FIFO order of their
+  end, a program that runs itself again, and a walk over the free storage that
+  counts the units with another key). The MVS `libc.a` is member for member
+  unchanged (`@@ver.o` excepted).
 - **CMS stdio: an update stream on an F file goes on in the next record, and
   `cmsrecfm()` (#843).** A line written over a record of an F file that does
   not fit it, by a `r+` or `w+` stream (also one put at a record with
@@ -165,9 +207,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   CMS, gets `argc` and `argv`, calls `main()`, runs the `atexit()` chain and
   returns its code to CMS (`Ready(00003);` for `return 3`).
   - `@@CRT0` takes one block with `DMSFREE TYPE=USER` for the first frame,
-    CLIBCRT, CLIBGRT and the C stack (256 KB, or `@@STKLEN` as on MVS) and calls
-    `@@START`; `@@EXITA` gives it back with `DMSFRET`. The stack is not
-    checked for an overflow, as on MVS, and there is no dynamic stack: the
+    CLIBCRT, CLIBGRT and the C stack (64 KB, or `@@STKLEN` as on MVS) and calls
+    `@@START`; `@@EXITA` gives it back with `DMSFRET`. There is no
+    compiler check of the stack, as on MVS (a guard zone at its end catches the
+    overflow, see #851 above), and no dynamic stack: the
     prologue is cc370's own `PDPPRLG`. A stack that cannot be had (more than
     16 MB, or more than the virtual machine has free) types `@@CRT0 - No
     storage for C stack` and ends with return code 104.
@@ -351,21 +394,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `fseek()` and `ftell()`.
 
 ### Fixed
-- **`signal()`, `raise()` and the default signal handler no longer fault when
-  the table of handlers cannot be had (#872).** The table is made on the first
-  use, in a block of storage kept for the program. Without it (no program
-  anchor, or no free storage for the block) the three functions indexed a null
-  pointer: a protection exception on CMS (`DMSITP141T`; the code is the same
-  on MVS), after `__wsaget()` had written its "out of memory" message to the
-  console.
-  `signal()` now gives `SIG_ERR` with `errno` set to `ENOMEM`, `raise()` gives
-  -1 with `ENOMEM` and does not call a handler, and the default handler skips
-  the reset to `SIG_DFL`, so that its default processing (`exit()` for
-  `SIGABRT`) still runs. The table is made as before on the next call once
-  storage is back. For CMS and for MVS: three members of the MVS `libc.a`
-  change (`signal.o`, `raise.o`, `@@sigdfl.o`). `test/cms/sigoom` runs the
-  free storage out before the first `signal()`; before the change it ended in
-  `DMSITP141T` on the guest.
+- **`signal()`, `raise()` and `__sigdfl()` no longer store through a NULL
+  handler table (#892, #872).** The table is a writable static area that
+  `__wsaget()` takes from the heap on the first call; with the free storage run
+  out it reports the shortage and gives NULL, and `__sighdl()` passed that on to
+  its three callers, which indexed it. On CMS that ended in `DMSITP141T
+  PROTECTION EXCEPTION` in the calling program; the MVS build shares the code.
+  Now `signal()` returns `SIG_ERR` with `errno` set to `ENOMEM` (the request
+  cannot be honoured), `raise()`
+  runs the default action of the signal (`SIGABRT` ends the program, the others
+  do nothing) and `__sigdfl()` leaves the reset out. Nothing changes while the
+  table can be made. `test/cms/sigfull` runs the storage out before the first
+  `signal()`; the MVS `libc.a` differs in the members `@@sigdfl.o`, `raise.o`
+  and `signal.o` (`@@ver.o` excepted).
 
 ## [2.29.2] - 2026-11-08
 

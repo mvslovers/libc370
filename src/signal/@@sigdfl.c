@@ -21,10 +21,8 @@ void __sigdfl(int sig)
     if (sig >= SIGABRT && sig <= SIGTERM) {
         __SIGHDL *sighdl = __sighdl();
 
-        /* no table of handlers (#872): nothing to reset */
-        if (sighdl) {
-            sighdl[sig] = SIG_DFL;
-        }
+        /* no table (__wsaget() ran out of memory): nothing to reset (#892) */
+        if (sighdl) sighdl[sig] = SIG_DFL;
     }
 
     /* default processing for signal sig */
