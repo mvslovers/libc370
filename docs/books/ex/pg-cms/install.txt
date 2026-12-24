@@ -2,17 +2,17 @@
 [libc] cms leaves out 70 core TUs (16 replace, 54 drop); src/cms/ replaces 16 of the 16
 [libc] no duplicate externals (407 archived, 0 skipped)
 [libc] cms data: 1 writable word(s) under src/cms (@@crtget.asm: @@CRTANC); static anchor build
-[libc] OK -> build/cms/libc.a (407 members, 417794 bytes, -Os)
+[libc] OK -> build/cms/libc.a (407 members, 417954 bytes, -Os)
 [libc] cms: 7 external reference(s) no member of the archive defines; sdk/cmsinv.py unresolved lists them
-[libc] OK -> build/cms/libc.txtlib (5740 records)
+[libc] OK -> build/cms/libc.txtlib (5742 records)
 [libc] target cms: 385 .s + 22 .asm
 [libc] cms leaves out 70 core TUs (16 replace, 54 drop); src/cms/ replaces 16 of the 16
 [libc] no duplicate externals (407 archived, 0 skipped)
 [libc] cms data: 0 writable word(s) under src/cms (none); resident anchor build
-[libc] OK -> build/cms-resident/libc.a (407 members, 417232 bytes, -Os)
+[libc] OK -> build/cms-resident/libc.a (407 members, 417392 bytes, -Os)
 [libc] cms: 7 external reference(s) no member of the archive defines; sdk/cmsinv.py unresolved lists them
-[libc] OK -> build/cms-resident/libc.txtlib (5733 records)
-[reslib] OK -> build/cms-resident/reslib/libc370.text (5157 records, 413 decks, 3 of the run-time), version 3.1.0
+[libc] OK -> build/cms-resident/libc.txtlib (5735 records)
+[reslib] OK -> build/cms-resident/reslib/libc370.text (5159 records, 413 decks, 3 of the run-time), version 3.1.0
 [reslib] OK -> build/cms-resident/reslib/libcres.txtlib (3136 records, 431 members), libcres.a, program version 3.1.0
 [install] target cc370, cms
 [install] 37 headers -> $PREFIX/cc370/cms/include (0 libc370 headers of the previous install removed, 0 other files kept)

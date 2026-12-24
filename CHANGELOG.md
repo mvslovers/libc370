@@ -136,9 +136,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   system programmer (what the library supplies: 39 pages, no writable word;
   the definition and `CP SAVESYS` are **not run**, libc370#917), the copy and
   GCCLIB in one machine, and what was not tried. "Installing the Library for
-  CMS" lists the three new files and shows the real output of `build` and
-  `install`. It names `make install-cms` as a defect: it installs the resident
-  build as `libc.a` and `libc.txtlib` (#916), so the book gives the two steps.
+  CMS" lists the three new files and shows the real output of
+  `make install-cms`.
 - **CMS stdio: an update stream on an F file goes on in the next record, and
   `cmsrecfm()` (#843).** A line written over a record of an F file that does
   not fit it, by a `r+` or `w+` stream (also one put at a record with
