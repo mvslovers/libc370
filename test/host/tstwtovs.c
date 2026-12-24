@@ -230,6 +230,32 @@ int main(void)
     CHECK(rr == mr && strcmp(r, m) == 0, "(2) a precision over the buffer");
     free(r); free(m);
 
+    printf("(2b) a width that would wrap the count: the bound holds:\n");
+    {
+        /* 16 bytes for the text and 8 guard bytes behind them.  Two
+           widths of two billion wrapped the int count below zero, and
+           put() then wrote at buf[cnt] with a negative cnt (review of
+           #902 on main).  The count stops at INT_MAX instead. */
+        char guarded[16 + 8];
+
+        memset(guarded, 'G', sizeof(guarded));
+        mr = tv(guarded, 16, "%2000000000d%2000000000d%c", 1, 2, 'Z');
+        CHECK(mr == INT_MAX, "(2b) the length stops at INT_MAX");
+        CHECK(strlen(guarded) == 15 && strspn(guarded, " ") == 15,
+              "(2b) 15 blanks and the NUL, nothing else");
+        CHECK(memcmp(guarded + 16, "GGGGGGGG", 8) == 0,
+              "(2b) the bytes behind the buffer are untouched");
+        memset(guarded, 'G', sizeof(guarded));
+        mr = tv(guarded, 16, "%2147483647d|%d", 1, 7);
+        CHECK(mr == INT_MAX, "(2b) a width of INT_MAX");
+        CHECK(strlen(guarded) == 15 && memcmp(guarded + 16, "GGGGGGGG", 8) == 0,
+              "(2b) INT_MAX width: cut at 15, guard intact");
+        mr = tv(guarded, 16, "%99999999999999999999d|%d", 1, 7);
+        CHECK(mr == INT_MAX, "(2b) a width longer than an int reads as INT_MAX");
+        mr = tv(guarded, 16, "%.99999999999999999999d|%d", 1, 7);
+        CHECK(mr == INT_MAX, "(2b) a precision longer than an int reads as INT_MAX");
+    }
+
     printf("(3) a conversion that is not done: shown, its argument taken:\n");
     want("%f|7", 4, "%f|%d", 1.5, 7);
     want("%-8.3e|ab", 9, "%-8.3e|%s", 1.5, "ab");
