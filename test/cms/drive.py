@@ -254,10 +254,11 @@ def load_resident(g, test, tag, build):
 
 def load_interp(g, test, build, text):
     """The bREXX 1.3.0 interpreter, BREXX.text (TEXT BREXX on the A disk), loaded as the
-    resident DMSREX in place of the guest's own: the steps of brxguest.py load. The version
-    line must say 1.3.0; a build of another release is refused, not measured."""
+    resident DMSREX in place of the guest's own. The version line must say 1.3.0; a build of another release is refused, not measured."""
     read_text_and_libs(g, test, build, "BREXX", text)
-    g.cms("reslib delete dmsrex", 30)
+    out = g.cms("reslib delete dmsrex", 30)
+    if "ERROR: timed out" in out:
+        sys.exit("FAIL %s: RESLIB DELETE DMSREX: %s" % (test, out))
     out = g.cms("reslib load brexx ( name dmsrex", 300)
     if "UNDEFINED" in out or "ERROR: timed out" in out or not re.search(r"^Ready;", out, re.M):
         sys.exit("FAIL %s: RESLIB LOAD of the interpreter: %s" % (test, out))
@@ -317,7 +318,10 @@ def run(name, test, build, update):
             if step[0] == "file":
                 put_file(g, test, step)
         steps = [step for step in steps if step[0] != "file"]
-        load_interp(g, test, build, os.path.join(os.environ["BREXX130"], "BREXX.text"))
+        brexx = os.environ.get("BREXX130")
+        if not brexx:
+            sys.exit("FAIL %s: BREXX130 not set (the directory of BREXX.text)" % test)
+        load_interp(g, test, build, os.path.join(brexx, "BREXX.text"))
 
     got = ""
     timestamps = []

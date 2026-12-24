@@ -106,6 +106,13 @@ the same program and EXEC on bREXX 1.3.0. Its `.cmds` has `!interp brexx130`, an
 directory of the build's `BREXX.text`. After the program and its `!file` blocks are on the guest,
 `drive.py` reads that deck and the two TXTLIBs, loads it as the resident `DMSREX` (`RESLIB LOAD BREXX
 ( NAME DMSREX`), and checks that `DMSREX VERSION` says 1.3.0; another release stops the test.
+The deck is resolved against the `libc.txtlib` and `cc370rt.txtlib` installed on the guest, so the
+interpreter runs on the CMS libc under test: a regression there can show up as "the interpreter is
+not bREXX 1.3.0" or a failed `RESLIB LOAD`, not in the program's output.
+
+With `GUEST=NAME` all programs share one guest, and the resident interpreter stays the one loaded
+last. After `rexxvar130` it is bREXX 1.3.0, so `rexxvar` run after it on that guest differs from its
+fixture. The default, a guest per program, is not affected.
 
 `!source FILE.c` names a C source other than `NAME.c`. The MODULE is then named after the source
 (`TREXXVAR` for `rexxvar130`), which is the name the EXEC calls.
