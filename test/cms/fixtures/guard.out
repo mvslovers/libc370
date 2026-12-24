@@ -38,7 +38,7 @@ keys: free storage walked
 keys: 0 unit(s) with another key than the stack's
 Ready;
 > tguard env
-env 40000: 4 unit(s) with another key
+env 40000: 0 unit(s) with another key
 env 40000: the first block has 4
 env 8192: 0 unit(s) with another key
 env 8192: the first block has 4
@@ -49,6 +49,18 @@ Out of memory, bytes needed=4088
 env: the free storage has 0 unit(s) with another key
 Ready;
 > tguard keys
+Out of memory, bytes needed=65536
+Out of memory, bytes needed=4096
+Out of memory, bytes needed=4088
+keys: free storage walked
+keys: 0 unit(s) with another key than the stack's
+Ready;
+> tguard fifo
+fifo: the program's PICA is set
+fifo: after both, the PICA is the program's
+@@STKOVF - C stack overflow in TGUARD: <used> of 65536 bytes used
+Ready(04095);
+> tguardl keys
 Out of memory, bytes needed=65536
 Out of memory, bytes needed=4096
 Out of memory, bytes needed=4088

@@ -1988,7 +1988,8 @@ Pointers only. The reasoning lives in the closing comments and the PRs.
     of the block get the key of the nucleus, `@@SPIEX` turns a store into them
     into `@@STKOVF` (a line with the program name, the bytes used and the stack
     length, return code 4095, `atexit()` and the files closed), `@@EXITA` gives
-    keys and PICA back; default stack 64 KB. Open: a frame over 8 KB can skip the
+    keys and PICA back; default stack 64 KB; an environment of `__crtnew()` has
+    no zone and no exit (the PICAs are a stack). Open: a frame over 8 KB can skip the
     zone (lever `@@STKLEN`; cc370#1044 in 2.1.0), only stores are caught.
     `internals/cms-target.md`, `<cms/crt.h>`. `test/cms/` `guard`. Book: #882.
 

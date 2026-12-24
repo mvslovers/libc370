@@ -7,6 +7,8 @@
 *                                                                     *
 *     In   R8  = the stack length wanted; 0, or less than 4096, takes *
 *                the default (64 KB)                                  *
+*          R7  = 0: no guard (an environment of __crtnew(): no program*
+*                runs on its stack); not 0: the guard below (@@CRT0)  *
 *          R14 = return address                                       *
 *     Out  R15 = 0: R2 = the block, which is the first frame          *
 *                   R3 = A(CLIBGRT)    R4 = A(CLIBCRT)                *
@@ -15,12 +17,14 @@
 *                   R2, R3, R4 and R8 are not defined                 *
 *     Uses R0, R1, R6, R9, R14, R15; the others are kept.             *
 *                                                                     *
-*  A block of 32 KB or more gets a stack guard: its last 8 KB, in    *
-*  whole 2 KB storage-key units, are given the key of the nucleus,    *
-*  and a SPIE exit (@@SPIEX) turns a store into them, which is a      *
-*  protection exception, into a message and the end of the program   *
-*  (@@STKOVF).  @@EXITA gives the keys and the exit back.  Smaller    *
-*  blocks have no guard.                                              *
+*  A program's block of 32 KB or more (R7 not 0) gets a stack guard:  *
+*  its last 8 KB, in whole 2 KB storage-key units, are given a key    *
+*  that is not the program's, and a SPIE exit (@@SPIEX) turns a store *
+*  into them, which is a protection exception, into a message and the *
+*  end of the program (@@STKOVF).  @@EXITA gives the keys and the     *
+*  exit back.  Smaller blocks, and the blocks of environments, have   *
+*  no guard: the PICAs are a stack, and an environment ends in any    *
+*  order (__crtfree()), a program's entry only inside the one before. *
 *                                                                     *
 *  The block is cleared.  The back chain to CMS's save area (the word *
 *  at 4(R2)), A(PLIST) and the rest of the parameter list, the saved  *
@@ -89,10 +93,12 @@ PLUSHDR  DS    0H
          DROP  R2
 *
 * The stack guard: the last 8 KB of the block, whole 2 KB storage-key
-* units, get the key of the nucleus (X'F0'; X'E0' if the block has that
-* one), and SPIE sends a protection exception (code 4) to @@SPIEX.
-* What is kept for @@EXITA is in the block's head.
+* units, get the key X'F0' (X'E0' if the program has the key F), which
+* the program's key is not, and SPIE sends a protection exception
+* (code 4) to @@SPIEX.  What @@EXITA needs is in the block's head.
          USING STACK,R2
+         LTR   R7,R7
+         BZ    NOGUARD                  an environment: none
          C     R8,=A(32768)
          BL    NOGUARD
          LR    R14,R2
@@ -106,9 +112,14 @@ PLUSHDR  DS    0H
          ISK   R15,R1                   the key the block has
          N     R15,=X'000000F8'         key and fetch protection bit
          ST    R15,GDKEY
-         LR    R0,R15
-         LA    R15,X'F0'                the zone's key, unless the
-         CR    R0,R15                   block has it: then E
+         LR    R0,R2                    IPK works in R2
+         IPK   ,                        the program's key to bits 24-27
+         LR    R15,R2
+         LR    R2,R0
+         N     R15,=X'000000F0'
+         LA    R0,X'F0'                 the zone's key, unless the
+         CR    R15,R0                   program has it: then E
+         LA    R15,X'F0'
          BNE   GUARDKEY
          LA    R15,X'E0'
 GUARDKEY DS    0H

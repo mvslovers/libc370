@@ -36,7 +36,7 @@
 #
 # The programs are started by hand; mbt does not run this suite.
 
-PROGRAMS="hello fileio rc args console disk files malloc heap time system env update records spill reenter crtenv stack txtlib call callval nucon conwait callfn callmem rexxvar rexxvar130 dmsfrt signals sigfull guard"
+PROGRAMS="hello fileio rc args console disk files malloc heap time system env update records spill reenter crtenv stack txtlib call callval nucon conwait callfn callmem rexxvar rexxvar130 dmsfrt signals sigfull guard guardn"
 
 HERE=$(cd "$(dirname "$0")" && pwd) || exit 2
 ROOT=$(cd "$HERE/../.." && pwd) || exit 2

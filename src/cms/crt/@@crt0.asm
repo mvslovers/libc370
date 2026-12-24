@@ -57,6 +57,7 @@
          BZ    BUILD                    No, use default
          L     R8,0(,R1)                Yes, load stack size value
 BUILD    DS    0H
+         LA    R7,1                     the program's block has a guard
          L     R15,=V(@@CRTBR)          The block: frame, CLIBCRT,
          BALR  R14,R15                  CLIBGRT and the stack
          LTR   R15,R15

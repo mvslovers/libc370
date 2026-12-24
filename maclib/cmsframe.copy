@@ -31,8 +31,8 @@ HEAPANC  DS    A                 the entry's malloc() heap, 0 until the
 * storage-key units, have the key of the nucleus.  A store into them
 * is a protection exception, which the SPIE exit @@SPIEX turns into
 * @@STKOVF.  All of it is kept here, in the block of the entry that
-* set it, so that two entries of one program and an environment of
-* __crtnew() have a guard each and nothing is static.
+* set it, so that two entries of one program have a guard each and
+* nothing is static.  An environment of __crtnew() has none (GDZLO 0).
 GDPICA   DS    0F                SPIE parameter list: program mask
 GDPMASK  DS    X                 bits (none), exit address and the
 GDPEXIT  DS    AL3               interruption mask (bit for code 4)

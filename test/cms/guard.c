@@ -12,11 +12,15 @@
  *          this program's stack (the previous block came back with its keys)
  *   zone   the units of this program's own stack block that have another key than
  *          the block: the 4 of the zone (none for a block under 32 KB)
- *   env    the same for two environments of __crtnew() (40000 and 8192 bytes of
- *          stack): 4 units while it exists, none after __crtfree() (also in the free
- *          storage the blocks came back to), and the first one's zone is the same all
+ *   env    two environments of __crtnew() (40000 and 8192 bytes of stack) have no
+ *          zone: no unit with another key while one exists and none in the free
+ *          storage the blocks came back to; the program's own zone is the same all
  *          the time
+ *   fifo   two environments freed in the order they were made: the PICA that is
+ *          active is the program's again, and the recursion that follows still ends
+ *          in the guard's line
  *   prot   a protection exception outside the zone is CMS's, as before the guard
+ *          (not run when the program's PSW key is 0 or 15: the store would succeed)
  *   spie   a program that sets its own SPIE for division by zero: its exit runs,
  *          and with the guard's PICA set again, the recursion ends as in rec
  *
@@ -183,10 +187,22 @@ static int env(void)
     return foreign != 0 || big < 20;
 }
 
+static unsigned psw_key(void)
+{
+    unsigned k;
+
+    __asm__ volatile("IPK\t,\n\tLR\t%0,2" : "=r" (k) : : "2");
+    return k & 0xF0;
+}
+
 static int prot(void)
 {
     volatile char *nucleus = (volatile char *)0x3000;    /* the nucleus's own key */
 
+    if (psw_key() == 0 || psw_key() == 0xF0) {
+        printf("prot: not run, the PSW key stores into the nucleus\n");
+        return 8;
+    }
     printf("prot: storing into the nucleus\n");
     *nucleus = 1;
     printf("prot: survived\n");
@@ -206,6 +222,38 @@ static unsigned spie(unsigned *pica)
     __asm__ volatile("LR\t1,%1\n\tSVC\t14\n\tLR\t%0,1"
                      : "=r" (old) : "r" (pica) : "0", "1", "15", "memory");
     return old;
+}
+
+/* the PICA that is active; SVC 14 with R1 = 0 takes it away, so it is set again */
+static unsigned active_pica(void)
+{
+    unsigned now = spie((unsigned *)0);
+
+    spie((unsigned *)now);
+    return now;
+}
+
+static int fifo(void)
+{
+    CLIBCRT *e1, *e2;
+    unsigned before = active_pica();
+    unsigned after;
+
+    e1 = __crtnew(40000);
+    e2 = __crtnew(40000);
+    if (e1 == NULL || e2 == NULL) {
+        printf("fifo: __crtnew() failed\n");
+        return 8;
+    }
+    printf("fifo: the program's PICA is %s\n", before != 0 ? "set" : "not set");
+    __crtfree(e1);
+    __crtfree(e2);
+    after = active_pica();
+    printf("fifo: after both, the PICA is %s\n", after == before ? "the program's" : "another one");
+    if (after != before) {
+        return 8;
+    }
+    return dive(0);
 }
 
 static int own(void)
@@ -251,6 +299,9 @@ int main(int argc, char **argv)
     }
     if (strcmp(up, "ENV") == 0) {
         return env();
+    }
+    if (strcmp(up, "FIFO") == 0) {
+        return fifo();
     }
     if (strcmp(up, "PROT") == 0) {
         return prot();

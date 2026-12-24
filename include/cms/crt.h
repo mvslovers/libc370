@@ -30,7 +30,7 @@
 **
 ** The C stack of a program is one block of storage, 64 KB by default;
 ** `unsigned __stklen = N;` in the program sets another length (the word the
-** start-up reads is @@STKLEN).  A block of 32 KB or more has a guard zone: the
+** start-up reads is @@STKLEN).  The block of a program of 32 KB or more has a guard zone: the
 ** last 8 KB of it, in whole 2 KB storage-key units, have the key of the
 ** nucleus, and a store of the program into them is a protection exception,
 ** which a SPIE exit turns into one line on the terminal
@@ -39,7 +39,7 @@
 **
 ** and the end of the program with return code 4095 (CMS: Ready(04095)).  Its
 ** atexit() functions run and its files are closed.  The keys and the exit go
-** back when the program (or the environment) ends.  So 56 KB of a default
+** back when the program ends.  So 56 KB of a default
 ** stack are usable.  The limits:
 **
 **  - only stores are caught, a fetch beyond the stack is not;
@@ -48,9 +48,14 @@
 **    not come near the end of it;
 **  - a stack block under 32 KB (the stack and its head of 688 bytes) has no
 **    zone, an overflow is then a DMSITP141T as before;
-**  - a program that sets its own SPIE replaces the exit.
+**  - a program that sets its own SPIE replaces the exit;
+**  - a protection exception outside the zone is passed on to CMS, and a
+**    program that goes on after it (an outer exit that recovers) has no guard
+**    for the rest of its run.
 **
-** __crtnew() makes the same zone for the stack of its environment.
+** The stack of an environment of __crtnew() has no zone and no exit: nothing
+** runs on it, and environments end in any order, which a stack of exits does
+** not allow.
 */
 
 /* The active anchor; NULL before the program has started and after its

@@ -9,11 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 - **CMS: a guard zone at the end of the C stack ends a program on a stack
   overflow with a message; the default stack is 64 KB (#851).** The stack of a
-  program (and of an environment of `__crtnew()`) is one block of storage, and
+  program is one block of storage, and
   an overflow wrote over whatever lay behind it, for about 170 KB on a VM/370
   Community Edition guest, before CMS stopped the program with `DMSITP141T`.
-  A block of 32 KB or more now has a zone: its last 8 KB, in whole 2 KB
-  storage-key units, are given the key of the nucleus, and a SPIE exit turns a
+  The block of a program of 32 KB or more now has a zone: its last 8 KB, in
+  whole 2 KB storage-key units, are given the key of the nucleus, and a SPIE
+  exit turns a
   store of the program into the zone into one line on the terminal,
   `@@STKOVF - C stack overflow in NAME: 57520 of 65536 bytes used` (the program
   name, the bytes used up to the store and the stack length), and the end of
@@ -43,7 +44,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `internals/cms-target.md` describe it; `test/cms/guard` is the fixture
   (endless recursion with 64 KB and with 40000 bytes, a store into the
   nucleus, a program with its own `SPIE`, two stack sizes one after the other,
-  two environments of `__crtnew()`, and a walk over the free storage that
+  two environments of `__crtnew()` (they have no zone and no exit: the PICAs
+  are a stack, and an environment ends in any order), a FIFO order of their
+  end, a program that runs itself again, and a walk over the free storage that
   counts the units with another key). The MVS `libc.a` is member for member
   unchanged (`@@ver.o` excepted).
 - **CMS stdio: an update stream on an F file goes on in the next record, and

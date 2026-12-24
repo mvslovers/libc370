@@ -22,7 +22,8 @@
 *                                                                     *
 *  The exit is reentrant: everything it keeps is in the head of the   *
 *  block whose PICA it was called through (CMSFRAME), so two entries  *
-*  of one program, or an environment of __crtnew(), have a guard each.*
+*  of one program have a guard each (an environment of __crtnew()     *
+*  has none).                                                         *
 *                                                                     *
 *  SVC 14 has no return code: R0 and R15 are not changed, and an odd  *
 *  or any other address is taken (measured on VM/370 Community        *
