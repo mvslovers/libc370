@@ -1,0 +1,8 @@
+/* RXVAR: variables for TRXVAR, and what it leaves behind */
+city = 'Frankfurt am Main'
+who = 'world'
+'TRXVAR'
+say 'TRXVAR gave back' rc
+say 'greeting is' greeting
+say 'first is' first 'and second is' second
+say 'city is' city
