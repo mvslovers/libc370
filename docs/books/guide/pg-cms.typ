@@ -332,9 +332,10 @@ with the argument #cmd("ANCHOR"). The copy answers with the address of its table
 of entries, and the program goes on through it. So two things must hold when the
 program starts:
 
-- The copy is in the virtual machine, under the name #cmd("LIBC370"). A
-  #cmd("MODULE") of another program under that name is not the copy, and the
-  start-up says so.
+- The copy is in the virtual machine, under the name #cmd("LIBC370"). The
+  start-up takes the return code of the command: 0 or a negative code (CMS gives
+  -3 for a command it does not know) means that the copy is not there, and a
+  positive code under 4096 means that another command has the name.
 - The copy is of the version the program needs. The program has the version of
   the library that it was linked with. It takes a copy of the same major version
   whose minor version is the program's or higher. What is added to the library
@@ -349,10 +350,12 @@ nothing of the library has run. @pg-cms-res-rc lists the four cases.
 #tab(caption: [A program with stubs that is refused])[
   #table(columns: (0.7in, 1fr),
     [Return code], [Cause, and the first line of the message],
-    [40], [CMS does not know a command #cmd("LIBC370"): the copy is not loaded.
+    [40], [CMS does not know a command #cmd("LIBC370"), or the command ends with 0
+      or a negative code: the copy is not loaded.
       #cmd("LIBC370 - the resident library is not loaded in this virtual machine")],
-    [41], [A command #cmd("LIBC370") answered, but not as the copy does: another
-      program has that name.
+    [41], [A command #cmd("LIBC370") answered, but not with the table of the copy:
+      it ended with a positive code under 4096, or it gave an address whose name
+      is not #cmd("LIBC370"). Another command has that name.
       #cmd("LIBC370 - the command LIBC370 did not answer as the resident library does")],
     [42], [The copy is older than the program needs: a smaller minor version, or
       a smaller major version.
@@ -397,8 +400,7 @@ The copy is the file #cmd("libc370.text") of the installation
 (@pg-cms-install), 412 560 bytes of 80-byte records. Carry it to the CMS system
 as #cmd("LIBC370 TEXT") on a disk that the virtual machine reads. Two commands
 load it. Both take a TEXT file, and the copy is one: the CMS of VM/370 Community
-Edition 1.2 has no #cmd("NUCXLOAD"), because a #cmd("MODULE") holds no
-relocation information.
+Edition 1.2 has no #cmd("NUCXLOAD"): #cmd("HELP NUCXTEXT") there says so.
 
 #cmd("RESLIB LOAD") puts it into the resident program library under the name
 that the start-up asks for. #cmd("RESLIB LIST") shows 39 pages, and
@@ -447,7 +449,7 @@ system: #cmd("SEGMENT LOAD LIBC370") there answers #cmd("Segment LIBC370 not fou
 one of any saved segment of CMS: #cmd("LOAD LIBC370 ( ORIGIN") #var("address")
 #cmd("NOAUTO") loads the TEXT file at the address of the segment (#cmd("ORIGIN")
 sets the load address, and #cmd("NOAUTO") keeps #cmd("LOAD") from searching the
-disks for more TEXT files), and #cmd("CP SAVESYS LIBC370") saves it. What the
+disks for TEXT files to resolve undefined references), and #cmd("CP SAVESYS LIBC370") saves it. What the
 sequence needs of the system, and of the storage keys of the pages, is not
 known. The sizes in this chapter are those of the copy loaded by #cmd("RESLIB LOAD") and #cmd("NUCXTEXT").]
 
