@@ -95,8 +95,9 @@ signal; it is not reset to #cmd("SIG_DFL") when the signal occurs.
 
 === Returns
 
-#var("func"), the handler just installed. #cmd("SIG_ERR") when the table of
-handlers cannot be made, see the third note.
+#var("func"), the handler just installed. #cmd("SIG_ERR") with
+#cmd("errno") set to #cmd("ENOMEM") when the table of handlers cannot be
+made, see the third note.
 
 === Notes
 
@@ -113,8 +114,8 @@ handlers cannot be made, see the third note.
   handlers is made on the first call that needs it. When it cannot be made,
   because the program has no free storage left, #cmd("signal()") installs
   nothing and returns #cmd("SIG_ERR") for every #var("func"), also for
-  #cmd("SIG_IGN"). It does not set #cmd("errno"). When the storage runs
-  out, the library writes a message.
+  #cmd("SIG_IGN"), and sets #cmd("errno") to #cmd("ENOMEM"). When the storage
+  runs out, the library writes a message.
   Without the anchor of the C run time there is no message. From LIBC/370
   3.0.0; earlier versions stored through a null pointer. A program that must know that its
   handler is in force compares the result with #cmd("SIG_ERR").
