@@ -335,6 +335,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   (`@@ver.o` excepted).
 
 ### Changed
+- **`wtof()`, `wtorf()` and `wtodumpf()` no longer link the printf engine
+  (#902).** They formatted through `vsnprintf()`, which brought `@@EXAMIN`,
+  `@@DBLCVT`, `@@64DMOD`, `@@64TI32` and the code they need into every program
+  that writes one console message, about 14 KB of a program that does nothing
+  else. They use a formatter of their own now (`@@WTOVSN`, 4.5 KB) for `%d %i %u
+  %x %X %o %p %c %s %%`, the flags `- 0 + space #`, a width and a precision
+  (also `*`) and the modifiers `h hh l z t`, with the text `vsnprintf()` gives.
+  A conversion it does not do - `%e %f %g %a`, `%lld %llu %jd`, `%n` - is
+  written as it stands in the format, its argument is taken so the later ones
+  are read right, and nothing is stored for `%n`; before, it was converted.
+  `wtodump()` writes its hex lines without `sprintf()`, the output is the same.
+  CMS gets the same formatter for `wtof()`.
 - **CMS: `malloc()` and `free()` use a heap of the entry (#853).** A block of
   up to 2040 bytes comes from a chunk of 16 KB that the entry took with one
   `DMSFREE`, and `free()` puts it on a list by size; only a chunk and a block

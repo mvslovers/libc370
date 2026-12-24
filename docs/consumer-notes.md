@@ -130,6 +130,10 @@ Two things make this stricter here than on a system with a log file:
 * An unconditional `wtof()` puts `WTOF` → `VWTOF` → `WTODUMPF` → `WTODUMP` in the
   autocall closure of every module that touches the routine — roughly 3.7 KB of a
   24-bit private region for a message nobody asked for.
+  (Since 2.30.0 that closure no longer holds the printf engine and the
+  floating-point conversion, #902: the same `wtof()` is about 14 KB smaller.
+  A message that prints a `double` or a `long long` is not formatted any more,
+  see `<mvs/wto.h>`.)
 
 Where a diagnostic is worth keeping for the next hunt, the convention is to park
 it rather than delete it:

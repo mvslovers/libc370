@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
+#include "src/internal/wtofmt.h"
 
 void
 wtodumpf(void *buf, int len, const char *fmt, ...)
@@ -12,8 +13,9 @@ wtodumpf(void *buf, int len, const char *fmt, ...)
     char    title[80];
 
     va_start(list, fmt);
-    /* a title longer than the buffer ran past it (#404) */
-    vsnprintf(title, sizeof(title), fmt, list);
+    /* a title longer than the buffer ran past it (#404); no printf engine
+       for it either (#902) */
+    __wtovsn(title, sizeof(title), fmt, list);
     va_end(list);
 
     wtodump(title, buf, len, 16);

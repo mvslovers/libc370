@@ -795,6 +795,7 @@ src/stdio/@@stdlz.c	src/stdio/@@stdlz.c	new after 2.14.0 (#564): the standard st
 src/mvs/env/@@envlz.c	src/mvs/env/@@envlz.c	new after 2.15.0 (#564): SYSENV loaded on first use
 src/internal/wtofmt.h	src/internal/wtofmt.h	shared private header, new after 2.15.0 (#564): WTO text without printf
 src/mvs/wto/@@wtofmt.c	src/mvs/wto/@@wtofmt.c	new after 2.15.0 (#564): WTO text without printf
+src/mvs/wto/@@wtovsn.c	src/mvs/wto/@@wtovsn.c	new after 2.29.2 (#902): vsnprintf() for the console messages without the floating point
 src/internal/mtxname.h	src/internal/mtxname.h	shared private header, new after 2.16.0: the mutex ENQ name without printf
 src/mvs/env/@@envdd.c	src/mvs/env/@@envdd.c	new after 2.16.0 (size analysis F3): SYSENV read through BSAM, without fopen()
 src/mvs/env/@@envln.c	src/mvs/env/@@envln.c	new after 2.16.0 (size analysis F3): one SYSENV line, out of loadenv.c
@@ -845,6 +846,7 @@ src/cms/stdio/@@fssvc.asm	src/cms/stdio/@@fssvc.asm	new in 3.0.0 (#792): __fssvc
 src/cms/wto/wtof.c	src/cms/wto/wtof.c	new in 3.0.0 (#791): wtof() of the CMS layer: the MVS one, taken over by include
 src/cms/wto/vwtof.c	src/cms/wto/vwtof.c	new in 3.0.0 (#791): vwtof() of the CMS layer: the MVS one, taken over by include
 src/cms/wto/@@wtofmt.c	src/cms/wto/@@wtofmt.c	new in 3.0.0 (#791): the text formatting of the diagnostics of the CMS layer: the MVS one, taken over by include
+src/cms/wto/@@wtovsn.c	src/cms/wto/@@wtovsn.c	new after 2.29.2 (#902): the formatter of the console messages: the MVS one, taken over by include
 src/cms/wto/@@wtotb.c	src/cms/wto/@@wtotb.c	new in 3.0.0 (#791): wto_traceback() on CMS: nothing to walk
 src/cms/stdio/cmsio.h	src/cms/stdio/cmsio.h	area-local private header, new in 3.0.0 (#792): the FSCB, the CMS handle and the return codes of the file system commands
 src/cms/stdio/@@rdterm.c	src/cms/stdio/@@rdterm.c	new in 3.0.0 (#792): __rdterm(): one line from the stack or the terminal, WAITRD with EDIT=NO

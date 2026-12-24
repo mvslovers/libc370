@@ -20,6 +20,7 @@ wtodump(const char *title, void *varea, int size, int chunk)
     unsigned char   e;
     char            sHex[80];
     char            eChar[80];
+    static const char hx[] = "0123456789ABCDEF";
 
     /* 1 to 32 bytes a line: sHex holds 2 characters a byte and a blank
        every 4, eChar one a byte.  A chunk above 35 ran past sHex, and one
@@ -42,12 +43,17 @@ wtodump(const char *title, void *varea, int size, int chunk)
             j += i;
             ie = iHex = i = 0;
         }
-        iHex += sprintf(&sHex[iHex],"%02X",*area);
-        if ((i & 3) == 3) iHex += sprintf(&sHex[iHex]," ");
+        /* no sprintf(): it links the printf engine into every program
+           that dumps storage (#902) */
+        sHex[iHex++] = hx[*area >> 4];
+        sHex[iHex++] = hx[*area & 15];
+        if ((i & 3) == 3) sHex[iHex++] = ' ';
+        sHex[iHex] = 0;
 
         e = *area;
 
-        ie += sprintf(&eChar[ie],"%c", isgraph(e)?e:e==' '?e:'.');
+        eChar[ie++] = (isgraph(e) || e == ' ') ? e : '.';
+        eChar[ie] = 0;
         area++;
         size--;
     }
