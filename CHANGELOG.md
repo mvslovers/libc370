@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+- **Needs cc370 1.6.5 or later (#900).** The minimum in `sdk/cc370.json` is
+  1.6.5 (was 1.6.0 since 2.8.0); every public header stops with
+  `#error "libc370 needs cc370 1.6.5 or later"` below it, and the `.deb`,
+  `.rpm`, `metadata.json` and release notes say so. The reason is
+  reproducibility: `release.yml` compiles the published `libc.a` with the
+  minimum, while a release run of a product that builds the library from its
+  sources compiled it with cc370 1.6.5, so the sysroots 2.28.0 to 2.29.2 carry
+  a `libc.a` that differs from the one such a run links against (57 of 778
+  members, by the code generation fixes of cc370 1.6.1 to 1.6.5; an audit of
+  the 64-bit arithmetic found no function miscompiled by 1.6.0, and 126
+  boundary checks on MVS give the same output with either archive). From
+  2.30.0 both are compiled with 1.6.5 and are the same archive, byte for byte
+  except the assembly date stamps.
+
 ## [2.29.2] - 2026-11-08
 
 ### Changed
