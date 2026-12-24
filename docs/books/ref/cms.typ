@@ -562,7 +562,9 @@ active anchor is not changed. It is the caller's to switch, with
 #cmd("__crtset()").
 
 A value of #var("stacklen") of 0, or below 4096, takes the length of the stack of a
-program, 256 KB.
+program, 64 KB. A stack of 32 KB or more has a guard zone at its end, as the stack
+of a program has: see the section "The Stack and Its Guard Zone" in
+"Programs for CMS", of the _LIBC/370 Programmer's Guide_.
 
 === Returns
 The anchor of the new environment, or #cmd("NULL") when the virtual machine has

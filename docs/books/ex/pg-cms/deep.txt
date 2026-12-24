@@ -1,0 +1,10 @@
+> tdeep 40
+going down 40 levels
+and back up
+atexit: the handler ran
+Ready;
+> tdeep 100
+going down 100 levels
+@@STKOVF - C stack overflow in TDEEP: 57492 of 65536 bytes used
+atexit: the handler ran
+Ready(04095);
