@@ -241,8 +241,8 @@ The resident copy of the library (#848: one copy in a saved segment that every
 user of the system shares, `SEGMENT LOAD ... ( SYSTEM SHARE`) must not hold one
 writable word. A store into a shared page makes CP give the writing user a
 private copy of the whole segment (`SHARED PAGE F20000 ALTERED`, then `SHARED
-SYSTEM GCCLIB REPLACED WITH NON-SHARED COPY`, measured on VM/370 CE 1.2 by
-MVS-2849), and nobody hears of it but CP. The CMS archive has exactly one
+SYSTEM GCCLIB REPLACED WITH NON-SHARED COPY`, measured on a VM/370 CE 1.2
+guest, see #848), and nobody hears of it but CP. The CMS archive has exactly one
 such word, `@@CRTANC` in `src/cms/crt/@@crtget.asm`. This is part 1 of three:
 the anchor, the field it moves to, and the check. The resident TEXT itself, its
 stubs and its vector table are #909 and #910.
