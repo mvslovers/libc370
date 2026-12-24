@@ -341,6 +341,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `<cms/stdio.h>` and "On CMS" notes in `fopen()`, `tmpfile()`, `tmpnam()`,
   `fseek()` and `ftell()`.
 
+### Fixed
+- **`signal()`, `raise()` and the default signal handler no longer fault when
+  the table of handlers cannot be had (#872).** The table is made on the first
+  use, in a block of storage kept for the program. Without it (no program
+  anchor, or no free storage for the block) the three functions indexed a null
+  pointer: a protection exception on CMS (`DMSITP141T`; the code is the same
+  on MVS), after `__wsaget()` had written its "out of memory" message to the
+  console.
+  `signal()` now gives `SIG_ERR` with `errno` set to `ENOMEM`, `raise()` gives
+  -1 with `ENOMEM` and does not call a handler, and the default handler skips
+  the reset to `SIG_DFL`, so that its default processing (`exit()` for
+  `SIGABRT`) still runs. The table is made as before on the next call once
+  storage is back. For CMS and for MVS: three members of the MVS `libc.a`
+  change (`signal.o`, `raise.o`, `@@sigdfl.o`). `test/cms/sigoom` runs the
+  free storage out before the first `signal()`; before the change it ended in
+  `DMSITP141T` on the guest.
+
 ## [2.29.2] - 2026-11-08
 
 ### Changed

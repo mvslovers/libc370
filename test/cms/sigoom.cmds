@@ -1,0 +1,3 @@
+# sigoom: the free storage is run out before the first signal(), so the table of handlers
+# cannot be made; the program frees it again before it reports
+tsigoom

@@ -20,7 +20,11 @@ void __sigdfl(int sig)
     /* reset the signal (sig) to default signal handler */
     if (sig >= SIGABRT && sig <= SIGTERM) {
         __SIGHDL *sighdl = __sighdl();
-        sighdl[sig] = SIG_DFL;
+
+        /* no table of handlers (#872): nothing to reset */
+        if (sighdl) {
+            sighdl[sig] = SIG_DFL;
+        }
     }
 
     /* default processing for signal sig */

@@ -1,6 +1,6 @@
 # test/cms: the CMS programs on a VM/370 guest
 
-Twenty-five small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
+Twenty-seven small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
 (`<sysroot>/cms/include` and `cms/lib/libc.a`), run on a throwaway VM/370 Community Edition
 guest, and their console output compared with the files in `fixtures/`. They are started by
 hand; mbt does not run them.
@@ -60,6 +60,7 @@ lines send them to the guest.
 | `nucon` | `tnucon`, and `tnucon exec` with a typed line | `<cms/nucon.h>` (#846): the flag byte is at X'5E6' and NUCON is 3232 bytes (from the macro); the halt and trace flags set and cleared one at a time and together, each read back by `cms_flag()` and by a raw read of the byte, the other bits kept, the PSW key (14) and the system mask unchanged after every call; a flag that is not one is `EINVAL`; a reserved word of NUCON written, read back raw and put back; offsets at the end, past the end, off a word and `(size_t)-4` are `EINVAL` and the words around them keep their value; with the mask disabled before the call it is still disabled after it and restored as it was; a REXX EXEC started with the trace flag set stops in its interactive trace (`trace off` typed), the flag is clear after it, and the same EXEC with the flag clear runs plain |
 | `conwait` | `tconwait`, with a typed line | `console_wait()` of `<cms/console.h>` (#849): returns 0 with `errno` unchanged when nothing was written, after 40 lines written with `printf()` and `fflush()` (the console shows every line before the prompt), and twice in a row; then `console_read()` takes the typed line |
 | `txtlib` | `!deck` of the TEXT deck, `LIBC TXTLIB` and `CC370RT TXTLIB`; `load`, `genmod`, the MODULE; `reslib load ( name`, `reslib list`, the resident command | without a library `LOAD` names the three open externals of the deck (`@@CRT0`, `PRINTF`, `@@UDIVDI`) and ends with 4; with `GLOBAL TXTLIB LIBC CC370RT` it resolves them, the `GENMOD` runs with its arguments and a `long long` division, `RESLIB LOAD` resolves the same way and the resident command runs too |
+| `sigoom` | `tsigoom` | `signal()`, `raise()` and the default handler with the free storage run out before the first `signal()` (#872): the table of handlers cannot be made, `__wsaget()` writes its message to the console, `signal()` gives `SIG_ERR` and `ENOMEM`, `raise()` gives a value that is not 0 and does not call the handler, `SIG_DFL` called directly returns; with the storage given back the table is made, `signal()` gives the handler, `raise()` calls it once and the default handler resets it |
 
 ## Programs loaded into the resident library
 
