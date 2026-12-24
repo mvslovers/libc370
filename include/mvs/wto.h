@@ -7,6 +7,21 @@
 /* wto() does not change buf (#404) */
 extern void wto(const char *buf);
 
+/* wtof(), vwtof(), wtorf(), vwtorf() and wtodumpf() format their text with
+   a formatter of their own, not vsnprintf() (#902): the printf engine and the
+   floating-point conversion no longer come with every program that writes a
+   console message.  It does
+       %d %i %u %x %X %o %p %c %s %%
+   with the flags - 0 + space #, a width and a precision (also *), and the
+   length modifiers h hh l z t; %p is eight upper-case hex digits.
+   A conversion it does not do is written as it stands in the format, and its
+   argument is taken so that the later ones are read right:
+       %e %E %f %F %g %G %a %A   a double      "%8.3f" is written "%8.3f"
+       %ll %j (64 bit)           two words     "%lld" is written "%lld"
+       %n                        a pointer     nothing is stored
+       any other                 nothing taken "%y" is written "%y"
+   Format such a value into a buffer with sprintf() and pass it as %s.
+   The text is cut at 4095 characters (79 for the title of wtodumpf()). */
 extern void vwtof(const char *text, va_list tList)
                                         __attribute__((format(printf, 1, 0)));
 

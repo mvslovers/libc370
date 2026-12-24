@@ -11,6 +11,7 @@
 #include "mvs/wto.h"
 #include "stddef.h"
 #include "ibm/mvs/ihacde.h"
+#include "src/internal/wtofmt.h"
 
 void
 vwtorf(char *reply, unsigned replymax, const char *text, va_list tList)
@@ -21,7 +22,7 @@ vwtorf(char *reply, unsigned replymax, const char *text, va_list tList)
     char    *last;
     char    buf[4096];
 
-    len = vsnprintf(buf, sizeof(buf), text, tList);
+    len = __wtovsn(buf, sizeof(buf), text, tList);   /* #902 */
     if (len >= sizeof(buf)) len = sizeof(buf) - 1;
     buf[len] = 0;
 
