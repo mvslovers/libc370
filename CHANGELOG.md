@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.30.0] - 2026-12-24
+
 ### Changed
 - **Needs cc370 1.6.5 or later (#900).** The minimum in `sdk/cc370.json` is
   1.6.5 (was 1.6.0 since 2.8.0); every public header stops with
