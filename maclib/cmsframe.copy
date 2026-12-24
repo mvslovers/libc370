@@ -8,6 +8,11 @@
 *  (src/cms/call/cmscall.c mirrors PARMLIST as struct cmswords, so
 *  the words stay in this order).  CLIBCRT and CLIBGRT have to be
 *  copied in before this member.
+*
+*  One word is the resident build's alone (#909): PGMBLK, below.
+*  CRTMODE says which build this is, so it is copied here and every TU
+*  that has CMSFRAME agrees with the others.
+         COPY  CRTMODE
 STACK    DSECT
 SAVEAREA DS    18F
 DUMMYPTR DS    F                 => language work area, unused in C
@@ -26,6 +31,13 @@ ARGEVBLK DS    A                 the EVALBLOK cms_return() gave to
 HEAPANC  DS    A                 the entry's malloc() heap, 0 until the
 *                                first small block; @@EXITA frees it
 *                                (src/cms/storage/heap.c)
+         AIF   (NOT &CRTRES).NOPGM
+*  The resident build only (#909): the words a program linked with
+*  the stubs hands over (res/@@crt0.asm): A(main), A(__premain) or 0,
+*  and A(@@STKLEN) or 0.  MAIN and @@PREMAI of the resident copy
+*  (res/main.asm) read them through this word.
+PGMBLK   DS    A                 A(the program's words)
+.NOPGM   ANOP
          DS    0D
 * The stack guard: the last 8 KB of the block, in whole 2 KB
 * storage-key units, have the key of the nucleus.  A store into them

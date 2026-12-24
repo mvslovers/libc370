@@ -42,6 +42,17 @@ NAME.cmds, one guest command per line:
     !anchor resident      the program is linked in front of the resident build of the library (the
                           anchor in a nucleus field, #908) and, for a TEXT deck, loaded against its
                           TXTLIB: run.sh reads this line and hands over the build directory
+    !stubs                the program is linked with LIBCRES (the stubs), not with the library: it
+                          needs the resident copy (#909); run.sh reads this line, and with STUBS=1
+                          every program of the suite is run that way
+    !copy MODE            (a step) what the guest has loaded as the resident copy, LIBC370 TEXT:
+                          none (nothing: a loaded copy is deleted), reslib (RESLIB LOAD ( NAME
+                          LIBC370), nucxtext (NUCXTEXT ( SYSTEM PERM), old (NUCXTEXT of a copy of
+                          the program's major and an older minor), oldmajor, newmajor (an older or a
+                          newer major).  The texts are BUILD/copy-NAME.text (run.sh makes them with
+                          sdk/mklibc.py reslib), the tree's own is the resident build's
+                          libc370.text.  A program of a suite run with STUBS=1 that has no !copy
+                          starts with the copy loaded by COPY=reslib or nucxtext
     !source FILE.c        the C source, when it is not NAME.c; the MODULE is named after the source
     !interp brexx130      the resident interpreter the commands run on: a bREXX 1.3.0 build, its
                           BREXX.text in the directory BREXX130 (run.sh skips the program without it)
@@ -220,13 +231,20 @@ def read_cmds(path):
             steps.append(("halt", line[len("!halt "):].strip()))
         elif line.startswith("!origin "):
             steps.append(("origin", line.split()[1]))
-        elif line.startswith(("!source ", "!interp ", "!anchor ")):
+        elif line.startswith("!copy "):
+            steps.append(("copy", line.split()[1]))
+        elif line.startswith(("!source ", "!interp ", "!anchor ", "!stubs")):
             continue            # read by directive(), not a step
         elif line.startswith("!type "):
             steps[-1] = steps[-1] + (line[len("!type "):],)
         else:
             steps.append(("cmd", line.strip()))
     return steps
+
+
+def has_line(path, text):
+    """Whether the .cmds file has a line that is exactly TEXT."""
+    return any(line.strip() == text for line in open(path).read().splitlines())
 
 
 def directive(path, name):
@@ -305,6 +323,38 @@ def load_interp(g, test, build, text):
         sys.exit("FAIL %s: the interpreter is not bREXX 1.3.0: %s" % (test, out))
 
 
+COPY_VARIANTS = ("old", "oldmajor", "newmajor")
+
+
+def load_copy(g, test, build, mode):
+    """What the guest has as the resident library: the copy of MODE, or none.
+    A copy that is there is deleted first (it is a RESLIB entry or a nucleus
+    extension, whichever loaded it).  The text is read in as LIBC370 TEXT."""
+    g.cms("reslib delete libc370", 30)
+    g.cms("nucxdrop libc370", 30)
+    if mode == "none":
+        return
+    if mode in ("reslib", "nucxtext"):
+        path = os.environ.get("RESLIB_TEXT") or os.path.join(build, "libc370.text")
+    elif mode in COPY_VARIANTS:
+        path = os.path.join(build, "copy-%s.text" % mode)
+    else:
+        sys.exit("FAIL %s: !copy %s: want none, reslib, nucxtext, %s" % (test, mode, ", ".join(COPY_VARIANTS)))
+    if not os.path.isfile(path):
+        sys.exit("FAIL %s: !copy %s: no %s" % (test, mode, path))
+    with open(path, "rb") as f:
+        send(g.g, f.read())
+    out = g.cms("readcard LIBC370 TEXT a ( replace", 300)
+    if "ERROR: timed out" in out:
+        sys.exit("FAIL %s: READCARD LIBC370 TEXT: %s" % (test, out))
+    if mode == "reslib":
+        out = g.cms("reslib load libc370 ( name libc370", 120)
+    else:
+        out = g.cms("nucxtext libc370 ( system perm", 120)
+    if "UNDEFINED" in out or "ERROR: timed out" in out or not re.search(r"^Ready;", out, re.M):
+        sys.exit("FAIL %s: loading the copy (%s): %s" % (test, mode, out))
+
+
 def put_file(g, test, step):
     """A !file block: its cards to the reader, READCARD as an F 80 file. An empty reader
     is a failure: the file is not on the disk, and the program would find nothing."""
@@ -347,6 +397,11 @@ def run(name, test, build, update):
                 load_module(g, test, "T" + step[1].upper(), os.path.join(build, step[1] + ".vmarc"))
         steps = [step for step in steps if step[0] != "module"]
 
+    # a program of the suite linked with the stubs (STUBS=1) starts with the copy loaded
+    if has_line(cmds, "!stubs") or os.environ.get("STUBS"):
+        if not any(step[0] == "copy" for step in steps):
+            load_copy(g, test, build, os.environ.get("COPY", "reslib"))
+
     if interp:
         if interp != "brexx130":
             sys.exit("FAIL %s: unknown interpreter %s" % (test, interp))
@@ -378,6 +433,9 @@ def run(name, test, build, update):
             text = g.cms("readcard %s %s a ( replace" % (fn, ft), 300)
             if "ERROR: timed out" in text:
                 sys.exit("FAIL %s: READCARD %s %s: %s" % (test, fn, ft, text))
+            continue
+        if step[0] == "copy":
+            load_copy(g, test, build, step[1])
             continue
         if step[0] == "clock":
             text = g.cms("cp query time", 30)

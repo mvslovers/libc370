@@ -1,0 +1,47 @@
+# stubs: hello linked with LIBCRES TXTLIB, the stubs, against the resident copy in each way it can be
+# there (#909).  Without a copy the program says what to do and ends with return code 40.  With the
+# copy loaded by RESLIB LOAD or by NUCXTEXT it runs, twice in a row and then another program too.  A
+# copy of the program's major with an older minor ends with 42, so does a copy of an older major, a
+# newer major ends with 43; a program that is refused has run nothing of the library.  A program that HX
+# ended leaves its anchor behind, and the next one starts through the stub all the same.
+!source hello.c
+!stubs
+!module args
+!module anchor
+!file HIGCC EXEC
+/* REXX */
+say 'the guest interpreter, which runs on GCCLIB, calls the program'
+address command 'thello'
+say 'its return code' rc
+exit 0
+!end
+!copy none
+thello
+!copy reslib
+thello
+reslib list
+thello
+targs one two
+# the guest's own interpreter is a program of the other library, GCCLIB, which the guest has loaded
+# (NUCXMAP): both copies are in the machine and a program of each runs under the other
+exec higcc
+# a program ended by HX leaves its anchor in the field of NUCON.  The next one, started through the
+# stub, reads it as the previous anchor, runs, and puts it back; nothing of the copy has used the
+# word before this program's @@CRT0 stored its own (review remark S1 of #911)
+!halt tanchor spin
+tanchor look
+thello
+tanchor look
+tanchor reset
+tanchor look
+!copy nucxtext
+thello
+targs one two
+!copy old
+thello
+!copy oldmajor
+thello
+!copy newmajor
+thello
+!copy none
+thello

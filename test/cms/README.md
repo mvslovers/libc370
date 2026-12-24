@@ -9,6 +9,16 @@ hand; mbt does not run them.
     CC370_DIR=~/src/cc370 test/cms/run.sh hello rc     only these
     UPDATE=1 CC370_DIR=... test/cms/run.sh disk        write fixtures/disk.out, then read the diff
 
+**The stubs (#909).** A program whose `.cmds` has the line `!stubs` is linked with `LIBCRES`
+(`-L<ANCHOR_LIBDIR>/reslib -lcres`, in `build/cms-test/stubs/`) and run against the resident copy:
+the step `!copy MODE` loads `LIBC370 TEXT` (none, `reslib`, `nucxtext`, or a copy of another version
+that `run.sh` makes with `sdk/mklibc.py reslib`), and without one a program of the suite starts with
+the copy loaded as `COPY` says (default `reslib`). `STUBS=1 test/cms/run.sh` runs **every plain
+MODULE of the suite** that way, against the fixtures of the static build: the console must be the
+same, which is the proof that a program does not see the difference (the programs that load their own
+text, `!resident`, `!deck`, `!origin` and `!interp`, are skipped and printed as `SKIP`). It needs the
+resident build: `python3 sdk/mklibc.py build --target cms`.
+
 `run.sh` ends with return code 0 when every program that ran matched its fixture. Each program
 gets its own guest (`vm370-target up`, about ten seconds, and `down` at the end, also after a
 failure). `GUEST=NAME` uses an instance you started and set up yourself instead
@@ -39,6 +49,8 @@ lines send them to the guest.
 |---|---|---|
 | `hello` | `thello` | start, `printf`, return code 0 |
 | `anchor` | `tanchor`, `tanchor look`, `tanchor spin` ended by `HX`, `!abend tanchor prot`, `tanchor reset` (`!anchor resident`, see below) | the resident build of the anchor (#908): A(CLIBCRT) is `NUSERFWD` of NUCON (X'464', read raw) at the start, follows `__crtset()` through two more environments of `__crtnew()` and is the first one's again after `__crtfree()`, 100 times; a program that ends puts back what the field held, one that is ended by `HX` or by a protection exception leaves its anchor and the next program finds it ("an anchor left behind") and runs, `reset` clears it; the same program on the static build fails every "field" line and ends with return code 1 |
+| `stubs` | `thello` linked with `LIBCRES` (`!stubs`), and `!copy` steps: none, `reslib`, `nucxtext`, `old` (a copy of the program's major and an older minor), `oldmajor`, `newmajor`; `targs` and `tanchor` as second and third program; an EXEC of the guest's GCCLIB interpreter calling `thello` | the stubs and the copy (#909): without a copy the message and return code 40; with the copy loaded by `RESLIB LOAD` or by `NUCXTEXT` the program runs, repeatedly and with other programs; 42 for an older minor and an older major, 43 for a newer major; a program ended by `HX` before one started through its stub; the GCCLIB interpreter and a program of this library in one machine |
+| `stubdat` | `tstubdat arg` (`!stubs`, `!copy nucxtext`) | what a program with stubs reads other than by calling (#909): the tables of `<ctype.h>` and the constants of `<float.h>`, `SIG_DFL`/`SIG_IGN`, a callback to the program, a library function as a callback, `__premain()`, `__stklen`, `long long` of the run-time |
 | `fileio` | `tfileio`, `listfile` | three lines to an `F 80` file and back; the file ends up F 80, 3 records |
 | `rc` | `trc`, `trc return 3`, `trc exit 57` | `Ready;`, `Ready(00003);`, `Ready(00057);`; `atexit` handlers run, last registered first |
 | `args` | typed with no, plain and mixed-case arguments, and from an EXEC | `argc` and every `argv`; `argv(argc)` is NULL |

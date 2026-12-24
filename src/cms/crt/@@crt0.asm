@@ -32,6 +32,20 @@
 *  The layout of the block's head is CMSFRAME (maclib/), shared with  *
 *  @@EXITA.                                                           *
 *                                                                     *
+*  The resident build (&CRTRES, CRTMODE; #909) has a second entry,    *
+*  @@CRT0S, for the start-up of a program linked with the stubs      *
+*  (res/@@crt0.asm), which reaches it through the vector table with   *
+*  what CMS gave that program in R0, R1, R13 and R14 and its          *
+*  registers already saved in the CMS save area: this entry does not  *
+*  save them again.  The program is not part of the resident copy, so *
+*  R5 is the address of three words of the program's: A(main),        *
+*  A(__premain) or 0 and A(@@STKLEN) or 0.  The first two are kept in *
+*  the frame (PGMBLK) for MAIN and @@PREMAI (res/main.asm), which     *
+*  stand in for the program's symbols the library's @@START asks for; *
+*  the third replaces the weak @@STKLEN of this member.  @@CRT0       *
+*  itself is entered from CMS as ever (a program linked with the      *
+*  resident archive, test/cms/anchor): R5 is 0 there.                 *
+*                                                                     *
 *  Without storage for the stack it types a message and returns 104   *
 *  to CMS; it cannot run C code without a stack.                      *
 *                                                                     *
@@ -47,14 +61,35 @@
          ENTRY @@CRT0
 @@CRT0   DS    0H
          STM   R14,R12,12(R13)          Save CMS's registers
+         AIF   (&CRTRES).RESENT
          LR    R12,R15
          USING @@CRT0,R12
+         AGO   .ENDENT
+.RESENT  ANOP
+         SR    R5,R5                    no words of a program: its own
+         LR    R12,R15                  main and @@STKLEN
+         USING @@CRT0,R12
+         B     CRT0BODY
+         ENTRY @@CRT0S
+@@CRT0S  DS    0H                       from the stubs: registers saved
+         LR    R12,R15
+         LA    R2,@@CRT0S-@@CRT0
+         SR    R12,R2                   R12 = @@CRT0
+CRT0BODY DS    0H
+.ENDENT  ANOP
          LR    R11,R1                   PLIST, call type high
          LR    R10,R0                   EPLIST
 *
          WXTRN @@STKLEN
          SR    R8,R8                    0: the default stack length
          ICM   R1,15,=V(@@STKLEN)       Get stack length address
+         AIF   (NOT &CRTRES).ENDLEN
+         LTR   R5,R5                    from the stubs: the program's
+         BZ    HAVELEN                  own words say where it is
+         ICM   R1,15,8(R5)
+HAVELEN  DS    0H
+         LTR   R1,R1
+.ENDLEN  ANOP
          BZ    BUILD                    No, use default
          L     R8,0(,R1)                Yes, load stack size value
 BUILD    DS    0H
@@ -86,6 +121,9 @@ BUILD    DS    0H
          CRTAGET R0,R15
          ST    R0,CRTPREV
          CRTAPUT R4,R15,WORK=R1,SLOT=MAINSTK-STACK(,R2)
+         AIF   (NOT &CRTRES).NOBLK
+         ST    R5,PGMBLK                the program's words (see above)
+.NOBLK   ANOP
 *
          LR    R13,R2                   Our frame
          DROP  R2

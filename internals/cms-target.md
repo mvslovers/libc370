@@ -241,11 +241,11 @@ The resident copy of the library (#848: one copy in a saved segment that every
 user of the system shares, `SEGMENT LOAD ... ( SYSTEM SHARE`) must not hold one
 writable word. A store into a shared page makes CP give the writing user a
 private copy of the whole segment (`SHARED PAGE F20000 ALTERED`, then `SHARED
-SYSTEM GCCLIB REPLACED WITH NON-SHARED COPY`, measured on VM/370 CE 1.2 by
-MVS-2849), and nobody hears of it but CP. The CMS archive has exactly one
+SYSTEM GCCLIB REPLACED WITH NON-SHARED COPY`, measured on a VM/370 CE 1.2
+guest, see #848), and nobody hears of it but CP. The CMS archive has exactly one
 such word, `@@CRTANC` in `src/cms/crt/@@crtget.asm`. This is part 1 of three:
 the anchor, the field it moves to, and the check. The resident TEXT itself, its
-stubs and its vector table are #909 and #910.
+stubs and its vector table are #909 (`internals/cms-reslib.md`); #910 is the book.
 
 **Two builds from one source.** The assembly-time variable is `&CRTRES`, set by
 the copy member `CRTMODE`: `maclib/cms/crtmode.copy` says 0 (the static build,
@@ -294,7 +294,9 @@ read from VM/SP). The four demands, and what answers each:
   `begin`, after `QUERY SEARCH` and `STATE`, after a protection exception and
   after `HX`.
 - *per virtual machine, writable by the library:* NUCON is the machine's own
-  storage; the store needs the window below.
+  storage (page 0 is never in the shared segment: what was measured and what
+  was not is in `internals/cms-reslib.md`, S2); the store needs the window
+  below.
 
 What it costs: another program of the installation may claim the same word
 ("exclusive use of user" is a promise CMS makes, not one between users). The
@@ -309,7 +311,8 @@ writes R2, so the macro saves R2 and puts it back, and the mask and R2 are kept
 in eight bytes of the C stack (at `76(R13)`, the next free bytes, for the two
 routines that have no frame of their own; in `@@CRT0`, in the new frame's
 stack area, which nothing uses before `@@START`), never in a word of the
-library. `STNSM x,0` assumes a PSW in BC mode, as there. A read needs nothing:
+library. `STNSM x,0` assumes a PSW in BC mode, as there (`CRTAPUT` says so as
+well). A read needs nothing:
 the field is fetched at its absolute address, `L R,1124`.
 
 **What it leaves after an entry that does not end.** An abend (`DMSITP141T`) or
@@ -323,6 +326,17 @@ behind`), and a program that wants a clean field ends with `CRTPREV` cleared
 (`tanchor reset`). The static build has no such word to leave: the next MODULE
 is loaded with a clear one. It is a difference in what is left over, not in
 what a program sees.
+
+The rule behind it, now that a program started through a stub reaches the same
+`@@CRT0`: **no routine of the library may read the field, or use what it holds,
+before `@@CRT0` has stored its own anchor.** Today nothing does: the command
+`LIBC370` the stubs ask the copy for does not touch the field, and `@@CRT0`
+reads the old value only to save it (`CRTPREV`). The eye catcher `CLIBCRT ` of
+the area is therefore not checked before the field is used, because the field
+is not used before an `@@CRT0` has made it good; a routine that could run
+earlier (an exit routine, a command of the copy that is not a lookup) checks
+the eye catcher first. `test/cms/stubs` runs a stub-started program after one
+that `HX` ended.
 
 **The test.** `test/cms/anchor` (`!anchor resident` in `anchor.cmds`: the
 program is linked against `build/cms-resident/libc.a` and `run.sh` makes the

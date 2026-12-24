@@ -2009,6 +2009,16 @@ Pointers only. The reasoning lives in the closing comments and the PRs.
     of the resident library". `test/cms/` `anchor`. Open: VM/SP's NUCON is not
     read (maclib370 has CE 1.2's only); another program of an installation may
     claim `NUSERFWD`; the resident TEXT, stubs and vector table are #909/#910.
+  - #909 (part 2 of 3 of the resident library) - `sdk/reslib.tsv` (the entry
+    list, checked by the build), `@@LIBVT`, `LIBC370 TEXT` (the copy) and
+    `LIBCRES TXTLIB` (the stubs, the start-up with the version check),
+    `mklibc.py build --target cms` making both builds. Hello 7 pages static,
+    1 with stubs; the interpreter 70 and 53; the copy 39 pages.
+    `internals/cms-reslib.md`; `test/cms/` `stubs`, `stubdat`, `STUBS=1`. Open:
+    two users in one saved segment and the Transient Area are not measured
+    (#910 defines the segment); the stubs of a program that is itself in a
+    shared segment do not work; the numbers for `printf`-heavy programs are
+    unchanged by this (#856).
   - #796 (PR #823) - `<cms/console.h>`: the program stack (`console_stack()`
     LIFO/FIFO, `console_stacked()`), a terminal read past the stack
     (`console_read()`), and the CMS build as `cms/lib/libc.txtlib` for `LOAD`

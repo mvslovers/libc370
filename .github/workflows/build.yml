@@ -311,13 +311,27 @@ jobs:
 
       # the resident copy of the library holds no writable word (#908): the
       # check runs in every CMS build (static and resident), the resident build
-      # differs from the static one in the seven members that touch the anchor
-      # and in no other
+      # differs from the static one in the ten members that touch the anchor or
+      # the length of the first frame (#909) and in no other
       - name: Resident anchor, no writable word
         run: |
           python3 test/cms/test_cmsdata.py
           python3 sdk/mklibc.py build --target cms --anchor resident
           python3 sdk/libcmp.py --target cms --anchor resident
+
+      # the resident library, part 2 (#909): the entry list is the archive's
+      # (the build checked it, the host test plants each way it can go wrong),
+      # and on a PR no name of the base's list has moved
+      - name: Entry list of the resident library (sdk/reslib.tsv)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 test/cms/test_reslib.py
+          python3 sdk/reslib.py check
+          if [ -n "$BASE" ]; then
+            git fetch --depth 1 origin "$BASE"
+            python3 sdk/reslib.py check --against "$BASE"
+          fi
 
       - name: Install into a sysroot
         run: |
@@ -325,6 +339,9 @@ jobs:
           prefix=$(dirname "$(dirname "$(readlink -f "$(command -v cc370)")")")/cc370
           test -f "$prefix/cms/lib/libc.a"
           test -f "$prefix/cms/lib/libc.txtlib"
+          test -f "$prefix/cms/lib/libc370.text"
+          test -f "$prefix/cms/lib/libcres.txtlib"
+          test -f "$prefix/cms/lib/libcres.a"
           test -f "$prefix/cms/include/stdio.h"
           test -f "$prefix/cms/include/cms/crt.h"
           test -f "$prefix/cms/include/cms/console.h"

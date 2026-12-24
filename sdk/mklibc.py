@@ -23,7 +23,8 @@ Usage:  python3 sdk/mklibc.py build      # compile/assemble/archive into build/s
 
 A second target, VM/370 CMS (3.0.0, #790), is built from the same tree:
 
-        python3 sdk/mklibc.py build --target cms     # build/cms/libc.a, libc.txtlib
+        python3 sdk/mklibc.py build --target cms     # build/cms/libc.a, libc.txtlib, and
+                                                     # the resident build, build/cms-resident
         python3 sdk/mklibc.py install --target cms   # <sysroot>/cms/{include,lib}
         python3 sdk/mklibc.py stage DIR --target cms # DIR/{include,lib}
 
@@ -36,6 +37,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dupscan                    # duplicate-external gate, see #151
 import cmsinv                     # object-deck reader, the cms replacement list (#790)
 import cmsdata                    # no writable word under src/cms (#908)
+import reslib                     # the entry list, the vector table and the stubs (#909)
 import headermap                  # which headers a target ships (#790)
 import package                    # the cc370 minimum, for the cms target
 
@@ -241,7 +243,7 @@ _asminc = {}
 
 
 def asminc():
-    if TARGET not in _asminc:
+    if (TARGET, ANCHOR) not in _asminc:
         # the JES2 mappings of hasp/ are MVS's; libc370's own maclib/ is both
         # CMS: maclib/cms/ has the anchor's macros and CRTMODE; the resident
         # anchor's CRTMODE, in maclib/cms-resident/, comes before it (#908)
@@ -249,8 +251,8 @@ def asminc():
             ((f"{ROOT}/maclib/cms-resident",) if ANCHOR == "resident" else ()) +
             (f"{ROOT}/maclib/cms", f"{ROOT}/maclib"))
         dirs = maclib370_dirs() if TARGET == "mvs" else maclib370_cms_dirs()
-        _asminc[TARGET] = [a for d in own + tuple(dirs) for a in ("-I", d)]
-    return _asminc[TARGET]
+        _asminc[(TARGET, ANCHOR)] = [a for d in own + tuple(dirs) for a in ("-I", d)]
+    return _asminc[(TARGET, ANCHOR)]
 
 
 VER_C = "@@ver.c"       # build-stamp TU, found by name wherever it sits (see gitrev)
@@ -502,7 +504,42 @@ def cmd_build():
         if r.returncode != 0:
             print("[libc] ar370 (TXTLIB) failed:", r.stderr); return 1
         print(f"[libc] OK -> {txtlib} ({os.path.getsize(txtlib) // 80} records)")
+        # 6. the resident copy: the entry list is the archive's, and the copy, the
+        # vector table and the stubs are made from it (#909)
+        if ANCHOR == "resident":
+            return cmd_reslib(os.path.join(BUILD, "reslib"))
     return 0
+
+
+def sysroot_cms_lib():
+    """The cms/lib of the compiler's sysroot: where the run-time archive is."""
+    _, inc, _ = sysroot()
+    return os.path.join(os.path.dirname(inc), "cms", "lib")
+
+
+def cmd_reslib(outdir, version=None):
+    """The entry list against the archive, then the resident copy and the stubs
+    into outdir (sdk/reslib.py, #909).  Resident build only: the table calls
+    names of the archive that the static build has no use for."""
+    if TARGET != "cms" or ANCHOR != "resident":
+        print("[reslib] needs --target cms --anchor resident")
+        return 1
+    incs = asminc() + ["-I", os.path.join(outdir, "src")]
+    def asm(src, ofile):
+        r = run([AS370] + target_flags() + incs + ["-o", ofile, src])
+        if r.returncode != 0:
+            if os.path.exists(ofile):
+                os.remove(ofile)
+            return "as370 rc=%d %s: %s" % (r.returncode, os.path.basename(src),
+                                           (r.stderr or r.stdout).strip()[:300])
+        return None
+    def cc(csrc, ofile):
+        sfile = os.path.join(outdir, "src", os.path.basename(csrc)[:-2] + ".s")
+        err = compile_c(csrc, sfile, [f"-I{os.path.join(outdir, 'src')}"])
+        return err or asm(sfile, ofile)
+    return reslib.build(outdir, asm, f"{BUILD}/obj", version,
+                        os.path.join(sysroot_cms_lib(), "libcc370rt.a"), AR370,
+                        sdir=os.path.join(BUILD, "s"), compile=cc)
 
 
 # the headers an install put down, relative to include/, one per line, in
@@ -512,6 +549,11 @@ HDR_MANIFEST = "include-files.txt"
 # the cms archive as a CMS TXTLIB, beside libc.a in build/cms and in
 # <sysroot>/cms/lib (#796); on the guest it is LIBC TXTLIB
 TXTLIB = "libc.txtlib"
+# the resident library, beside them (#909): on the guest LIBC370 TEXT is the copy that
+# RESLIB LOAD, NUCXTEXT or a saved segment holds, and LIBCRES TXTLIB the stubs and the
+# start-up a program is linked with; libcres.a is the same for a link on the host
+RESIDENT_FILES = ("libc370.text", "libcres.txtlib", "libcres.a")
+RESIDENT_DIR = f"{ROOT}/build/cms-resident/reslib"
 
 
 def shipped_headers(target=None):
@@ -591,6 +633,34 @@ def remove_headers(inc, names):
     return gone
 
 
+def build_first(tag, path, hint=""):
+    """The message of an install or a stage that finds no build."""
+    print(f"[{tag}] build first (no {path}){hint}")
+
+
+RESIDENT_HINT = ": python3 sdk/mklibc.py build --target cms"
+
+
+def missing_resident():
+    """-> the first file of the resident library that the build has not made, or None."""
+    return next((f"{RESIDENT_DIR}/{f}" for f in RESIDENT_FILES
+                 if not os.path.exists(f"{RESIDENT_DIR}/{f}")), None)
+
+
+def stage_cms(lib):
+    """The cms files beside libc.a: the TXTLIB for linking on the guest (#796), and the
+    resident copy and the stubs from the resident build (#909).  -> False when the
+    resident build is missing."""
+    shutil.copy(f"{BUILD}/{TXTLIB}", f"{lib}/{TXTLIB}")
+    lacking = missing_resident()
+    if lacking:
+        build_first("stage", lacking, RESIDENT_HINT)
+        return False
+    for f in RESIDENT_FILES:
+        shutil.copy(f"{RESIDENT_DIR}/{f}", f"{lib}/{f}")
+    return True
+
+
 def stage(inc, lib, mac):
     """Copy headers, libc.a and macros into three directories; for cms, the
     headers and libc.a into two (mac is None: CMS has no macros of libc370's
@@ -599,7 +669,7 @@ def stage(inc, lib, mac):
     sdk/package.py (into a staging tree, #326)."""
     libc = f"{BUILD}/libc.a"
     if not os.path.exists(libc):
-        print("[stage] build first (no", libc + ")"); return None
+        build_first("stage", libc); return None
     for d in (inc, lib, mac):
         if d:
             os.makedirs(d, exist_ok=True)
@@ -612,9 +682,7 @@ def stage(inc, lib, mac):
     # libc.a, with the C startup @@CRT0 in it
     shutil.copy(libc, f"{lib}/libc.a")
     if TARGET == "cms":
-        # and the TXTLIB for linking on the guest (#796)
-        shutil.copy(f"{BUILD}/{TXTLIB}", f"{lib}/{TXTLIB}")
-        return n, 0
+        return (n, 0) if stage_cms(lib) else None
     # assembler macros: hasp/ (the JES2 mappings) and maclib/ (libc370's own)
     # -> one dir as370 finds by default (<exedir>/../macros).  The IBM macros
     # are maclib370's, in <sysroot>/maclib370/mvs/macros (#494, #785).
@@ -640,7 +708,7 @@ def cmd_stage(prefix):
     if r is None:
         return 1
     if TARGET == "cms":
-        print(f"[stage] cms: {r[0]} headers, libc.a, {TXTLIB} -> {prefix}")
+        print(f"[stage] cms: {r[0]} headers, libc.a, {TXTLIB}, {', '.join(RESIDENT_FILES)} -> {prefix}")
         return 0
     print(f"[stage] {r[0]} headers, libc.a, {r[1]} macro files -> {prefix}")
     return 0
@@ -681,13 +749,19 @@ def cmd_install_cms():
         return 1
     for f in ("libc.a", TXTLIB):
         if not os.path.exists(f"{BUILD}/{f}"):
-            print("[install] build first (no", f"{BUILD}/{f}" + ")"); return 1
+            build_first("install", f"{BUILD}/{f}"); return 1
+    # the resident library (#909): the copy, the stubs and their archive come from
+    # the resident build, which build --target cms makes after the static one
+    lacking = missing_resident()
+    if lacking:
+        build_first("install", lacking, RESIDENT_HINT); return 1
     cinc, clib = os.path.join(base, "cms", "include"), os.path.join(base, "cms", "lib")
     n, stale, kept, _ = install_into(cinc, clib, None)
     print(f"[install] target {triple}, cms")
     print(f"[install] {n} headers -> {cinc} ({stale} libc370 headers of the"
           f" previous install removed, {kept} other files kept)")
     print(f"[install] libc.a, {TXTLIB} -> {clib}")
+    print(f"[install] {', '.join(RESIDENT_FILES)} -> {clib}")
     return 0
 
 
@@ -699,7 +773,7 @@ def cmd_install():
     # <sysroot>/bin, so its default macro path <exedir>/../macros resolves here.
     mac = os.path.join(os.path.dirname(inc), "macros")  # <sysroot>/macros = <prefix>/cc370/macros
     if not os.path.exists(f"{BUILD}/libc.a"):
-        print("[install] build first (no", f"{BUILD}/libc.a" + ")"); return 1
+        build_first("install", f"{BUILD}/libc.a"); return 1
     if os.path.basename(inc) != "include" or \
             os.path.basename(os.path.dirname(inc)) != triple:
         print(f"[install] refusing to touch {inc}: not <prefix>/{triple}/include")
@@ -770,6 +844,7 @@ if __name__ == "__main__":
     for a in [a for a in argv if a.startswith("--target=")]:
         use_target(a.split("=", 1)[1])
         argv.remove(a)
+    anchor_given = any(a == "--anchor" or a.startswith("--anchor=") for a in argv)
     if "--anchor" in argv:                  # --anchor static|resident (cms)
         i = argv.index("--anchor")
         if i + 1 >= len(argv):
@@ -787,8 +862,24 @@ if __name__ == "__main__":
         if len(argv) != 2:
             sys.exit("usage: python3 sdk/mklibc.py stage DIR [--target mvs|cms]")
         sys.exit(cmd_stage(argv[1]))
+    if cmd == "reslib":                     # reslib NAME [--version X.Y.Z]: another copy
+        ver = None
+        if "--version" in argv:
+            i = argv.index("--version")
+            ver = tuple(int(x) for x in argv[i + 1].split("."))
+            del argv[i:i + 2]
+        if TARGET != "cms" or ANCHOR != "resident" or len(argv) != 2 \
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", argv[1]):
+            sys.exit("usage: python3 sdk/mklibc.py reslib NAME [--version X.Y.Z] "
+                     "--target cms --anchor resident (NAME: letters, digits, - and _)")
+        sys.exit(cmd_reslib(os.path.join(BUILD, "copies", argv[1]), ver))
     if cmd in ("build", "all"):
         rc = cmd_build()
+        # the cms target is two builds, the static one and the resident one (#908, #909),
+        # unless one of them is asked for
+        if rc == 0 and TARGET == "cms" and not anchor_given:
+            use_anchor("resident")
+            rc = cmd_build()
     if rc == 0 and cmd in ("install", "all"):
         rc = cmd_install()
     sys.exit(rc)
