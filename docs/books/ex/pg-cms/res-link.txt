@@ -1,0 +1,18 @@
+> listfile txdemo text a
+TXDEMO   TEXT     A1
+Ready;
+> listfile libcres txtlib a
+LIBCRES  TXTLIB   A1
+Ready;
+> global txtlib libcres
+Ready;
+> load txdemo
+THE FOLLOWING NAMES ARE UNDEFINED:
+@@UDIVDI
+Ready(00004);
+> global txtlib libcres cc370rt
+Ready;
+> load txdemo
+Ready;
+> genmod txdemo
+Ready;

@@ -1,0 +1,6 @@
+$ cc370 -mcms -O1 hello.c -o hello-static
+$ cc370 -mcms -O1 hello.c -o hello-res -L$PREFIX/cc370/cms/lib -lcres
+$ wc -c hello-static hello-res
+29134 hello-static
+ 1782 hello-res
+30916 total

@@ -13,7 +13,9 @@ headers; the build for MVS is not changed by it. A program that is compiled with
 #cmd("-mcms") is linked on a workstation with the CMS library and runs on CMS as a
 #cmd("MODULE"), a command that you start by typing its name. A program can also
 be linked on the CMS system itself, with the library as a #cmd("TXTLIB")
-(@pg-cms-txtlib).
+(@pg-cms-txtlib). From version 3.1.0 a program can also be linked without the
+library in it, with stubs that call a copy of the library that is already in
+storage (@pg-cms-res). Static linking stays the default.
 
 This chapter describes what the library does on CMS: how to install it, how a
 program starts, how it reaches files, the terminal and the clock, and what is not
@@ -87,19 +89,18 @@ the library for MVS, into the same CC/370 installation. It needs two things:
   #screen(raw(read("../ex/pg-cms/oldcc.txt")))
 ] <pg-cms-oldcc>
 
-Build and install with one command, in the source tree of LIBC/370:
-
-```
-make install-cms
-```
-
-or in two steps with the build script, which #cmd("make") runs as
-#cmd("mklibc.py all --target cms"):
+Build and install in two steps with the build script, in the source tree of
+LIBC/370:
 
 ```
 python3 sdk/mklibc.py build --target cms
 python3 sdk/mklibc.py install --target cms
 ```
+
+#note[*A defect* (libc370\#916): #cmd("make install-cms") runs both steps in one
+process, and from 3.1.0 it installs the resident build under the names
+#cmd("libc.a") and #cmd("libc.txtlib"). Use the two steps above until it is
+fixed.]
 
 @pg-cms-install-fig shows the run. The paths are shortened: #cmd("$PREFIX")
 stands for the installation prefix of CC/370.
@@ -108,15 +109,25 @@ stands for the installation prefix of CC/370.
   #screen(raw(read("../ex/pg-cms/install.txt")))
 ] <pg-cms-install-fig>
 
-The first line counts the sources of the build: 384 files of C and 22 of
-assembler. The library is made of the same translation units as the one for MVS,
-except those that call a service of MVS. The second line says that 70 of them are
-left out, and that CMS versions take the place of 16 of them. The archive has 406
-members. The fifth line says that seven external references remain
-open. They are the 64-bit arithmetic that #cmd("libcc370rt.a") of CC/370
-supplies, and #cmd("MAIN"), which the program defines; the link of a program
-closes them. The sixth line is the same members once more, written as a
-#cmd("TXTLIB") of 5641 records of 80 bytes (@pg-cms-txtlib).
+The build runs twice. The first run, lines 1 to 7, makes the static library. The
+first line counts the sources of the build: 385 files of C and 22 of assembler.
+The library is made of the same translation units as the one for MVS, except
+those that call a service of MVS. The second line says that 70 of them are left
+out, and that CMS versions take the place of 16 of them. The archive has 407
+members. The fourth line says that the static library has one writable word, the
+anchor of the program (@pg-cms-anchor). The sixth line says that seven external
+references remain open. They are the 64-bit arithmetic that #cmd("libcc370rt.a")
+of CC/370 supplies, and #cmd("MAIN"), which the program defines\; the link of a
+program closes them. The seventh line is the same members once more, written as a
+#cmd("TXTLIB") of 5740 records of 80 bytes (@pg-cms-txtlib).
+
+The second run, lines 8 to 16, makes the library for the resident way of linking
+(@pg-cms-res). It is the same source with the anchor kept in a word of the
+nucleus of CMS, so that the library has no writable word (line 11). Lines 15 and
+16 write the copy, #cmd("libc370.text"), and the stubs, #cmd("libcres.txtlib")
+and #cmd("libcres.a"), from it. The copy is 5157 records of 80 bytes and carries
+the version of the library, here 3.1.0. The stub library has 3136 records and 431
+members.
 
 #cmd("install --target cms") writes two directories next to the ones for MVS and
 changes nothing in them:
@@ -132,13 +143,22 @@ changes nothing in them:
   [#cmd("cc370/cms/lib/libc.txtlib")], [the same members as a #cmd("TXTLIB"),
     the library of a program that is linked on the CMS system
     (@pg-cms-txtlib). It is called #cmd("LIBC TXTLIB") there.],
+  [#cmd("cc370/cms/lib/libcres.a")], [the stubs of the resident library and the
+    start-up routine that goes with them, an archive of #cmd("ar370").
+    #cmd("-lcres") names it (@pg-cms-res-link).],
+  [#cmd("cc370/cms/lib/libcres.txtlib")], [the same members as a #cmd("TXTLIB"),
+    for a program that is linked on the CMS system. It is called
+    #cmd("LIBCRES TXTLIB") there.],
+  [#cmd("cc370/cms/lib/libc370.text")], [the copy of the library that the stubs
+    call, a TEXT file of 80-byte records. It is called #cmd("LIBC370 TEXT")
+    there (@pg-cms-res-load).],
 )
 
 #cmd("cc370 -mcms") takes its headers and its library from these directories and
 those of MVS are not looked at. #cmd("python3 sdk/mklibc.py stage DIR --target
 cms") writes the same two directories as #cmd("DIR/include") and
 #cmd("DIR/lib") for someone who packs the library; #cmd("DIR/lib") then holds
-both files.
+all five files.
 
 A program that is linked on the workstation with #cmd("cc370 -mcms") needs neither
 #cmd("libc.txtlib") nor anything of the next section. The #cmd("MODULE") it makes
@@ -201,6 +221,275 @@ a command too.
 #fig(caption: [The run of TXDEMO])[
   #screen(raw(read("../ex/pg-cms/txdemo.txt")))
 ] <pg-cms-txdemo-out>
+
+== The Resident Library <pg-cms-res>
+
+#idx("resident library")#idx("LIBCRES")#idx("LIBC370")#idx("stub")
+#idx("CMS", "resident library")#idx("RESLIB", "resident library")
+#idx("NUCXTEXT")#idx("saved segment")#idx("SEGMENT")
+A program that is linked the usual way holds the members of the library that it
+calls: a #cmd("MODULE") of hello world is 29 134 bytes, and loaded with
+#cmd("RESLIB LOAD") it takes 7 pages of storage. From version 3.1.0 the library
+can also stay out of the program. The program is then linked with
+#cmd("LIBCRES TXTLIB") instead of #cmd("LIBC TXTLIB"). That library holds a
+_stub_ for each function: a few instructions that jump to the function in a copy
+of the library that is already in storage. The copy is the file
+#cmd("LIBC370 TEXT"). It is loaded once for a virtual machine
+(@pg-cms-res-load), or once for the system in a saved segment
+(@pg-cms-res-seg).
+
+Static linking stays the default. #cmd("cc370 -mcms") uses #cmd("libc.a") unless
+you name #cmd("-lcres"), and #cmd("LIBC TXTLIB") is the library of a program
+that is linked on CMS (@pg-cms-txtlib). A program with stubs runs only where the
+copy is loaded. @pg-cms-res-tab shows what the two ways cost.
+
+#tab(caption: [A program linked statically and with stubs])[
+  #table(columns: (2.6in, 1fr, 1fr),
+    [], [Static], [With stubs],
+    [hello world, the #cmd("MODULE")], [29 134 bytes], [1 782 bytes],
+    [hello world, loaded with #cmd("RESLIB LOAD")], [7 pages], [1 page],
+    [a REXX interpreter of 422 880 bytes of TEXT, loaded with
+      #cmd("RESLIB LOAD")], [70 pages], [53 pages],
+  )
+] <pg-cms-res-tab>
+
+The pages are those of 4 KB that #cmd("RESLIB LIST") shows in its column
+#cmd("AMT"). @pg-cms-res-pages shows the first two rows: the TEXT deck of hello
+world loaded with #cmd("RESLIB LOAD") against #cmd("LIBC TXTLIB") as
+#cmd("HELLOS"), and against #cmd("LIBCRES TXTLIB") as #cmd("HELLOR"). The entry
+#cmd("DMSREX") is the machine's own REXX interpreter.
+
+#fig(caption: [The pages of hello world, static and with stubs])[
+  #screen(raw(read("../ex/pg-cms/res-pages.txt")))
+] <pg-cms-res-pages>
+
+The copy has 39 pages (@pg-cms-res-load). A copy that one virtual
+machine loads for itself therefore costs more than one program saves: hello
+world and the copy are 40 pages against 7, the interpreter and the copy 92
+against 70. A private copy pays for itself when several programs use it
+together. For one program the static library is smaller. The copy in a saved
+segment is the case that the resident library is made for: the system holds it
+once, and a machine loads it with #cmd("SHARE") (@pg-cms-res-seg).
+
+=== Linking with the Stubs <pg-cms-res-link>
+
+#idx("LIBCRES", "linking")#idx("-lcres")#idx("GLOBAL TXTLIB", "LIBCRES")
+On the workstation, name #cmd("libcres.a") with #cmd("-lcres") and the directory
+that holds it. @pg-cms-res-host builds #cmd("hello.c") both ways: with the
+static library and with the stubs.
+
+#fig(caption: [HELLO linked statically and with the stubs])[
+  #code(read("../ex/pg-cms/hello.c"), numbers: true)
+] <pg-cms-res-hello>
+
+#fig(caption: [The two ways of linking, on the workstation])[
+  #screen(raw(read("../ex/pg-cms/res-host.txt")))
+] <pg-cms-res-host>
+
+A line that begins with #cmd("$") is typed on the workstation, and
+#cmd("$PREFIX") stands for the installation prefix of CC/370. The #cmd("MODULE")
+with stubs holds the program, the start-up routine #cmd("@@CRT0") of the stub
+library and a stub for each function that the program calls: 1 782 bytes against
+29 134. It is carried to CMS as any other #cmd("MODULE").
+
+On the CMS system, name #cmd("LIBCRES") in #cmd("GLOBAL TXTLIB") in place of
+#cmd("LIBC"). The compiler's run-time library is needed as before, because
+#cmd("LIBCRES TXTLIB") does not hold the 64-bit arithmetic of
+#cmd("long long"). @pg-cms-res-link-fig links the program of @pg-cms-txdemo with
+the stubs. The files are in the places that @pg-cms-txtlib names: #cmd("TXDEMO TEXT"), #cmd("LIBCRES TXTLIB") and #cmd("CC370RT TXTLIB") on the disk A. The
+first #cmd("LOAD") names #cmd("@@UDIVDI") as undefined: with
+#cmd("LIBCRES") alone the run-time library is missing. With both in
+#cmd("GLOBAL TXTLIB") the #cmd("LOAD") finds all names, and #cmd("GENMOD") writes
+the #cmd("MODULE"). #cmd("RESLIB LOAD") resolves against the same libraries, so a
+program can be made a routine of the resident program library with the stubs as
+it is without them.
+
+#fig(caption: [TXDEMO linked with the stubs on the CMS system])[
+  #screen(raw(read("../ex/pg-cms/res-link.txt")))
+] <pg-cms-res-link-fig>
+
+A program does not change when it is linked with stubs: it reads the same
+headers and calls the same functions. The test programs of the library run both
+ways and their output is the same. What does not go through a stub:
+
+- The tables behind #cmd("isalpha()") and the other macros of
+  #cmd("<ctype.h>"), and the constants of #cmd("<float.h>") such as
+  #cmd("DBL_MAX"), are data that the header makes the program read. The stub
+  library holds a copy of each in the program.
+- #cmd("signal()") of the stub library gives back the program's own address for
+  #cmd("SIG_DFL"), #cmd("SIG_IGN") and #cmd("SIG_ERR"), so that a program can
+  compare what it gets back with them.
+- The variables that the library keeps for itself have no stub. A program that
+  names one does not link.
+- A program that is itself in a shared saved segment cannot use stubs: the
+  start-up stores the address of the copy in a word of the program.
+
+=== What a Program with Stubs Needs <pg-cms-res-need>
+
+#idx("LIBC370", "command")#idx("return code", "40 to 43")#idx("SVC 202", "LIBC370")
+The start-up of a program with stubs asks CMS for the command #cmd("LIBC370")
+with the argument #cmd("ANCHOR"). The copy answers with the address of its table
+of entries, and the program goes on through it. So two things must hold when the
+program starts:
+
+- The copy is in the virtual machine, under the name #cmd("LIBC370"). A
+  #cmd("MODULE") of another program under that name is not the copy, and the
+  start-up says so.
+- The copy is of the version the program needs. The program has the version of
+  the library that it was linked with. It takes a copy of the same major version
+  whose minor version is the program's or higher. What is added to the library
+  goes to the end of the table, so a copy of a later minor version has every
+  function that an earlier one had. A copy of an older minor version, or of
+  another major version, is refused.
+
+When one of them does not hold, the program does not run. It writes two to four
+lines that say what to do and ends with a return code. No stack is built and
+nothing of the library has run. @pg-cms-res-rc lists the four cases.
+
+#tab(caption: [A program with stubs that is refused])[
+  #table(columns: (0.7in, 1fr),
+    [Return code], [Cause, and the first line of the message],
+    [40], [CMS does not know a command #cmd("LIBC370"): the copy is not loaded.
+      #cmd("LIBC370 - the resident library is not loaded in this virtual machine")],
+    [41], [A command #cmd("LIBC370") answered, but not as the copy does: another
+      program has that name.
+      #cmd("LIBC370 - the command LIBC370 did not answer as the resident library does")],
+    [42], [The copy is older than the program needs: a smaller minor version, or
+      a smaller major version.
+      #cmd("LIBC370 - the resident library is older than this program needs:")],
+    [43], [The copy is of a newer major version than the program.
+      #cmd("LIBC370 - this program was linked for version 3 of the library;")],
+  )
+] <pg-cms-res-rc>
+
+The program of @pg-cms-txdemo, linked with the stubs, on a machine without the
+copy ends as in @pg-cms-res-missing. The last line of the message names the way
+out that needs no copy: link the program with #cmd("LIBC TXTLIB").
+
+#fig(caption: [TXDEMO with no copy loaded])[
+  #screen(raw(read("../ex/pg-cms/res-missing.txt")))
+] <pg-cms-res-missing>
+
+With a copy of an older minor version on the disk, the program says what it
+needs. Here the program was linked with version 3.1.0 and the file
+#cmd("LIBC370 TEXT") is of version 3.0.0. A copy of version 2.99 gives the same
+message.
+
+#fig(caption: [TXDEMO with a copy that is too old])[
+  #screen(raw(read("../ex/pg-cms/res-old.txt")))
+] <pg-cms-res-old>
+
+A copy of version 4.0.0 is of a newer major version. The message then names the
+version of the program:
+
+#fig(caption: [TXDEMO with a copy of a newer major version])[
+  #screen(raw(read("../ex/pg-cms/res-newer.txt")))
+] <pg-cms-res-newer>
+
+An EXEC named #cmd("LIBC370") does not count: CMS does not find it for this
+call, and the program ends with 40.
+
+=== Loading the Copy for One Machine <pg-cms-res-load>
+
+#idx("RESLIB", "LOAD of the copy")#idx("NUCXTEXT", "LOAD of the copy")
+#idx("NUCXMAP")#idx("NUCXDROP")#idx("RESLIB", "DELETE")
+The copy is the file #cmd("libc370.text") of the installation
+(@pg-cms-install), 412 560 bytes of 80-byte records. Carry it to the CMS system
+as #cmd("LIBC370 TEXT") on a disk that the virtual machine reads. Two commands
+load it. Both take a TEXT file, and the copy is one: the CMS of VM/370 Community
+Edition 1.2 has no #cmd("NUCXLOAD"), because a #cmd("MODULE") holds no
+relocation information.
+
+#cmd("RESLIB LOAD") puts it into the resident program library under the name
+that the start-up asks for. #cmd("RESLIB LIST") shows 39 pages, and
+#cmd("RESLIB DELETE LIBC370") takes the copy out again:
+
+#fig(caption: [The copy loaded with RESLIB])[
+  #screen(raw(read("../ex/pg-cms/res-reslib.txt")))
+] <pg-cms-res-reslib>
+
+#cmd("NUCXTEXT") makes it a nucleus extension. #cmd("SYSTEM") keeps the copy in
+system free storage and #cmd("PERM") keeps #cmd("NUCXDROP *") from dropping it:
+it is dropped by name. #cmd("NUCXMAP") shows its size, 159 000 bytes
+(#cmd("00026D18")):
+
+#fig(caption: [The copy loaded with NUCXTEXT])[
+  #screen(raw(read("../ex/pg-cms/res-nucx.txt")))
+] <pg-cms-res-nucx>
+
+Both ways give each virtual machine its own copy of 39 pages, and both work the
+same for the program. A machine loads the copy once, before the first program
+with stubs. A #cmd("PROFILE EXEC") can hold the command.
+
+=== A Saved Segment for the System <pg-cms-res-seg>
+
+#idx("saved segment", "LIBC370")#idx("SEGMENT", "LOAD")#idx("SAVESYS")
+#idx("shared page")
+A saved segment holds the copy once for the whole system. A machine loads it with
+#cmd("SEGMENT LOAD"), which makes it callable as a nucleus extension. The option
+#cmd("SHARE") loads a shared copy of the segment, #cmd("NOSHARE") a copy of the
+machine's own. #cmd("SYSTEM") keeps the segment when a program ends with an abend.
+
+CP can share the pages of a segment only if nothing writes into them. The library
+for the resident way has no writable word, and the build checks it: it stops when
+a section of that library has one. A store into a shared page makes CP give the
+writing machine a private copy of the whole segment and say so on the console:
+#cmd("SHARED PAGE") and then #cmd("SHARED SYSTEM"), #cmd("REPLACED WITH NON-SHARED COPY"). (This was seen on VM/370 Community Edition 1.2 with the
+segment of another library.)
+
+The segment is the work of the system programmer. LIBC/370 supplies the file
+#cmd("LIBC370 TEXT") and these facts: it needs 39 pages, it has the entry
+#cmd("LIBC370"), and it has no writable word.
+
+#note[*Not run* (libc370\#917): the saved segment has not been run with
+#cmd("LIBC370 TEXT"). The test machine of the library cannot define a saved
+system: #cmd("SEGMENT LOAD LIBC370") there answers #cmd("Segment LIBC370 not found.") and #cmd("CP SAVESYS LIBC370") is refused. The sequence to expect is the
+one of any saved segment of CMS: #cmd("LOAD LIBC370 ( ORIGIN") #var("address")
+#cmd("NOAUTO") loads the TEXT file at the address of the segment (#cmd("ORIGIN")
+sets the load address, and #cmd("NOAUTO") keeps #cmd("LOAD") from searching the
+disks for more TEXT files), and #cmd("CP SAVESYS LIBC370") saves it. What the
+sequence needs of the system, and of the storage keys of the pages, is not
+known. The sizes in this chapter are those of the copy loaded by #cmd("RESLIB LOAD") and #cmd("NUCXTEXT").]
+
+A system profile that wants the copy from the segment and falls back to a private
+copy needs two lines. @pg-cms-res-libset shows the EXEC, @pg-cms-res-libset-out
+the run on a machine where the segment does not exist: CMS says so, and
+#cmd("NUCXTEXT") loads the copy.
+
+#fig(caption: [LIBSET EXEC: the segment, or else a private copy])[
+  #code(read("../ex/pg-cms/libset.exec"))
+] <pg-cms-res-libset>
+
+#fig(caption: [LIBSET on a machine without the segment])[
+  #screen(raw(read("../ex/pg-cms/res-libset.txt")))
+] <pg-cms-res-libset-out>
+
+=== Living with GCCLIB <pg-cms-res-gcclib>
+
+#idx("GCCLIB")#idx("LIBCRES", "and GCCLIB")
+GCCLIB is another C library for CMS. It can be loaded in the same machine as the
+copy of LIBC/370, because the two share no name. The copy has its own command
+name, #cmd("LIBC370"), its own TXTLIB, #cmd("LIBCRES"), and its own word of the
+nucleus for the anchor of the program. A program reaches the copy through its
+table and the command, never by the name of a function, so a name in one library
+cannot be taken for a name in the other.
+
+@pg-cms-res-gcclib-fig shows the machine of the tests: GCCLIB is loaded as a
+nucleus extension, and so is the copy. An EXEC of the REXX interpreter of the
+machine then calls the program of @pg-cms-txdemo, linked with the stubs, and the
+program runs.
+
+#fig(caption: [The copy and GCCLIB in one machine])[
+  #screen(raw(read("../ex/pg-cms/res-gcclib.txt")))
+] <pg-cms-res-gcclib-fig>
+
+=== What Has Not Been Tried <pg-cms-res-limits>
+
+#idx("CMS", "resident library, limits")
+The resident library was tested on VM/370 Community Edition 1.2, with the copy
+loaded by #cmd("RESLIB LOAD") and by #cmd("NUCXTEXT"). It has not been tried
+with a segment that two users share at the same time, with a program in the
+transient area of CMS, or on VM/SP.
 
 == Headers <pg-cms-headers>
 

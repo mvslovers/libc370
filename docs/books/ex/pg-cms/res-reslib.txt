@@ -1,0 +1,15 @@
+> reslib load libc370 ( name libc370
+Ready;
+> txdemo one Two
+linked on the guest, 2 arguments
+argument 1 is <one>
+argument 2 is <Two>
+big / 1000 = 12345678901234
+Ready;
+> reslib list
+ENTRY ID  E.P.A.  PAGE  AMT  KEY  ATTRIBUTES
+DMSREX    E95168   E95   42   14
+LIBC370   E6E000   E6E   39   14
+Ready;
+> reslib delete libc370
+Ready;

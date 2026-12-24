@@ -1,0 +1,14 @@
+> global txtlib libc cc370rt
+Ready;
+> reslib load hello ( name hellos
+Ready;
+> global txtlib libcres cc370rt
+Ready;
+> reslib load hello ( name hellor
+Ready;
+> reslib list
+ENTRY ID  E.P.A.  PAGE  AMT  KEY  ATTRIBUTES
+DMSREX    E95168   E95   42   14
+HELLOS    E8E018   E8E    7   14
+HELLOR    E8D018   E8D    1   14
+Ready;
