@@ -108,21 +108,21 @@ stands for the installation prefix of CC/370.
   #screen(raw(read("../ex/pg-cms/install.txt")))
 ] <pg-cms-install-fig>
 
-The first line counts the sources of the build: 377 files of C and 18 of
+The first line counts the sources of the build: 384 files of C and 22 of
 assembler. The library is made of the same translation units as the one for MVS,
 except those that call a service of MVS. The second line says that 70 of them are
-left out, and that CMS versions take the place of 16 of them. The archive has 395
+left out, and that CMS versions take the place of 16 of them. The archive has 406
 members. The fifth line says that seven external references remain
 open. They are the 64-bit arithmetic that #cmd("libcc370rt.a") of CC/370
 supplies, and #cmd("MAIN"), which the program defines; the link of a program
 closes them. The sixth line is the same members once more, written as a
-#cmd("TXTLIB") of 5370 records of 80 bytes (@pg-cms-txtlib).
+#cmd("TXTLIB") of 5641 records of 80 bytes (@pg-cms-txtlib).
 
 #cmd("install --target cms") writes two directories next to the ones for MVS and
 changes nothing in them:
 
 #deflist(width: 1.7in,
-  [#cmd("cc370/cms/include")], [the 35 headers that CMS has (@pg-cms-headers).
+  [#cmd("cc370/cms/include")], [the 37 headers that CMS has (@pg-cms-headers).
     The headers of an earlier install of the library for CMS are removed first.
     Other files in the directory stay.],
   [#cmd("cc370/cms/lib/libc.a")], [the library for CMS, an archive of
