@@ -249,7 +249,8 @@ when a program installs handlers:
 #idx("SIG_ERR")
 The one case in which #cmd("signal()") returns #cmd("SIG_ERR") is a program
 that has run out of free storage: the table of handlers is made on the first
-call, and when that fails #cmd("signal()") installs nothing. #cmd("raise()")
+call, and when that fails #cmd("signal()") installs nothing and sets
+#cmd("errno") to #cmd("ENOMEM"). #cmd("raise()")
 then performs the default action of the signal, so #cmd("SIGABRT") still
 ends the program and the other signals do nothing. This holds from
 LIBC/370 3.0.0. A program that must be sure of its handler compares the
