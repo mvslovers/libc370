@@ -134,7 +134,7 @@ is built, nothing abends, no other part of the library has run.
 The lines name `RESLIB LOAD`, `NUCXTEXT` and the saved segment, and the other
 way out, `LIBC TXTLIB`. The fixture `test/cms/stubs` runs all four with the
 copy loaded and not, and with a copy of an older minor, an older major and a
-newer major (`sdk/mklibc.py reslib DIR --version X.Y.Z` writes a copy of
+newer major (`sdk/mklibc.py reslib NAME --version X.Y.Z` writes a copy of
 another version for it).
 
 ## What a stub cannot stand for

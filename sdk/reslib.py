@@ -8,12 +8,12 @@ that is already in storage.  What ties the two together is the order of the
 names in the vector table, because a stub calls through the table at a fixed
 offset, so the order is part of the interface: sdk/reslib.tsv.
 
-    python3 sdk/reslib.py check  [OBJDIR] [--against REV]
-    python3 sdk/reslib.py update [OBJDIR]
-    python3 sdk/reslib.py build  OUTDIR [OBJDIR] [--version X.Y.Z]
+    python3 sdk/reslib.py check  [--against REV]
+    python3 sdk/reslib.py update
 
-OBJDIR is the object directory of the resident CMS build (default
-build/cms-resident/obj): the members of libc.a that say what the copy has.
+Both read the objects of the resident CMS build, build/cms-resident/obj: the
+members of libc.a that say what the copy has.  `build` is run by
+sdk/mklibc.py (the assembler and its include path are its).
 
 check    the list against the archive.  Every name the archive defines is in
          the list, at the offset the list gives it, and every name of the list
@@ -26,13 +26,15 @@ check    the list against the archive.  Every name the archive defines is in
          resident build.
 update   append the names the archive has and the list has not, in the order
          of the archive, to the end of the list.  Nothing else changes.
-build    in OUTDIR: libc370.text (the resident copy: the command, the table,
-         every member of the archive, and the members of the compiler's
-         run-time archive they need), libcres.txtlib and libcres.a (the stubs
-         and the start-up of the program), the sources they were assembled
-         from (OUTDIR/src).  --version: the version of the table (a copy of
-         another version, for the test of the version check); the stubs are
-         always the tree's VERSION.
+build    in build/cms-resident/reslib: libc370.text (the resident copy: the
+         command, the table, every member of the archive, and the members of
+         the compiler's run-time archive they need), libcres.txtlib and
+         libcres.a (the stubs and the start-up of the program), the sources
+         they were assembled from (src/).  A copy of another version, for the
+         test of the version check: python3 sdk/mklibc.py reslib NAME
+         --version X.Y.Z --target cms --anchor resident, into
+         build/cms-resident/copies/NAME; the stubs are always the tree's
+         VERSION.
 
 The table, its name and header (the layout is the interface):
 
@@ -388,40 +390,26 @@ def index_header(names):
                     for n in ("SIGNAL", "@@SIGDFL", "@@SIGERR", "@@SIGIGN")))
 
 
-def build(outdir, assemble, objdir=OBJDIR, version=None, rt_archive=None,
-          ar370="ar370", log=print, sdir=None, compile=None):
-    """Write the resident copy and the stub library into outdir.  assemble is
-    a function (source, object) -> None or an error text, with the include path
-    of the resident build; compile is the same for a C source; sdir is where
-    the compiler's .s of the build are; -> 0, or 1."""
-    names = read_list()
-    problems = check(objdir, quiet=True)
-    if problems:
-        for p in problems:
-            log(f"[reslib] {p}")
-        return 1
-    src = os.path.join(outdir, "src")
-    obj = os.path.join(outdir, "obj")
-    for d in (src, obj):
-        os.makedirs(d, exist_ok=True)
-    # the data a stub cannot stand for: the build says which it is and why
-    data = data_names(sdir) if sdir else {}
+def check_data(data, sdir, log):
+    """The data a stub cannot stand for: the build says which it is and why.
+    -> True when every external variable of the library has been looked at."""
     unknown = sorted(n for n in data if n not in PROGRAM_DATA and n not in INTERNAL_DATA)
     if unknown:
         log(f"[reslib] data the library defines that sdk/reslib.py has not looked at: "
-            f"{', '.join(unknown)} (in {', '.join(sorted(set(data[n] for n in unknown)))}): a program that "
-            f"reads it cannot get it through a stub; PROGRAM_DATA or INTERNAL_DATA")
-        return 1
+            f"{', '.join(unknown)} (in {', '.join(sorted({data[n] for n in unknown}))}): a program "
+            f"that reads it cannot get it through a stub; PROGRAM_DATA or INTERNAL_DATA")
+        return False
     absent = sorted(n for n in PROGRAM_DATA if n not in data)
     if sdir and absent:
         log(f"[reslib] PROGRAM_DATA names the library no longer defines as data: {', '.join(absent)}")
-        return 1
-    owner = {}
-    for o in glob.glob(os.path.join(objdir, "*.o")):
-        for n in cmsinv.esd(o)[0]:
-            owner[n] = o
-    pver = version_of()
-    cver = version or pver
+        return False
+    return True
+
+
+def write_sources(src, obj, names, versions, data, with_signal):
+    """The assembler sources of the table, the word, the stubs and the version copy
+    into src; -> (jobs [(source, object)], the stub objects in list order)."""
+    pver, cver = versions
     write(os.path.join(src, "RESLIBV.copy"), ver_copy(names, pver))
     write(os.path.join(src, "reslibx.h"), index_header(names))
     write(os.path.join(src, "libvt.asm"), table_source(names, cver))
@@ -430,9 +418,9 @@ def build(outdir, assemble, objdir=OBJDIR, version=None, rt_archive=None,
             (os.path.join(src, LIBVTA.lower() + ".asm"), os.path.join(obj, "libvta.o"))]
     for res in ("@@crt0", "libc370", "main"):
         jobs.append((os.path.join(RES, res + ".asm"), os.path.join(obj, res.replace("@@", "") + ".o")))
-    stubs = []
-    if compile:
+    if with_signal:
         jobs.append((os.path.join(RES, "signal.c"), os.path.join(obj, "signal.o")))
+    stubs = []
     for i, n in enumerate(names):
         if n in HAND_WRITTEN or n in data:
             continue
@@ -441,6 +429,11 @@ def build(outdir, assemble, objdir=OBJDIR, version=None, rt_archive=None,
         o = os.path.join(obj, f"stub{i:04d}.o")
         jobs.append((s, o))
         stubs.append(o)
+    return jobs, stubs
+
+
+def run_jobs(jobs, assemble, compile, log):
+    """Assemble (or compile) every job; -> True when none failed."""
     fails = []
     with cf.ThreadPoolExecutor(max_workers=8) as ex:
         for err in ex.map(lambda j: (compile if j[0].endswith(".c") else assemble)(*j), jobs):
@@ -450,71 +443,102 @@ def build(outdir, assemble, objdir=OBJDIR, version=None, rt_archive=None,
         log(f"[reslib] {len(fails)} failure(s):")
         for f in fails[:10]:
             log("  " + f)
-        return 1
+    return not fails
 
-    # the stubs: LIBCRES TXTLIB, and the archive for a link on the host.  The
-    # start-up first, then the word, then the stubs in the order of the list
-    startup = os.path.join(obj, "crt0.o")
-    decks = [startup, os.path.join(obj, "libvta.o")]
-    if compile:
+
+def make_stub_libraries(outdir, obj, objdir, stubs, with_signal, ar370, log):
+    """LIBCRES TXTLIB, and the archive for a link on the host: the start-up first,
+    then the word, signal(), the constants a header makes the program read (the
+    archive's own members), then the stubs in the order of the list."""
+    owner = {}
+    for o in glob.glob(os.path.join(objdir, "*.o")):
+        for n in cmsinv.esd(o)[0]:
+            owner[n] = o
+    decks = [os.path.join(obj, "crt0.o"), os.path.join(obj, "libvta.o")]
+    if with_signal:
         decks.append(os.path.join(obj, "signal.o"))
-    # the constants a header makes the program read: the archive's own members
-    for n in sorted(PROGRAM_DATA):
-        if n in owner and owner[n] not in decks:
-            decks.append(owner[n])
+    decks += [owner[n] for n in sorted(PROGRAM_DATA) if n in owner]
     decks += stubs
     for lib in ("libcres.txtlib", "libcres.a"):
-        p = os.path.join(outdir, lib)
-        r = subprocess.run([ar370, "rc", p] + decks, capture_output=True, text=True)
+        r = subprocess.run([ar370, "rc", os.path.join(outdir, lib)] + decks,
+                           capture_output=True, text=True)
         if r.returncode != 0:
             log(f"[reslib] ar370 rc {lib} failed: {r.stderr or r.stdout}")
-            return 1
+            return None
+    return len(decks)
 
-    # the copy: the command first (CMS enters a loaded copy at its first
-    # section), then the table, the members and the run-time they need
-    members = sorted(glob.glob(os.path.join(objdir, "*.o")))
-    text = os.path.join(outdir, "libc370.text")
-    rt = runtime_members(members, rt_archive)
+
+def make_copy(outdir, obj, objdir, rt_archive):
+    """LIBC370 TEXT: the command first (CMS enters a loaded copy at its first
+    section), then the table, the members, the run-time they need, and MAIN.
+    -> (the path, the number of decks, the number of run-time decks)."""
     def deck(path):
         with open(path, "rb") as fh:
             return fh.read()
+    members = sorted(glob.glob(os.path.join(objdir, "*.o")))
+    rt = runtime_members(members, rt_archive)
+    text = os.path.join(outdir, "libc370.text")
     with open(text, "wb") as fh:
         for p in [os.path.join(obj, "libc370.o"), os.path.join(obj, "libvt.o")] + members:
             fh.write(deck(p))
         for _, body in rt:
             fh.write(body)
         fh.write(deck(os.path.join(obj, "main.o")))
-    size = os.path.getsize(text)
-    log(f"[reslib] OK -> {text} ({size // 80} records, {len(members) + len(rt) + 3} decks, "
-        f"{len(rt)} of the run-time), version {'.'.join(map(str, cver))}")
-    log(f"[reslib] OK -> {os.path.join(outdir, 'libcres.txtlib')} "
-        f"({os.path.getsize(os.path.join(outdir, 'libcres.txtlib')) // 80} records, "
-        f"{len(decks)} members), libcres.a, program version "
-        f"{'.'.join(map(str, pver))}")
+    return text, len(members) + len(rt) + 3, len(rt)
+
+
+def build(outdir, assemble, objdir=OBJDIR, version=None, rt_archive=None,
+          ar370="ar370", log=print, sdir=None, compile=None):
+    """Write the resident copy and the stub library into outdir.  assemble is
+    a function (source, object) -> None or an error text, with the include path
+    of the resident build; compile is the same for a C source; sdir is where
+    the compiler's .s of the build are; -> 0, or 1."""
+    names = read_list()
+    problems = check(objdir, quiet=True)
+    for p in problems:
+        log(f"[reslib] {p}")
+    data = data_names(sdir) if sdir else {}
+    if problems or not check_data(data, sdir, log):
+        return 1
+    src, obj = os.path.join(outdir, "src"), os.path.join(outdir, "obj")
+    for d in (src, obj):
+        os.makedirs(d, exist_ok=True)
+    pver = version_of()
+    cver = version or pver
+    jobs, stubs = write_sources(src, obj, names, (pver, cver), data, bool(compile))
+    if not run_jobs(jobs, assemble, compile, log):
+        return 1
+    ndecks = make_stub_libraries(outdir, obj, objdir, stubs, bool(compile), ar370, log)
+    if ndecks is None:
+        return 1
+    text, copydecks, rtdecks = make_copy(outdir, obj, objdir, rt_archive)
+    log(f"[reslib] OK -> {text} ({os.path.getsize(text) // 80} records, {copydecks} decks, "
+        f"{rtdecks} of the run-time), version {'.'.join(map(str, cver))}")
+    lib = os.path.join(outdir, "libcres.txtlib")
+    log(f"[reslib] OK -> {lib} ({os.path.getsize(lib) // 80} records, {ndecks} members), "
+        f"libcres.a, program version {'.'.join(map(str, pver))}")
     return 0
 
 
 def main(argv):
-    if not argv or argv[0] not in ("check", "update", "build"):
+    """check [--against REV] and update, on the build tree's own objects (the paths
+    are the build's, not the command line's)."""
+    if not argv or argv[0] not in ("check", "update"):
         print(__doc__)
         return 2
     cmd, args = argv[0], argv[1:]
-    against = version = None
-    if "--against" in args:
-        i = args.index("--against")
-        against = args[i + 1]
-        del args[i:i + 2]
-    if "--version" in args:
-        i = args.index("--version")
-        version = tuple(int(x) for x in args[i + 1].split("."))
-        del args[i:i + 2]
-    if cmd == "build":
-        print("reslib build is run by sdk/mklibc.py (the assembler and its include path)")
+    against = None
+    if args[:1] == ["--against"] and len(args) == 2:
+        against, args = args[1], []
+    if args:
+        print(__doc__)
         return 2
-    objdir = args[0] if args else OBJDIR
     if cmd == "check":
-        return 1 if check(objdir, against) else 0
-    return update(objdir)
+        return 1 if check(OBJDIR, against) else 0
+    if against:
+        print(__doc__)
+        return 2
+    return update(OBJDIR)
 
 
 if __name__ == "__main__":

@@ -85,8 +85,8 @@ mkcopy() {
                   v=$(($2 - 1)).99.0 ;;
         newmajor) v=$(($2 + 1)).0.0 ;;
     esac
-    python3 "$ROOT/sdk/mklibc.py" reslib "$PB/copy-$1" --version "$v" --target cms --anchor resident >/dev/null || return 1
-    cp "$PB/copy-$1/libc370.text" "$PB/copy-$1.text"
+    python3 "$ROOT/sdk/mklibc.py" reslib "$1" --version "$v" --target cms --anchor resident >/dev/null || return 1
+    cp "$ROOT/build/cms-resident/copies/$1/libc370.text" "$PB/copy-$1.text"
 }
 
 INST=
