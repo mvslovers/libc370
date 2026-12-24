@@ -350,6 +350,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `<cms/stdio.h>` and "On CMS" notes in `fopen()`, `tmpfile()`, `tmpnam()`,
   `fseek()` and `ftell()`.
 
+### Fixed
+- **`signal()`, `raise()` and `__sigdfl()` no longer store through a NULL
+  handler table (#892).** The table is a writable static area that
+  `__wsaget()` takes from the heap on the first call; with the free storage run
+  out it reports the shortage and gives NULL, and `__sighdl()` passed that on to
+  its three callers, which indexed it. On CMS that ended in `DMSITP141T
+  PROTECTION EXCEPTION` in the calling program; the MVS build shares the code.
+  Now `signal()` returns `SIG_ERR` (the request cannot be honoured), `raise()`
+  runs the default action of the signal (`SIGABRT` ends the program, the others
+  do nothing) and `__sigdfl()` leaves the reset out. Nothing changes while the
+  table can be made. `test/cms/sigfull` runs the storage out before the first
+  `signal()`; the MVS `libc.a` differs in the members `@@sigdfl.o`, `raise.o`
+  and `signal.o` (`@@ver.o` excepted).
+
 ## [2.29.2] - 2026-11-08
 
 ### Changed
