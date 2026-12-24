@@ -239,12 +239,23 @@ when a program installs handlers:
   saving the result of #cmd("signal()") and restoring it later does not
   work. A program that needs the earlier handler again keeps it in a
   variable of its own.
-- *An invalid signal number is not reported.* #cmd("signal()") never
-  returns #cmd("SIG_ERR"), and #cmd("raise()") returns 0 for a number it
-  does nothing with.
+- *An invalid signal number is not reported.* #cmd("signal()") returns
+  its second argument and #cmd("raise()") returns 0 for a number it does
+  nothing with.
 - *A handler is shared by all tasks.* The table of handlers belongs to the
   program, not to the task, so a handler installed in one task is in force
   in all of them.
+
+#idx("SIG_ERR")
+The one case in which #cmd("signal()") returns #cmd("SIG_ERR") is a program
+that has run out of free storage: the table of handlers is made on the first
+call, and when that fails #cmd("signal()") installs nothing. #cmd("raise()")
+then performs the default action of the signal, so #cmd("SIGABRT") still
+ends the program and the other signals do nothing. This holds from
+LIBC/370 3.0.0. A program that must be sure of its handler compares the
+result of #cmd("signal()") with #cmd("SIG_ERR"). The reference
+is the section #cmd("signal") of the _LIBC/370 Library Reference_, Chapter
+“\<signal.h\> — Signal Handling”.
 
 #idx("setjmp")#idx("longjmp")
 #cmd("setjmp()") and #cmd("longjmp()") work as the standard describes and
