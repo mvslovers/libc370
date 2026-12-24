@@ -38,7 +38,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   with no exception (no function of the library and none of the interpreter
   has one, a user program can; the lever is `@@STKLEN`: give such a program a
   stack with room to spare; the compiler-side check for these frames is
-  mvslovers/cc370#1044 in 2.1.0); a stack block under 32 KB (the stack and its head of 700 bytes) has no zone; a program
+  mvslovers/cc370#1044 in 2.1.0); a stack block under 32 KB (the stack and its head of 688 bytes) has no zone; a program
   that sets its own `SPIE` replaces the exit. `<cms/crt.h>` and
   `internals/cms-target.md` describe it; `test/cms/guard` is the fixture
   (endless recursion with 64 KB and with 40000 bytes, a store into the
@@ -204,9 +204,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   CMS, gets `argc` and `argv`, calls `main()`, runs the `atexit()` chain and
   returns its code to CMS (`Ready(00003);` for `return 3`).
   - `@@CRT0` takes one block with `DMSFREE TYPE=USER` for the first frame,
-    CLIBCRT, CLIBGRT and the C stack (256 KB, or `@@STKLEN` as on MVS) and calls
-    `@@START`; `@@EXITA` gives it back with `DMSFRET`. The stack is not
-    checked for an overflow, as on MVS, and there is no dynamic stack: the
+    CLIBCRT, CLIBGRT and the C stack (64 KB, or `@@STKLEN` as on MVS) and calls
+    `@@START`; `@@EXITA` gives it back with `DMSFRET`. There is no
+    compiler check of the stack, as on MVS (a guard zone at its end catches the
+    overflow, see #851 above), and no dynamic stack: the
     prologue is cc370's own `PDPPRLG`. A stack that cannot be had (more than
     16 MB, or more than the virtual machine has free) types `@@CRT0 - No
     storage for C stack` and ends with return code 104.

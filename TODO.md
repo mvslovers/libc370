@@ -1983,6 +1983,15 @@ same question for reading spooled SYSOUT.
 
 Pointers only. The reasoning lives in the closing comments and the PRs.
 
+- **In review, on `next`, for 3.0.0:**
+  - #851 (PR #880) - the guard zone at the end of the CMS C stack: the last 8 KB
+    of the block get the key of the nucleus, `@@SPIEX` turns a store into them
+    into `@@STKOVF` (a line with the program name, the bytes used and the stack
+    length, return code 4095, `atexit()` and the files closed), `@@EXITA` gives
+    keys and PICA back; default stack 64 KB. Open: a frame over 8 KB can skip the
+    zone (lever `@@STKLEN`; cc370#1044 in 2.1.0), only stores are caught.
+    `internals/cms-target.md`, `<cms/crt.h>`. `test/cms/` `guard`. Book: #882.
+
 - **In review, on `next`, for 3.1.0:**
   - #796 (PR #823) - `<cms/console.h>`: the program stack (`console_stack()`
     LIFO/FIFO, `console_stacked()`), a terminal read past the stack

@@ -46,7 +46,7 @@
 **  - a frame larger than the zone (a local array of 8 KB or more) can step
 **    over it: such a program sizes its stack with @@STKLEN so that it does
 **    not come near the end of it;
-**  - a stack block under 32 KB (the stack and its head of 700 bytes) has no
+**  - a stack block under 32 KB (the stack and its head of 688 bytes) has no
 **    zone, an overflow is then a DMSITP141T as before;
 **  - a program that sets its own SPIE replaces the exit.
 **

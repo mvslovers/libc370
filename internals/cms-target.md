@@ -278,7 +278,8 @@ The cost of a `DMSFREE` by size (1000 pairs of `DMSFREE` and `DMSFRET`, lowest o
 four runs, virtual/total seconds): 2 KB 0.02/0.05, 16 KB 0.02/0.05, 24 KB
 0.10/0.19, 32 KB 0.14/0.28, 64 KB 0.23/0.42, 256 KB 0.81/1.26. A block of up to
 16 KB is as cheap as a small one; the stack block of 256 KB, which every entry
-takes, is 1.3 ms an entry of the 1.8 to 2.0 ms the entry costs with the heap.
+took until the default became 64 KB (#851), was 1.3 ms an entry of the 1.8 to 2.0 ms the
+entry costs with the heap (a block of 64 KB is 0.4 ms).
 
 ### The stack guard (#851)
 
@@ -356,6 +357,12 @@ Limits, which the books state too:
 - A block under 32 KB (the stack length plus a head of 688 bytes) has no zone: an
   overflow ends in `DMSITP141T` as before, after writing over what is behind
   the block.
+- An overflow of the stack of a program that an environment of `__crtnew()`
+  (opened by that program) has passed on ends the environment's PICA: the exit
+  of the environment gives the old PICA back and the program's exit then
+  catches the store. The environment's own guard is no longer active after
+  that, and a later overflow of the environment's stack ends in `DMSITP141T`
+  (read from the pass-on path, not measured).
 - A program that sets its own `SPIE` replaces the exit; one that sets it back
   with the PICA it got from the first call has the guard again.
 - The unit size (2 KB) and the key values (E0, F0) are those of this system; the
