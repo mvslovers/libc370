@@ -520,7 +520,8 @@ as a function or a subroutine the text is the name of the function, in upper cas
 #cmd("malloc()"), #cmd("calloc()"), #cmd("realloc()") and #cmd("free()") take
 their storage from the free storage of the virtual machine. A #cmd("DMSFREE") or a
 #cmd("DMSFRET") is an SVC and a trip through CP, and a program that makes a few
-hundred small blocks spends much of its start on them. The library therefore keeps a heap for each entry of a program:
+hundred small blocks spends much of its start on them. The library therefore keeps
+a heap for each entry of a program:
 
 - A block of up to 2040 bytes comes from the heap of the entry. The heap grows by
   chunks of 16 KB, each one #cmd("DMSFREE TYPE=USER"), and the blocks are cut from
@@ -549,9 +550,9 @@ on MVS. @pg-cms-mem-out shows both outcomes.
   #screen(raw(read("../ex/pg-cms/mem.txt")))
 ] <pg-cms-mem-out>
 
-No block outlives the entry that made it. A block of up to 2040 bytes is gone when
-the entry ends, also when the entry ends with #cmd("exit()"), and a program does not
-use its address after that. A block that is meant for the caller of the entry is
+A program does not keep a block beyond the entry that made it. A block of up to
+2040 bytes is gone when the entry ends, also when the entry ends with
+#cmd("exit()"), and its address is of no use after that. A block that is meant for the caller of the entry is
 not a block of #cmd("malloc()"): #cmd("cms_return()") takes the storage for the
 value of a function from CMS itself (@pg-cms-call-return). Entries inside one
 another have a heap each. The heap has no lock, so it is not used from an interrupt
