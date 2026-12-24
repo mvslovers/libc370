@@ -338,8 +338,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **`wtof()`, `wtorf()` and `wtodumpf()` no longer link the printf engine
   (#902).** They formatted through `vsnprintf()`, which brought `@@EXAMIN`,
   `@@DBLCVT`, `@@64DMOD`, `@@64TI32` and the code they need into every program
-  that writes one console message, about 15 KB of a program that does nothing
-  else. They use a formatter of their own now (`@@WTOVSN`, 3 KB) for `%d %i %u
+  that writes one console message, about 14 KB of a program that does nothing
+  else. They use a formatter of their own now (`@@WTOVSN`, 4.5 KB) for `%d %i %u
   %x %X %o %p %c %s %%`, the flags `- 0 + space #`, a width and a precision
   (also `*`) and the modifiers `h hh l z t`, with the text `vsnprintf()` gives.
   A conversion it does not do - `%e %f %g %a`, `%lld %llu %jd`, `%n` - is

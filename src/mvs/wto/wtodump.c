@@ -52,7 +52,7 @@ wtodump(const char *title, void *varea, int size, int chunk)
 
         e = *area;
 
-        eChar[ie++] = isgraph(e)?e:e==' '?e:'.';
+        eChar[ie++] = (isgraph(e) || e == ' ') ? e : '.';
         eChar[ie] = 0;
         area++;
         size--;
