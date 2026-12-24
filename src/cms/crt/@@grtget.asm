@@ -6,6 +6,7 @@
 *                                                                     *
 ***********************************************************************
          COPY  PDPTOP
+         COPY  CRTMODE
          PRINT OFF
          COPY  CLIBCRT
          PRINT ON
@@ -14,8 +15,7 @@
 @@GRTGET DS    0H
          LR    R1,R15
          USING @@GRTGET,R1
-         L     R15,=V(@@CRTANC)
-         L     R15,0(,R15)              A(CLIBCRT)
+         CRTAGET R15,R15                A(CLIBCRT)
          LTR   R15,R15
          BZR   R14                      None, return 0
          L     R15,CRTGRT-CLIBCRT(,R15)

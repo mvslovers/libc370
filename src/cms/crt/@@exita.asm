@@ -35,6 +35,7 @@
 *                                                                     *
 ***********************************************************************
          COPY  PDPTOP
+         COPY  CRTMODE
          PRINT OFF
          COPY  CLIBCRT
          COPY  CLIBGRT
@@ -49,8 +50,7 @@
          L     R9,0(,R1)                Get exit(rc) value
 *
 * The first frame, from CLIBCRT (the frame of @@CRTBR)
-         L     R2,=V(@@CRTANC)
-         L     R3,0(,R2)                A(CLIBCRT)
+         CRTAGET R3,R2                  A(CLIBCRT)
          L     R1,CRTSAVE-CLIBCRT(,R3)  Block address
          USING STACK,R1
 *
@@ -77,7 +77,7 @@ NOGUARD  DS    0H
          L     R0,STKBLEN               Length in bytes
          SRL   R0,3                     Doublewords
          L     R8,CRTPREV               The anchor before this entry
-         ST    R8,0(,R2)                is the active one again
+         CRTAPUT R8,R2,WORK=R4,SLOT=NAB  is the active one again
          L     R5,SAVEAREA+4            CMS's save area, or 0
          DROP  R1
          LTR   R5,R5

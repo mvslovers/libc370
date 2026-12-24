@@ -13,6 +13,7 @@
 ***********************************************************************
          COPY  MVSMACS
          COPY  PDPTOP
+         COPY  CRTMODE
          PRINT OFF
          COPY  CLIBCRT
          COPY  CLIBGRT
@@ -20,8 +21,7 @@
          PRINT ON
          CSECT ,
 @@HPANC  FUNHEAD ,
-         L     R1,=V(@@CRTANC)
-         L     R1,0(,R1)                A(CLIBCRT) of the active entry
+         CRTAGET R1,R1                  A(CLIBCRT) of the active entry
          LTR   R1,R1
          BZ    HPNONE                   no entry, no heap
          L     R1,CRTSAVE-@CLIBCRT(,R1) its first frame

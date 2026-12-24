@@ -35,6 +35,7 @@ import os, re, sys, glob, subprocess, shutil, collections, concurrent.futures as
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dupscan                    # duplicate-external gate, see #151
 import cmsinv                     # object-deck reader, the cms replacement list (#790)
+import cmsdata                    # no writable word under src/cms (#908)
 import headermap                  # which headers a target ships (#790)
 import package                    # the cc370 minimum, for the cms target
 
@@ -47,6 +48,12 @@ BUILD = f"{ROOT}/build/sdk"
 # with cc370 -mcms into build/cms.  use_target() switches the whole script.
 TARGETS = ("mvs", "cms")
 TARGET = "mvs"
+# the build of the CMS anchor (#908): "static" is the word in the code of
+# @@CRTGET, what libc.a and LIBC TXTLIB have always had; "resident" is the
+# word of NUCON for the resident library, built into build/cms-resident
+# (the six members that touch the anchor differ, the rest is the same).
+ANCHORS = ("static", "resident")
+ANCHOR = "static"
 VERSION = open(f"{ROOT}/VERSION").read().strip() if os.path.exists(f"{ROOT}/VERSION") else "1.0.11-dev"
 
 # library sources: every .c and .asm under src/, where src/ mirrors include/
@@ -110,6 +117,19 @@ def use_target(name):
         sys.exit(f"--target {name}: want one of {', '.join(TARGETS)}")
     TARGET = name
     BUILD = f"{ROOT}/build/sdk" if name == "mvs" else f"{ROOT}/build/{name}"
+
+
+def use_anchor(name):
+    """Switch the CMS build to the other anchor: another directory, and
+    maclib/cms-resident/ in front of the macro search path (#908)."""
+    global ANCHOR, BUILD
+    if name not in ANCHORS:
+        sys.exit(f"--anchor {name}: want one of {', '.join(ANCHORS)}")
+    if name == "resident" and TARGET != "cms":
+        sys.exit("--anchor resident is for --target cms")
+    ANCHOR = name
+    if name == "resident":
+        BUILD = f"{ROOT}/build/cms-resident"
 
 
 def target_flags():
@@ -223,7 +243,11 @@ _asminc = {}
 def asminc():
     if TARGET not in _asminc:
         # the JES2 mappings of hasp/ are MVS's; libc370's own maclib/ is both
-        own = OWN_MACLIBS if TARGET == "mvs" else (f"{ROOT}/maclib",)
+        # CMS: maclib/cms/ has the anchor's macros and CRTMODE; the resident
+        # anchor's CRTMODE, in maclib/cms-resident/, comes before it (#908)
+        own = OWN_MACLIBS if TARGET == "mvs" else (
+            ((f"{ROOT}/maclib/cms-resident",) if ANCHOR == "resident" else ()) +
+            (f"{ROOT}/maclib/cms", f"{ROOT}/maclib"))
         dirs = maclib370_dirs() if TARGET == "mvs" else maclib370_cms_dirs()
         _asminc[TARGET] = [a for d in own + tuple(dirs) for a in ("-I", d)]
     return _asminc[TARGET]
@@ -442,6 +466,19 @@ def cmd_build():
         return 1
     # say so on success too -- a silent gate reads the same as an absent one
     print(f"[libc] no duplicate externals ({nscan} archived, {nskip} skipped)")
+
+    # 3c. cms: the library holds no writable word the resident copy would lose
+    # (#908): the data definitions of src/cms/ against sdk/cms-data.tsv
+    if TARGET == "cms":
+        cms_src = os.path.join(SRC_DIR, "cms") + os.sep
+        incs = asminc()
+        writable, problems = cmsdata.run_checks(
+            [a for a in asms if a.startswith(cms_src)],
+            lambda a: cmsdata.as370_stmts(a, incs, AS370, CMS_FLAGS),
+            [s for s in srcs if s.startswith(os.path.join(BUILD, "s", "cms") + os.sep)],
+            ANCHOR)
+        if cmsdata.report(writable, problems, ANCHOR):
+            return 1
 
     # 4. archive the runtime -> libc.a
     libc = f"{BUILD}/libc.a"
@@ -732,6 +769,15 @@ if __name__ == "__main__":
         del argv[i:i + 2]
     for a in [a for a in argv if a.startswith("--target=")]:
         use_target(a.split("=", 1)[1])
+        argv.remove(a)
+    if "--anchor" in argv:                  # --anchor static|resident (cms)
+        i = argv.index("--anchor")
+        if i + 1 >= len(argv):
+            sys.exit("--anchor needs static or resident")
+        use_anchor(argv[i + 1])
+        del argv[i:i + 2]
+    for a in [a for a in argv if a.startswith("--anchor=")]:
+        use_anchor(a.split("=", 1)[1])
         argv.remove(a)
     cmd = argv[0] if argv else "all"
     rc = 0

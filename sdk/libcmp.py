@@ -20,8 +20,14 @@ It is not sdk/gate.py, which asks whether the generated assembler is the same
 and tolerates what is harmless (a renumbered static function, a moved header);
 this asks whether the object code is.  Both can run.
 
-Usage:  python3 sdk/libcmp.py [BASE]      BASE defaults to origin/next
+Usage:  python3 sdk/libcmp.py [BASE] [--target cms] [--anchor resident]
+        BASE defaults to origin/next
 Exit:   0 identical, 1 not, 2 could not build
+
+--target cms compares the CMS archive (build/cms) the same way.  --anchor
+resident compares the working tree's static CMS archive with its resident one
+(#908; no base, one tree): the members that differ are the ones that touch the
+anchor, and the verdict is that they are those and no others.
 """
 import os
 import re
@@ -33,27 +39,31 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STAMP = "@@ver.o"                         # the build stamp, by name
 ENV = dict(os.environ, ASMDATE="01/01/26", ASMTIME="00.00")
+# what the build is: mklibc.py's flags, and where it writes (build/sdk is MVS)
+FLAGS = []
+OUT = "sdk"
 
 
 def run(cmd, cwd=None):
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, env=ENV)
 
 
-def build(tree):
-    r = run([sys.executable, os.path.join(tree, "sdk", "mklibc.py"), "build"], cwd=tree)
+def build(tree, flags=()):
+    r = run([sys.executable, os.path.join(tree, "sdk", "mklibc.py"), "build"]
+            + FLAGS + list(flags), cwd=tree)
     return r.returncode == 0, r.stdout + r.stderr
 
 
-def members(tree):
+def members(tree, out=None):
     """{member: bytes} of the objects the build archived."""
-    odir = os.path.join(tree, "build", "sdk", "obj")
+    odir = os.path.join(tree, "build", out or OUT, "obj")
     return {f: open(os.path.join(odir, f), "rb").read()
             for f in sorted(os.listdir(odir)) if f.endswith(".o")}
 
 
-def listing(tree):
+def listing(tree, out=None):
     """The archive's own account of itself: member and symbol lines of ar370 t."""
-    r = run(["ar370", "t", os.path.join(tree, "build", "sdk", "libc.a")])
+    r = run(["ar370", "t", os.path.join(tree, "build", out or OUT, "libc.a")])
     return [l.rstrip() for l in r.stdout.splitlines()]
 
 
@@ -66,30 +76,83 @@ def resolve(base):
                 "--end-of-options", base + "^{commit}"]).stdout.strip()
 
 
-def compare(bm, hm):
+# the members that read or write the anchor: the ones --anchor resident
+# changes (#908), and no others
+ANCHOR_MEMBERS = {"@@crt0.o", "@@crtget.o", "@@crtset.o", "@@grtget.o",
+                  "@@exita.o", "@@hpanc.o", "@@cmsfrm.o"}
+
+
+def compare(bm, hm, allowed=()):
     """Print what differs between two {member: bytes} maps; -> the number of
-    problems."""
+    problems.  A member in ALLOWED may differ (it is counted and listed, not a
+    problem)."""
     problems = 0
     for m in sorted(set(bm) ^ set(hm)):
         print(f"[libcmp] member {m}: only in {'base' if m in bm else 'tree'}")
         problems += 1
-    same = skipped = 0
+    same = skipped = changed = 0
     for m in sorted(set(bm) & set(hm)):
         if m == STAMP:
             skipped += 1
         elif bm[m] == hm[m]:
             same += 1
+        elif m in allowed:
+            print(f"[libcmp] member {m}: differs (expected)")
+            changed += 1
         else:
             print(f"[libcmp] member {m}: differs")
             problems += 1
     print(f"[libcmp] {same} members byte-identical, {skipped} skipped "
-          f"({STAMP}), {len(set(bm) & set(hm)) - same - skipped} differ, "
+          f"({STAMP}), {len(set(bm) & set(hm)) - same - skipped} differ ({changed} expected), "
           f"{len(set(bm) ^ set(hm))} only on one side")
     return problems
 
 
+def anchors():
+    """The tree's static CMS archive against its resident one (#908): only the
+    members that touch the anchor may differ."""
+    print("[libcmp] cms: static anchor against resident anchor, one tree")
+    for flags in ((), ("--anchor", "resident")):
+        ok, log = build(ROOT, flags)
+        if not ok:
+            print(f"[libcmp] the {'resident' if flags else 'static'} build does not "
+                  f"build:\n{log[-2000:]}")
+            return 2
+    problems = compare(members(ROOT), members(ROOT, "cms-resident"), ANCHOR_MEMBERS)
+    # the members that were allowed to differ must differ: a resident build that
+    # is the static one is not a resident build
+    same = [m for m in sorted(ANCHOR_MEMBERS)
+            if members(ROOT).get(m) == members(ROOT, "cms-resident").get(m)]
+    for m in same:
+        print(f"[libcmp] member {m}: the same in both builds, and it touches the anchor")
+        problems += 1
+    print(f"[libcmp] {'PASS' if not problems else f'FAIL, {problems} problem(s)'}")
+    return 1 if problems else 0
+
+
 def main():
-    base = sys.argv[1] if len(sys.argv) > 1 else "origin/next"
+    global FLAGS, OUT
+    args = sys.argv[1:]
+    anchor = None
+    if "--anchor" in args:
+        i = args.index("--anchor")
+        anchor = args[i + 1] if i + 1 < len(args) else ""
+        del args[i:i + 2]
+    if "--target" in args:
+        i = args.index("--target")
+        tgt = args[i + 1] if i + 1 < len(args) else ""
+        del args[i:i + 2]
+        if tgt not in ("mvs", "cms"):
+            print("[libcmp] --target wants mvs or cms")
+            return 2
+        if tgt == "cms":
+            FLAGS, OUT = ["--target", "cms"], "cms"
+    if anchor is not None and (anchor != "resident" or OUT != "cms"):
+        print("[libcmp] --anchor resident goes with --target cms")
+        return 2
+    if anchor:
+        return anchors()
+    base = args[0] if args else "origin/next"
     rev = resolve(base)
     if not rev:
         print(f"[libcmp] no such base: {base}")

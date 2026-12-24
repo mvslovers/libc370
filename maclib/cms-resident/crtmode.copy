@@ -1,0 +1,13 @@
+*  CRTMODE - the resident build of the anchor (libc370, src/cms; #908)
+*
+*  Found before maclib/cms/crtmode.copy when the library is built for
+*  the resident copy (sdk/mklibc.py build --target cms --anchor
+*  resident): &CRTRES is 1, and the NUCON DSECT of the CMS macro
+*  libraries gives the anchor's field its offset (NUSERFWD), so that
+*  no offset of the nucleus is written in a source.  See
+*  internals/cms-target.md, "The anchor of the resident library".
+         GBLB  &CRTRES
+&CRTRES  SETB  1
+         PRINT OFF
+         NUCON DSECT
+         PRINT ON
