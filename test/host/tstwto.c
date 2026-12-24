@@ -34,6 +34,7 @@
 #include <string.h>
 #include <stdarg.h>
 
+#include "../../src/mvs/wto/@@wtovsn.c"
 #include "../../src/mvs/wto/wto.c"
 #include "../../src/mvs/wto/vwtof.c"
 #include "../../src/mvs/wto/vwtorf.c"

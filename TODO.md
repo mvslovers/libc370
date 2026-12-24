@@ -1894,6 +1894,12 @@ carries 42 304 bytes of libc370 (cc370#573 map). Size, not correctness — the
 same direction as #344 (-Os); rexx370 has been cutting libc370's stdio
 chain out on its own side (rexx370#304, #305).
 
+`wtof()` itself no longer brings it (#902, 2.30.0): `vwtof()`, `vwtorf()` and
+`wtodumpf()` format with `@@wtovsn` (integers, strings, characters; a float or
+64-bit conversion is written as it stands), `wtodump()` has no `sprintf()`.
+What is left of this entry is what `getmain()` and `@@wtotb` link besides
+`wtof()`: re-measure rexx370's `IRXLDTSO` before it is struck.
+
 ### 49 · #295 — JES2 Process SYSOUT (`SSOBSOUT`) as an official path
 
 Research, after 2.0. `jesxwrtr()`/`jesxdone()`/`__getpso()` exist from the

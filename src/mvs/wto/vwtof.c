@@ -11,6 +11,7 @@
 #include "mvs/wto.h"
 #include "stddef.h"
 #include "ibm/mvs/ihacde.h"
+#include "src/internal/wtofmt.h"
 
 void
 vwtof(const char *text, va_list tList)
@@ -20,7 +21,10 @@ vwtof(const char *text, va_list tList)
     char    *s;
     char    buf[4096];
 
-    len = vsnprintf(buf, sizeof(buf), text, tList);
+    /* not vsnprintf(): that links the whole printf engine, the floating
+       point with it, into every program that writes a console message
+       (#902) */
+    len = __wtovsn(buf, sizeof(buf), text, tList);
     if (len >= sizeof(buf)) len = sizeof(buf) - 1;
     buf[len] = 0;
 
