@@ -355,6 +355,27 @@ tstwto() {
        -I $R/include -I $R -o "$B/t" tstwto.c && "$B/t"
     return
 }
+tstwtovs() {
+    "$CC" -std=gnu99 -Wall -Wextra -Werror -fsanitize=address \
+       -I $R -o "$B/t" tstwtovs.c && "$B/t" || return 1
+    # #902: what wtof(), wtorf() and wtodumpf() link must not name the
+    # printf engine.  The objects of the formatter and of the callers, with
+    # the recipe of tstwto; nm lists what each leaves undefined.
+    for f in '@@wtovsn' vwtof vwtorf wtodumpf wtodump; do
+        "$CC" -std=gnu99 -U__LP64__ -D'__asm__(...)=' -D__volatile__= \
+           -D__32BIT__ -I $R/include -I $R -c -o "$B/w_$f.o" \
+           "$R/src/mvs/wto/$f.c" 2>/dev/null || return 1
+    done
+    if ! command -v nm >/dev/null 2>&1; then
+        echo "  SKIP: nm is not installed, the link check is not run"
+        return 0
+    fi
+    if nm "$B"/w_*.o | grep ' U ' \
+       | grep -E '(vsnprintf|sprintf|vsprintf|__examin|__dblcvt|__64)'; then
+        echo "  FAIL: the console message path names the printf engine"
+        return 1
+    fi
+}
 tstwchar() {
     "$CC" -std=gnu99 -Wall -Wextra -Werror=incompatible-pointer-types \
        -fsanitize=address -U__LP64__ -D'__asm__(...)=' \
@@ -372,7 +393,7 @@ tstwpos() {
 ALL="tst75sel tst75snd tst75sok tstacee tstaradf tstardel tstblank tstcmtt tstdblcv tstdblrb tstdecl tstdirck tstdsnmt tstdynit tstemptl
      tstenqdq tsterrfl tstfabnd tstfcls tstfloor tstfpapp tstfprls tstfpunit tstgmain tstidcam tstidcrec tstinet tstiolk tstjesop
      tstjesprb tstjestx tstl tstll tstlspd tstlstds tstpfarg tstpfflt tstpfval tstplus tstraclo tstraclv tstrand tstrldwk tstrseek tstscnll tstssvt tststrer tstsubsy tstmktime tsttimegm tsttm64vec tsttodsc tstinstall tstsvckey tsttxdsn tstvsnp
-     tstwchar tstwpos tstwto"
+     tstwchar tstwpos tstwto tstwtovs"
 
 [ $# -gt 0 ] && ALL="$*"
 
