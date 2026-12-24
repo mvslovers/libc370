@@ -1,9 +1,10 @@
 /* sigfull: signal() and raise() when the free storage is run out before the first call (#892).
  * The handler table is a writable static area that __wsaget() takes from the heap on the first
  * call; with no storage left it reports the shortage and gives NULL.  signal() must then return
- * SIG_ERR, raise() run the default action, and neither store through the NULL.  Nothing is
+ * SIG_ERR with errno ENOMEM (#872), raise() run the default action, and neither store through the NULL.  Nothing is
  * written while the storage is out (printf would need it); the results are printed afterwards.
  * "tsigfull abort" ends with raise(SIGABRT), whose default action is exit(EXIT_FAILURE). */
+#include <errno.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,6 +33,7 @@ int main(int argc, char **argv)
     void (*old)(int);
     void (*old_ign)(int);
     int rr;
+    int err;
     char *chain = NULL;
     char *q;
     size_t i;
@@ -44,7 +46,9 @@ int main(int argc, char **argv)
         }
     }
 
+    errno = 0;
     old = signal(SIGINT, handler);
+    err = errno;
     old_ign = signal(SIGTERM, SIG_IGN);
     rr = raise(SIGINT);
     if (abort_it) {
@@ -60,6 +64,7 @@ int main(int argc, char **argv)
     }
 
     check("signal() with no storage gives SIG_ERR", old == SIG_ERR, &failed);
+    check("signal() with no storage sets ENOMEM", err == ENOMEM, &failed);
     check("signal(SIG_IGN) with no storage gives SIG_ERR", old_ign == SIG_ERR, &failed);
     check("raise() with no storage runs the default action", rr == 0 && count == 0, &failed);
 

@@ -13,6 +13,7 @@ __wsaget() out of memory for requested size 44 bytes
 Out of memory, bytes needed=48
 __wsaget() out of memory for requested size 44 bytes
 signal() with no storage gives SIG_ERR: ok
+signal() with no storage sets ENOMEM: ok
 signal(SIG_IGN) with no storage gives SIG_ERR: ok
 raise() with no storage runs the default action: ok
 signal() with storage gives the handler: ok
