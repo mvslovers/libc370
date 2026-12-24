@@ -89,18 +89,11 @@ the library for MVS, into the same CC/370 installation. It needs two things:
   #screen(raw(read("../ex/pg-cms/oldcc.txt")))
 ] <pg-cms-oldcc>
 
-Build and install in two steps with the build script, in the source tree of
-LIBC/370:
+Build and install with one command, in the source tree of LIBC/370:
 
 ```
-python3 sdk/mklibc.py build --target cms
-python3 sdk/mklibc.py install --target cms
+make install-cms
 ```
-
-#note[*A defect* (libc370\#916): #cmd("make install-cms") runs both steps in one
-process, and from 3.1.0 it installs the resident build under the names
-#cmd("libc.a") and #cmd("libc.txtlib"). Use the two steps above until it is
-fixed.]
 
 @pg-cms-install-fig shows the run. The paths are shortened: #cmd("$PREFIX")
 stands for the installation prefix of CC/370.
@@ -119,17 +112,17 @@ anchor of the program (@pg-cms-anchor). The sixth line says that seven external
 references remain open. They are the 64-bit arithmetic that #cmd("libcc370rt.a")
 of CC/370 supplies, and #cmd("MAIN"), which the program defines\; the link of a
 program closes them. The seventh line is the same members once more, written as a
-#cmd("TXTLIB") of 5740 records of 80 bytes (@pg-cms-txtlib).
+#cmd("TXTLIB") of 5742 records of 80 bytes (@pg-cms-txtlib).
 
 The second run, lines 8 to 16, makes the library for the resident way of linking
 (@pg-cms-res). It is the same source with the anchor kept in a word of the
 nucleus of CMS, so that the library has no writable word (line 11). Lines 15 and
 16 write the copy, #cmd("libc370.text"), and the stubs, #cmd("libcres.txtlib")
-and #cmd("libcres.a"), from it. The copy is 5157 records of 80 bytes and carries
+and #cmd("libcres.a"), from it. The copy is 5159 records of 80 bytes and carries
 the version of the library, here 3.1.0. The stub library has 3136 records and 431
 members.
 
-#cmd("install --target cms") writes two directories next to the ones for MVS and
+The install step (lines 17 to 20) writes two directories next to the ones for MVS and
 changes nothing in them:
 
 #deflist(width: 1.7in,
