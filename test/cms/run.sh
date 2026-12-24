@@ -33,6 +33,11 @@
 #   ANCHOR_BUILD  static: a program with "!anchor resident" is run on the static build as well
 #                 (it must fail: that is what the fixture proves).  resident: every program is
 #                 run on the resident build, whose fixtures are the ones of the static build
+#   STUBS         1: every program of the suite that is a plain MODULE is linked with the stubs
+#                 (LIBCRES, -lcres) and run against the resident copy (#909); the programs that
+#                 load their own text (!resident, !deck, !origin, !interp) are skipped.  The
+#                 fixtures are the ones of the static build: the console must be the same.
+#   COPY          with STUBS=1: how the copy is loaded, reslib (default) or nucxtext
 #   ANCHOR_LIBDIR the directory of the resident build of the library (libc.a,
 #                 libc.txtlib; sdk/mklibc.py build --target cms --anchor resident),
 #                 default build/cms-resident.  A program whose .cmds has
@@ -44,7 +49,7 @@
 #
 # The programs are started by hand; mbt does not run this suite.
 
-PROGRAMS="anchor hello fileio rc args console disk files malloc heap time system env update records spill reenter crtenv stack txtlib call callval nucon conwait callfn callmem rexxvar rexxvar130 dmsfrt signals sigfull guard guardn reopen"
+PROGRAMS="stubs stubdat anchor hello fileio rc args console disk files malloc heap time system env update records spill reenter crtenv stack txtlib call callval nucon conwait callfn callmem rexxvar rexxvar130 dmsfrt signals sigfull guard guardn reopen"
 
 HERE=$(cd "$(dirname "$0")" && pwd) || exit 2
 ROOT=$(cd "$HERE/../.." && pwd) || exit 2
@@ -63,6 +68,26 @@ command -v "$VM370" >/dev/null 2>&1 || [ -x "$VM370" ] || { echo "run.sh: vm370-
 mkdir -p "$BUILD" "$BUILD/resident" || exit 2
 rm -f "$BUILD/libc.txtlib" "$BUILD/cc370rt.txtlib" "$BUILD/resident/libc.txtlib" "$BUILD/resident/cc370rt.txtlib"
 ANCHOR_LIBDIR=${ANCHOR_LIBDIR:-$ROOT/build/cms-resident}
+# the resident copy and the stubs of the resident build (#909): sdk/mklibc.py build --target cms
+RESDIR=$ANCHOR_LIBDIR/reslib
+RESLIB_TEXT=$RESDIR/libc370.text
+export RESLIB_TEXT STUBS COPY
+
+# a copy of the resident library of another version, BUILD/stubs/copy-NAME.text, for a !copy step
+# (#909): the program's major with the minor one lower, an older major, a newer one
+mkcopy() {
+    [ -f "$PB/copy-$1.text" ] && return 0
+    set -- "$1" $(sed -n 's/^\([0-9][0-9]*\)\.\([0-9][0-9]*\)\..*/\1 \2/p' "$ROOT/VERSION")
+    case $1 in
+        old)      [ "$3" -gt 0 ] || { echo "run.sh: VERSION has minor 0: no older minor to make" >&2; return 1; }
+                  v=$2.$(($3 - 1)).0 ;;
+        oldmajor) [ "$2" -gt 0 ] || { echo "run.sh: VERSION has major 0: no older major to make" >&2; return 1; }
+                  v=$(($2 - 1)).99.0 ;;
+        newmajor) v=$(($2 + 1)).0.0 ;;
+    esac
+    python3 "$ROOT/sdk/mklibc.py" reslib "$PB/copy-$1" --version "$v" --target cms --anchor resident >/dev/null || return 1
+    cp "$PB/copy-$1/libc370.text" "$PB/copy-$1.text"
+}
 
 INST=
 down() {
@@ -148,6 +173,35 @@ for p in $PROGRAMS; do
             continue
             ;;
     esac
+
+    # a program linked with the stubs (#909): LIBCRES instead of the library, in a build
+    # directory of its own, run with a resident copy loaded (!copy, or STUBS=1's COPY)
+    stubs=
+    grep -q '^!stubs$' "$HERE/$p.cmds" && stubs=1
+    [ -n "$STUBS" ] && stubs=1
+    if [ -n "$stubs" ]; then
+        if grep -qE '^!(resident|deck|origin|interp)' "$HERE/$p.cmds"; then
+            if [ -n "$STUBS" ]; then
+                echo "SKIP $p: it loads its own text"
+                skipped=$((skipped + 1))
+                continue
+            fi
+            echo "FAIL $p: !stubs goes with a plain MODULE"
+            fails=$((fails + 1))
+            continue
+        fi
+        if [ ! -f "$RESDIR/libcres.a" ] || [ ! -f "$RESDIR/libc370.text" ]; then
+            echo "FAIL $p: no stubs in $RESDIR (python3 sdk/mklibc.py build --target cms)"
+            fails=$((fails + 1))
+            continue
+        fi
+        PB=$BUILD/stubs
+        mkdir -p "$PB"
+        anchorld="-L$RESDIR -lcres"
+        for c in $(sed -n 's/^!copy[ ]*\(old\|oldmajor\|newmajor\)$/\1/p' "$HERE/$p.cmds" | sort -u); do
+            mkcopy "$c" || { echo "FAIL $p: no copy $c"; fails=$((fails + 1)); continue 2; }
+        done
+    fi
 
     # compile and link as a user would; the guest's name for it is T<NAME>
     inc=

@@ -1,0 +1,18 @@
+> tstubdat arg
+the start-up hook of the program ran: ok
+main got its arguments: ok
+isdigit() and isalpha() on the table: ok
+isupper(), islower() and isspace(): ok
+toupper() and tolower() on the table: ok
+the float constants: ok
+qsort() calls the comparison of the program: ok
+a library function as the callback: ok
+signal() returns the handler: ok
+raise() calls the handler of the program: ok
+signal() returns SIG_IGN: ok
+raise() ignores SIG_IGN: ok
+signal() returns SIG_DFL: ok
+long long arithmetic of the run-time: ok
+sprintf() and strtol(): ok
+stubdat ok
+Ready;

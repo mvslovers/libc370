@@ -76,10 +76,12 @@ def resolve(base):
                 "--end-of-options", base + "^{commit}"]).stdout.strip()
 
 
-# the members that read or write the anchor: the ones --anchor resident
-# changes (#908), and no others
+# the members that differ in the resident build, and no others: the ones that read
+# or write the anchor (#908), and the ones that use the length of the first frame,
+# which has one word more there (CMSFRAME's PGMBLK, #909): @@CRTBR, @@SPIEX, @@STKOVF
 ANCHOR_MEMBERS = {"@@crt0.o", "@@crtget.o", "@@crtset.o", "@@grtget.o",
-                  "@@exita.o", "@@hpanc.o", "@@cmsfrm.o"}
+                  "@@exita.o", "@@hpanc.o", "@@cmsfrm.o",
+                  "@@crtbr.o", "@@spiex.o", "@@stkovf.o"}
 
 
 def compare(bm, hm, allowed=()):

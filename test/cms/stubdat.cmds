@@ -1,0 +1,7 @@
+# stubdat: the data and the addresses of the library through the stubs (#909): the tables of <ctype.h>
+# and the constants of <float.h> in the program, SIG_DFL/SIG_IGN against what signal() returns, a
+# callback, __premain() and __stklen of the program, long long in the run-time.  The copy is loaded by
+# NUCXTEXT this time.
+!stubs
+!copy nucxtext
+tstubdat arg

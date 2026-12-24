@@ -9,7 +9,11 @@
 .*  a CMS program is 14, so the store goes through a window, the one
 .*  of @@NUCST (#846): IPK, STNSM, SPKA 0, the store, SPKA with the
 .*  caller's key, SSM.  Nothing runs in key 0 but the store.  IPK
-.*  writes R2, so R2 is saved and put back.
+.*  writes R2, so R2 is saved and put back.  STNSM x,0 takes the PSW to
+.*  be in BC mode, as @@NUCST does: in EC mode bit 5 of the mask byte
+.*  is the DAT bit and the window would switch DAT off as well.  CMS
+.*  on VM/370 runs in BC mode with DAT off (internals/cms-target.md);
+.*  a port to an EC-mode CMS has to change the instruction.
 .*     &WORK  a register the macro may destroy; not R2, not &REG
 .*     &SLOT  where the macro finds eight bytes for the mask and R2:
 .*            an address operand D(B), or NAB for the next free bytes

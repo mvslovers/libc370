@@ -6,8 +6,13 @@
 *  libraries gives the anchor's field its offset (NUSERFWD), so that
 *  no offset of the nucleus is written in a source.  See
 *  internals/cms-target.md, "The anchor of the resident library".
-         GBLB  &CRTRES
+*  A TU that copies CRTMODE and CMSFRAME (which copies it too, for its
+*  one resident word, #909) gets NUCON once: &CRTNUC says it is there.
+         GBLB  &CRTRES,&CRTNUC
 &CRTRES  SETB  1
+         AIF   (&CRTNUC).HAVE
+&CRTNUC  SETB  1
          PRINT OFF
          NUCON DSECT
          PRINT ON
+.HAVE    ANOP

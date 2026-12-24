@@ -82,6 +82,51 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   one; `ANCHOR_BUILD=resident test/cms/run.sh` runs the whole suite on the
   resident build. The MVS `libc.a` is member for member unchanged
   (`@@ver.o` excepted).
+- **CMS: the resident library, part 2: the entry list, the vector table, the
+  stubs `LIBCRES TXTLIB`, the copy `LIBC370 TEXT` (#909, for 3.1.0).** A
+  program linked with `LIBCRES TXTLIB` (`-lcres` on the host) has no library in
+  it: a stub for each name it calls, four instructions that read the entry from
+  the vector table of a copy already in storage, and a start-up that finds the
+  copy through SVC 202 (`LIBC370 ANCHOR`) and goes on in the copy's `@@CRT0S`, a
+  second entry of the resident `@@CRT0`.
+  `LIBC370 TEXT` is the copy: the command, the table `@@LIBVT` (`CL8'LIBC370 '`,
+  major, minor and patch of `VERSION`, one address for each name), every member
+  of the resident archive and the three members of the compiler's run-time
+  that they call; load it with `RESLIB LOAD LIBC370 ( NAME LIBC370` or `NUCXTEXT
+  LIBC370 ( SYSTEM PERM` (a saved segment is part 3, #910). The order of the
+  names is the interface: `sdk/reslib.tsv`, kept under version
+  control and checked by every resident build (440 lines; a new name is appended with
+  `python3 sdk/reslib.py update`; a missing, moved or repeated one fails).
+  **A program is refused, not run, when the copy is not what it needs:** no copy
+  (return code 40), a copy that is not the library's (41), an older major or a
+  minor older than the program's (42), a newer major (43), each with a message
+  that says what to load. **Measured** on a VM/370 CE 1.2 guest (`RESLIB LIST`):
+  hello world 7 pages static, **1** page with the stubs (the MODULE goes from
+  29 134 to 1 782 bytes); the interpreter of the bREXX port 70 pages static,
+  **53** with the stubs and it runs; the copy is 39 pages, so a private copy
+  pays only when several programs use it together, and the saved segment of #910
+  is where it pays for itself. What a stub cannot be is handled and checked by
+  the build: the tables of `<ctype.h>` and the constants of `<float.h>` are
+  members of the stub library (`PROGRAM_DATA`), the library's own variables
+  have no stub, a variable the build has not been told about fails it, and
+  `signal()` of the stub library gives the program its own `SIG_DFL`, `SIG_ERR`
+  and `SIG_IGN` back. `main`, `__premain` and `__stklen` of the program reach
+  the copy through three words the start-up hands over, kept in a word of the
+  first frame that only the resident build has (`PGMBLK`); `@@CRTBR`,
+  `@@SPIEX` and `@@STKOVF` differ between the two builds because of it, and
+  nothing else changed in the static one. `python3 sdk/mklibc.py build --target
+  cms` now makes both builds and `install` puts `libc370.text`,
+  `libcres.txtlib` and `libcres.a` beside `libc.a`. Tests: `test/cms/stubs`
+  (the copy not there, loaded each way, an older minor, an older and a newer
+  major, two programs one after the other, a program ended by `HX` before one
+  started through a stub, the guest's GCCLIB interpreter calling a program of
+  this library), `test/cms/stubdat` (data, `SIG_*`, a callback, `__premain`,
+  `__stklen`, `long long`), `STUBS=1 test/cms/run.sh` (every plain MODULE of
+  the suite through the stubs, against the fixtures of the static build) and
+  `python3 test/cms/test_reslib.py`. `internals/cms-reslib.md` has the
+  numbers and what was not measured (two users in one saved segment, the
+  Transient Area, VM/SP). The MVS `libc.a` and the static CMS `libc.a` are
+  member for member unchanged (`@@ver.o` excepted).
 - **CMS stdio: an update stream on an F file goes on in the next record, and
   `cmsrecfm()` (#843).** A line written over a record of an F file that does
   not fit it, by a `r+` or `w+` stream (also one put at a record with
