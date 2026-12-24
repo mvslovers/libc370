@@ -107,7 +107,10 @@ int cms_isproc(void)                                        asm("@@CMSPRC");
    first.  0, or -1 with errno: EINVAL when the program was not called as
    a function (cms_calltype() is not CMS_CALL_FUNCTION, or the EPLIST has
    no result word), or len does not fit a 24-bit block; ENOMEM when CMS
-   has not the storage. */
+   has not the storage; EIO when CMS does not take back the block of the
+   value before (DMSFRET fails).  Then the value before stays the result,
+   unchanged, and the new block goes back to CMS as well: the call has no
+   effect on the value. */
 int cms_return(const void *data, size_t len)                asm("@@CMSRET");
 
 /* call a REXX EXEC, or an external function (a MODULE), the way REXX does
