@@ -356,7 +356,7 @@ nothing of the library has run. @pg-cms-res-rc lists the four cases.
     [41], [A command #cmd("LIBC370") answered, but not with the table of the copy:
       it ended with a positive code under 4096, or it gave an address whose name
       is not #cmd("LIBC370"). Another command has that name.
-      #cmd("LIBC370 - the command LIBC370 did not answer as the resident library does")],
+      #cmd("LIBC370 - the command LIBC370 did not answer as the resident library")],
     [42], [The copy is older than the program needs: a smaller minor version, or
       a smaller major version.
       #cmd("LIBC370 - the resident library is older than this program needs:")],
