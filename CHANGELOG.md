@@ -127,6 +127,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   numbers and what was not measured (two users in one saved segment, the
   Transient Area, VM/SP). The MVS `libc.a` and the static CMS `libc.a` are
   member for member unchanged (`@@ver.o` excepted).
+- **CMS: the resident library, part 3: the book (#910, for 3.1.0).** The
+  Programmer's Guide, chapter "Programs for CMS", has a section "The Resident
+  Library": linking with `LIBCRES TXTLIB` on the host (`-lcres`) and on CMS,
+  what a program with stubs needs at run time and the four refusals (return
+  codes 40 to 43, each session run on a VM/370 CE 1.2 guest), loading the copy
+  with `RESLIB LOAD` and `NUCXTEXT ( SYSTEM PERM`, a saved segment for the
+  system programmer (what the library supplies: 39 pages, no writable word;
+  the definition and `CP SAVESYS` are **not run**, libc370#917), the copy and
+  GCCLIB in one machine, and what was not tried. "Installing the Library for
+  CMS" lists the three new files and shows the real output of `build` and
+  `install`. It names `make install-cms` as a defect: it installs the resident
+  build as `libc.a` and `libc.txtlib` (#916), so the book gives the two steps.
 - **CMS stdio: an update stream on an F file goes on in the next record, and
   `cmsrecfm()` (#843).** A line written over a record of an F file that does
   not fit it, by a `r+` or `w+` stream (also one put at a record with

@@ -1,0 +1,9 @@
+> reslib load libc370 ( name libc370
+Ready;
+> txdemo one Two
+LIBC370 - the resident library is older than this program needs:
+LIBC370 - version 3.1 or later; load a newer LIBC370 TEXT, or link
+LIBC370 - the program with LIBC TXTLIB, not LIBCRES TXTLIB
+Ready(00042);
+> reslib delete libc370
+Ready;

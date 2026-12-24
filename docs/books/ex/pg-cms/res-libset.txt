@@ -1,0 +1,10 @@
+> exec libset
+Segment LIBC370 not found.
+Ready;
+> nucxmap
+Name      Entry    Userword Origin   Bytes   Amode (Attributes)
+LIBC370   00E582E8 00000000 00E582E8 00026D18   24 SYSTEM                       PERM
+GCCLIB    00F20000 00000000 00000000 0001D000   24 SYSTEM                       PERM
+Ready;
+> nucxdrop libc370
+Ready;

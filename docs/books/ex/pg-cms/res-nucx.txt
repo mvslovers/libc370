@@ -1,0 +1,15 @@
+> nucxtext libc370 ( system perm
+Ready;
+> nucxmap
+Name      Entry    Userword Origin   Bytes   Amode (Attributes)
+LIBC370   00E6E2E8 00000000 00E6E2E8 00026D18   24 SYSTEM                       PERM
+GCCLIB    00F20000 00000000 00000000 0001D000   24 SYSTEM                       PERM
+Ready;
+> txdemo one Two
+linked on the guest, 2 arguments
+argument 1 is <one>
+argument 2 is <Two>
+big / 1000 = 12345678901234
+Ready;
+> nucxdrop libc370
+Ready;
