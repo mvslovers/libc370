@@ -638,9 +638,10 @@ than the free storage, or larger than 16 MB, ends the program before
 
 #idx("storage key", "guard zone")#idx("SPIE", "stack guard")
 A stack block of 32 KB or more has a guard zone: its last 8 KB, in four
-storage-key units of 2 KB each, get the storage key of the CMS nucleus. A program
-runs with another key, so a store of the program into the zone is a protection
-exception. The library has set a SPIE exit for it. The exit works out from the
+storage-key units of 2 KB each, get the storage key of the CMS nucleus (or
+another key, for a program that itself runs with the key of the nucleus). A
+program runs with another key, so a store of the program into the zone is a
+protection exception. The library has set a SPIE exit for it. The exit works out from the
 instruction where it stored. An address in the zone, or up to 256 bytes below it
 (an instruction that moves a block of bytes can begin in front of the zone),
 means that the stack has overflowed, and the program ends as shown above. Every
@@ -656,7 +657,8 @@ When the program ends, the storage keys of the zone are given back and the SPIE
 exit that was set before is set again. A program that runs itself again, for
 example through #cmd("system()"), has a stack block and so a guard for each of its
 entries. The stack of an environment from #cmd("__crtnew()")
-(@pg-cms-anchor-own) has a zone as well.
+(@pg-cms-anchor-own) has no zone and no exit: no code runs on it, and
+environments can end in any order, which a stack of exits does not allow.
 
 The size of a storage-key unit (2 KB) and the keys are those of VM/370 Community
 Edition, on which the library was tried.
@@ -679,6 +681,10 @@ function. It has limits:
   call stays far from the end of it. @pg-cms-bigframe shows both.
 - *A stack under 32 KB has no zone.* An overflow is then a #cmd("DMSITP141T"), or
   it is not noticed, as it was without the guard.
+- *After a protection exception outside the zone, the guard is gone.* The exit
+  passes such an exception on to CMS by setting the previous exit again. A
+  program that goes on after it, because an outer exit recovers, runs the rest of
+  its time without the guard.
 - *A program that sets its own SPIE replaces the exit.* An overflow is not caught
   until the program sets the previous exit again. SVC 14 returns the address of the
   previous parameter list in register 1: a program that sets that list again, after
@@ -1614,8 +1620,8 @@ header #cmd("<cms/crt.h>") declares four functions:
     [#cmd("CLIBCRT *__crtnew(size_t stacklen)")], [Makes an environment and
       returns its anchor, or #cmd("NULL") when the virtual machine has not the
       storage. #cmd("stacklen") is the length of its C stack in bytes: 0, or a
-      value below 4096, takes 64 KB. The stack has a guard zone, as the stack of a
-      program has (@pg-cms-guard). The active anchor is not changed.],
+      value below 4096, takes 64 KB. The stack has no guard zone, unlike the stack
+      of a program (@pg-cms-guard). The active anchor is not changed.],
     [#cmd("void __crtfree(CLIBCRT *crt)")], [Ends an environment of
       #cmd("__crtnew()") as the end of a program does: the functions of
       #cmd("atexit()") that were registered in it run, its files are closed and
