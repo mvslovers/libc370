@@ -16,6 +16,23 @@
 *  (__crtfree() ends it through __exit()): that returns to its        *
 *  caller, as C code does, with 0 in R15.                             *
 *                                                                     *
+*  The DMSFRETs have no ERR=, on purpose.  A free that fails at the   *
+*  last one means that STKBLEN in the first frame is no longer the    *
+*  length of the block @@CRTBR got, or that the free storage chain is *
+*  damaged: the virtual machine cannot be trusted any more.  Without  *
+*  ERR= the SVC 203 code stays positive (DMSFRX) and CMS ends the     *
+*  program instead of returning the code in R15, so the damage is not *
+*  hidden behind Ready(nnnnn) with the program's own return code.     *
+*  @@FREEM, under free(), is the same.                                *
+*                                                                     *
+*  The call that frees the block has MSG=YES: the program ends with   *
+*  the message DMSFRE161T (INVALID DMSFRET CALL, ERROR NUMBER 5 or 6) *
+*  and then the line CMS, no Ready line.  With MSG=NO the line CMS    *
+*  alone could not be told from a program that prints it.  MSG=YES    *
+*  only adds the message; the SVC 203 code is the same (DMSFRX).      *
+*  Measured on a VM/370 CE guest (#879).  The calls that free the     *
+*  heap chunks and @@FREEM keep MSG=NO.                               *
+*                                                                     *
 ***********************************************************************
          COPY  PDPTOP
          PRINT OFF
@@ -65,7 +82,7 @@ HEAPLOOP DS    0H
 HEAPEND  DS    0H
          LR    R1,R6
          LR    R0,R7
-         DMSFRET DWORDS=(0),LOC=(1),MSG=NO
+         DMSFRET DWORDS=(0),LOC=(1),MSG=YES
 *
          LTR   R5,R5
          BZ    BACKENV
