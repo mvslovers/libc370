@@ -27,6 +27,24 @@ class NormalizeTime(unittest.TestCase):
         self.assertEqual(drive.normalize("at  8:27 now"), "at <time> now\n")
 
 
+class NormalizeGuard(unittest.TestCase):
+    def test_bytes_used_in_the_last_10_kb_are_a_placeholder(self):
+        self.assertEqual(drive.normalize("@@STKOVF - C stack overflow in TGUARD: 57520 of 65536 bytes used"),
+                         "@@STKOVF - C stack overflow in TGUARD: <used> of 65536 bytes used\n")
+        self.assertEqual(drive.normalize("@@STKOVF - C stack overflow in TGUARD: 65536 of 65536 bytes used"),
+                         "@@STKOVF - C stack overflow in TGUARD: <used> of 65536 bytes used\n")
+
+    def test_bytes_used_elsewhere_stay(self):
+        # an overflow that is reported outside the zone is a finding, not noise
+        for used in (55295, 65537, 0):
+            line = "@@STKOVF - C stack overflow in TGUARD: %d of 65536 bytes used" % used
+            self.assertEqual(drive.normalize(line), line + "\n")
+
+    def test_address_of_an_abend_is_a_placeholder(self):
+        self.assertEqual(drive.normalize("DMSITP141T PROTECTION EXCEPTION OCCURRED AT 020AC0 IN ROUTINE TGUARD."),
+                         "DMSITP141T PROTECTION EXCEPTION OCCURRED AT <addr> IN ROUTINE TGUARD.\n")
+
+
 class NormalizeEmulator(unittest.TestCase):
     def test_emulator_message_is_dropped(self):
         # the image's Hercules 3.07 names its messages HHC, two letters, three digits

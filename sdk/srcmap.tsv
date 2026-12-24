@@ -827,6 +827,8 @@ src/cms/crt/@@crtget.asm	src/cms/crt/@@crtget.asm	new in 3.0.0 (#791): the ancho
 src/cms/crt/@@grtget.asm	src/cms/crt/@@grtget.asm	new in 3.0.0 (#791): __grtget() of the CMS layer, through the static anchor
 src/cms/crt/@@ppaget.asm	src/cms/crt/@@ppaget.asm	new in 3.0.0 (#791): __ppaget() of the CMS layer: CMS has no program properties area, 0
 src/cms/crt/@@crtbr.asm	src/cms/crt/@@crtbr.asm	new in 3.0.0 (#816): CMS: the block of a C environment (first frame, CLIBCRT, CLIBGRT, stack), shared by @@CRT0 and __crtnew()
+src/cms/crt/@@spiex.asm	src/cms/crt/@@spiex.asm	new in 3.0.0 (#851): CMS: the SPIE exit of the stack guard, a protection exception in the zone at the end of the stack becomes @@STKOVF, any other is passed on
+src/cms/crt/@@stkovf.asm	src/cms/crt/@@stkovf.asm	new in 3.0.0 (#851): CMS: the end of a program whose stack has overflowed: a message with the program name and the bytes used, exit(4095)
 src/cms/crt/@@crtbld.asm	src/cms/crt/@@crtbld.asm	new in 3.0.0 (#816): CMS: __crtbld(), the C face of @@CRTBR
 src/cms/crt/@@crtnew.c	src/cms/crt/@@crtnew.c	new in 3.0.0 (#816): CMS: __crtnew(), an environment without a program
 src/cms/crt/@@crtfree.c	src/cms/crt/@@crtfree.c	new in 3.0.0 (#816): CMS: __crtfree(), the end of an environment of __crtnew()

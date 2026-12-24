@@ -1,0 +1,22 @@
+# guard: the guard zone at the end of the C stack (#851).  TGUARD has the default stack (64 KB),
+# TGUARDL one of 40000 bytes.  A block that is freed with the zone's key still set comes back
+# from the next DMSFREE with it: the sequence uses blocks of two sizes, so that the zone of the
+# one lies in the free storage (keys) or in the stack (zone) of the next.
+!module guardl
+tguard zone
+tguardl zone
+tguard rec
+tguard show
+tguardl keys
+tguardl rec
+tguardl show
+tguard zone
+tguard keys
+tguard env
+tguard keys
+tguard fifo
+tguardl keys
+!abend tguard prot
+tguardl keys
+tguard spie
+tguardl keys
