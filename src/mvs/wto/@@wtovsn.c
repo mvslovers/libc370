@@ -19,6 +19,7 @@
 ** Like vsnprintf(), at most n - 1 bytes and always the NUL when n > 0; the
 ** result is the length the full text would have had.
 */
+#include <limits.h>
 #include "src/internal/wtofmt.h"
 
 #define F_MINUS 1
@@ -43,26 +44,38 @@ struct spec {
     int     conv;
 };
 
+/* The count stops at INT_MAX: a width of two billion twice would wrap it,
+   and a negative count would pass the `cnt < lim` test and write before
+   the buffer.  Stopped, the text is cut and the length comes back as
+   INT_MAX; the bound of n - 1 bytes holds for any format. */
 static void
 put(struct fmt *f, int c)
 {
     if (f->cnt < f->lim) f->buf[f->cnt] = (char)c;
-    f->cnt++;
+    if (f->cnt < INT_MAX) f->cnt++;
 }
 
 static void
 fill(struct fmt *f, int c, int n)
 {
-    for (; n > 0; n--) put(f, c);
+    for (; n > 0 && f->cnt < f->lim; n--) put(f, c);
+    /* what does not fit is counted, not looped over: no two billion
+       iterations for %2147483647d */
+    if (n > 0) f->cnt = (n > INT_MAX - f->cnt) ? INT_MAX : f->cnt + n;
 }
 
+/* a width or a precision; a digit string too long for an int gives INT_MAX
+   (a width fill() cannot store anyway) rather than a wrapped value */
 static int
 number(const char **pp)
 {
     const char  *p = *pp;
     int         n = 0;
 
-    for (; *p >= '0' && *p <= '9'; p++) n = n * 10 + (*p - '0');
+    for (; *p >= '0' && *p <= '9'; p++) {
+        if (n > (INT_MAX - 9) / 10) n = INT_MAX;
+        else n = n * 10 + (*p - '0');
+    }
     *pp = p;
     return n;
 }
@@ -305,7 +318,9 @@ __wtovsn(char *buf, size_t n, const char *fmt, va_list ap)
 
     f.buf = buf;
     f.cnt = 0;
-    f.lim = (n == 0) ? 0 : (n > 0x7FFFFFFF) ? 0x7FFFFFFF : (int)(n - 1);
+    if (n == 0) f.lim = 0;
+    else if (n - 1 > (size_t)INT_MAX) f.lim = INT_MAX;
+    else f.lim = (int)(n - 1);
     va_copy(f.ap, ap);
     while (*fmt) {
         if (*fmt != '%') {
