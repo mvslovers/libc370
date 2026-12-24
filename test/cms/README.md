@@ -38,6 +38,7 @@ lines send them to the guest.
 | Program | Commands (`NAME.cmds`) | What the fixture pins down |
 |---|---|---|
 | `hello` | `thello` | start, `printf`, return code 0 |
+| `anchor` | `tanchor`, `tanchor look`, `tanchor spin` ended by `HX`, `!abend tanchor prot`, `tanchor reset` (`!anchor resident`, see below) | the resident build of the anchor (#908): A(CLIBCRT) is `NUSERFWD` of NUCON (X'464', read raw) at the start, follows `__crtset()` through two more environments of `__crtnew()` and is the first one's again after `__crtfree()`, 100 times; a program that ends puts back what the field held, one that is ended by `HX` or by a protection exception leaves its anchor and the next program finds it ("an anchor left behind") and runs, `reset` clears it; the same program on the static build fails every "field" line and ends with return code 1 |
 | `fileio` | `tfileio`, `listfile` | three lines to an `F 80` file and back; the file ends up F 80, 3 records |
 | `rc` | `trc`, `trc return 3`, `trc exit 57` | `Ready;`, `Ready(00003);`, `Ready(00057);`; `atexit` handlers run, last registered first |
 | `args` | typed with no, plain and mixed-case arguments, and from an EXEC | `argc` and every `argv`; `argv(argc)` is NULL |
@@ -82,6 +83,15 @@ calls that one copy by name, and a command it runs that names it again enters th
 That is what `reenter` needs: a MODULE that runs itself is loaded again over the running image by CMS (its
 static words are 0 again), and the first entry cannot be found afterwards (`internals/cms-target.md`, "The
 active anchor").
+
+## Programs on the resident build of the anchor
+
+A first line `!anchor resident` in `NAME.cmds` links the program (or, with `!resident`, makes the
+guest's `LIBC TXTLIB`) against `build/cms-resident`, the CMS archive built with the anchor in a nucleus
+field (`python3 sdk/mklibc.py build --target cms --anchor resident`; `ANCHOR_LIBDIR` names another
+directory). The fixture is what the resident build prints. `ANCHOR_BUILD=static` runs such a program on
+the static build instead, which is how `anchor` is shown to fail there; `ANCHOR_BUILD=resident` runs
+**every** program on the resident build, against the fixtures of the static one: they match.
 
 ## NAME.cmds and the fixtures
 

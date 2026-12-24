@@ -1,0 +1,16 @@
+*  CRTMODE - which build of the anchor this is (libc370, src/cms)
+*
+*  &CRTRES is the assembly-time variable that selects the build of
+*  the anchor (#908).  0 is the static build: the active anchor is the
+*  word @@CRTANC in the code of @@CRTGET, as in libc.a and
+*  LIBC TXTLIB, what has always been built.  1 is the resident build:
+*  the anchor is a word of NUCON, the nucleus of the virtual machine,
+*  and no word of the library is ever written.  CRTAGET and CRTAPUT
+*  read it.  Every TU that touches the anchor copies this member
+*  first.
+*
+*  This one is the static build.  The resident build puts
+*  maclib/cms-resident/ in front of the search path (sdk/mklibc.py
+*  --anchor resident); a member of the same name there says 1.
+         GBLB  &CRTRES
+&CRTRES  SETB  0

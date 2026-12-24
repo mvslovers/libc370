@@ -1,0 +1,25 @@
+# anchor: the active anchor in a nucleus field, the resident build of the library (#908).
+# NUSERFWD of NUCON holds A(CLIBCRT) while a program runs.  A program that ends puts back
+# what the field held before it; one that does not end through @@EXITA (an abend, HX) leaves
+# its anchor, and the next program finds it there: the field is not cleared by CMS between
+# commands, by an abend or by HX.  "tanchor reset" makes a program end with the field clear.
+!anchor resident
+tanchor
+tanchor look
+query search
+state tanchor module a
+tanchor look
+# HX
+!halt tanchor spin
+tanchor look
+query search
+tanchor look
+tanchor reset
+tanchor look
+# an abend
+!abend tanchor prot
+tanchor look
+state tanchor module a
+tanchor look
+tanchor reset
+tanchor look

@@ -27,6 +27,9 @@ NAME.cmds, one guest command per line:
     !type TEXT            (after a command) a line typed at the terminal while the program waits
     !module NAME          (plain MODULEs) another program of the test, NAME.c, as the MODULE T<NAME>
     !abend COMMAND        a command that CMS ends with a DMSITP message and waits at "CMS": BEGIN follows
+    !halt COMMAND         a program that runs until HX ends it: it types a line with "running" in it,
+                          then HX is typed and the output up to the Ready line (or the CMS prompt
+                          of an abend, then BEGIN) is recorded
     !clock                run CP QUERY TIME, remember the time (for "utc" and "local" lines)
     !origin HEX           (first line) the program is a MODULE loaded at HEX, a TEXT deck with LOAD
                           ( ORIGIN HEX and GENMOD, over LIBC TXTLIB and CC370RT TXTLIB: a caller whose
@@ -36,6 +39,9 @@ NAME.cmds, one guest command per line:
                           (run.sh makes both): CMS calls it by name
                           without loading its image again, so a command that runs it again enters
                           the same code a second time (reenter)
+    !anchor resident      the program is linked in front of the resident build of the library (the
+                          anchor in a nucleus field, #908) and, for a TEXT deck, loaded against its
+                          TXTLIB: run.sh reads this line and hands over the build directory
     !source FILE.c        the C source, when it is not NAME.c; the MODULE is named after the source
     !interp brexx130      the resident interpreter the commands run on: a bREXX 1.3.0 build, its
                           BREXX.text in the directory BREXX130 (run.sh skips the program without it)
@@ -210,9 +216,11 @@ def read_cmds(path):
             steps.append(("module", line.split()[1]))
         elif line.startswith("!abend "):
             steps.append(("abend", line[len("!abend "):].strip()))
+        elif line.startswith("!halt "):
+            steps.append(("halt", line[len("!halt "):].strip()))
         elif line.startswith("!origin "):
             steps.append(("origin", line.split()[1]))
-        elif line.startswith(("!source ", "!interp ")):
+        elif line.startswith(("!source ", "!interp ", "!anchor ")):
             continue            # read by directive(), not a step
         elif line.startswith("!type "):
             steps[-1] = steps[-1] + (line[len("!type "):],)
@@ -381,6 +389,12 @@ def run(name, test, build, update):
             # a program CMS ends with a DMSITP message: CMS waits at "CMS" for BEGIN
             text = g.g.hc("/" + step[1], r"^CMS$", 120)
             text += g.cms("begin", 30)
+        elif step[0] == "halt":
+            # HX is an immediate command: typed while the program runs, it ends the program
+            text = g.g.hc("/" + step[1], r"running", 60)
+            text += g.g.hc("/hx", r"^Ready(\([0-9]+\))?;|^CMS$", 60)
+            if re.search(r"^CMS$", text, re.M):
+                text += g.cms("begin", 30)
         elif len(step) > 2:
             # typed input: start the command, let the program reach its read, then type
             text = g.g.hc("/" + step[1], "ZZZ-never", 8)

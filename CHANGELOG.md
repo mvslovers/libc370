@@ -49,6 +49,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   end, a program that runs itself again, and a walk over the free storage that
   counts the units with another key). The MVS `libc.a` is member for member
   unchanged (`@@ver.o` excepted).
+- **CMS: the active anchor has a build for the resident library, a field of
+  NUCON instead of a word of the library, and the build checks that the
+  library has no writable word (#908, for 3.1.0).** The resident copy of the
+  library (#848, in parts: this is the first) is one copy in a saved segment
+  that every user shares, and a store into a shared page makes CP give the
+  writing user a private copy of the whole segment (`SHARED PAGE ... ALTERED`,
+  `SHARED SYSTEM ... REPLACED WITH NON-SHARED COPY`, measured on VM/370 CE
+  1.2). The one writable word of the CMS archive was the anchor, `@@CRTANC`.
+  Now the seven members that touch it (`@@CRTGET`, `@@CRTSET`, `@@GRTGET`,
+  `@@CRT0`, `@@EXITA`, `@@HPANC`, `@@CMSFRM`) are written once, through the
+  macros `CRTAGET` and `CRTAPUT` (`maclib/cms/`), and assembled twice,
+  chosen by `&CRTRES` (`CRTMODE`): the **static** build is `libc.a` and
+  `LIBC TXTLIB` as before, byte for byte (`python3 sdk/libcmp.py --target cms`:
+  406 members identical), and the **resident** build
+  (`python3 sdk/mklibc.py build --target cms --anchor resident`, into
+  `build/cms-resident/`, installed by nothing yet) keeps A(CLIBCRT) in
+  `NUSERFWD`, X'464' of NUCON, a word the nucleus gives "for exclusive use of
+  user", and has no `@@CRTANC`. A read is an `L` from the absolute address; a
+  write goes through the key-0 window of `@@NUCST` (#846). `NUSERFWD` is chosen
+  and the reasons are in `internals/cms-target.md`, "The anchor of the resident
+  library": not GCCLIB's `DOSTRANS`, not one of IBM's reserved words, and
+  measured on the guest not to be cleared between commands, by an abend or by
+  `HX`. An entry that ends without `@@EXITA` leaves its anchor in the field; the
+  next entry saves it and puts it back, and nothing reads it. **The check:**
+  `sdk/cmsdata.py`, in every CMS build, fails when a `DC`/`DS` of a CSECT under
+  `src/cms/` or a non-const C object is not accounted for in
+  `sdk/cms-data.tsv`: today one entry, `@@CRTANC` in the static build, and none
+  in the resident one. `test/cms/anchor` (the resident build: the field is the
+  anchor and follows `__crtset()`; after a program that ends, an abend and `HX`
+  the next program runs) fails on the static build and passes on the resident
+  one; `ANCHOR_BUILD=resident test/cms/run.sh` runs the whole suite on the
+  resident build. The MVS `libc.a` is member for member unchanged
+  (`@@ver.o` excepted).
 - **CMS stdio: an update stream on an F file goes on in the next record, and
   `cmsrecfm()` (#843).** A line written over a record of an F file that does
   not fit it, by a `r+` or `w+` stream (also one put at a record with

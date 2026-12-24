@@ -1,0 +1,17 @@
+         MACRO
+         CRTAGET &REG,&ADR
+.*  CRTAGET - load the active anchor, A(CLIBCRT), into &REG (#908)
+.*
+.*  Static build (CRTMODE: &CRTRES 0): the word @@CRTANC.  &ADR gets
+.*  its address (the instructions are the ones the TUs always had, so
+.*  that libc.a is the same bytes), and CRTAPUT may store through it.
+.*  Resident build: the word NUSERFWD of NUCON, read at its absolute
+.*  address; &ADR is not touched, nothing is static.
+         GBLB  &CRTRES
+         AIF   (&CRTRES).RES
+         L     &ADR,=V(@@CRTANC)
+         L     &REG,0(,&ADR)
+         MEXIT
+.RES     ANOP
+         L     &REG,NUSERFWD-NUCON
+         MEND

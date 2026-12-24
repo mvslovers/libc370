@@ -1,0 +1,50 @@
+         MACRO
+         CRTAPUT &REG,&ADR,&WORK=,&SLOT=,&LOAD=NO
+.*  CRTAPUT - store &REG as the active anchor (#908)
+.*
+.*  Static build: ST through &ADR, which CRTAGET set (LOAD=YES: load
+.*  the address first, for a TU that has not read the anchor).
+.*
+.*  Resident build: the nucleus is storage of key 0 and the PSW key of
+.*  a CMS program is 14, so the store goes through a window, the one
+.*  of @@NUCST (#846): IPK, STNSM, SPKA 0, the store, SPKA with the
+.*  caller's key, SSM.  Nothing runs in key 0 but the store.  IPK
+.*  writes R2, so R2 is saved and put back.
+.*     &WORK  a register the macro may destroy; not R2, not &REG
+.*     &SLOT  where the macro finds eight bytes for the mask and R2:
+.*            an address operand D(B), or NAB for the next free bytes
+.*            of the caller's C stack (76(R13)), which is room for a
+.*            routine that has no frame of its own
+.*     &REG   not R2 and not &WORK
+.*  The mask and R2 are on the stack, not in a word of the library.
+         GBLB  &CRTRES
+         AIF   (&CRTRES).RES
+         AIF   ('&LOAD' NE 'YES').STORE
+         L     &ADR,=V(@@CRTANC)
+.STORE   ANOP
+         ST    &REG,0(,&ADR)
+         MEXIT
+.RES     ANOP
+         AIF   ('&WORK' EQ '' OR '&SLOT' EQ '').NOWORK
+         AIF   ('&REG' EQ 'R2' OR '&REG' EQ '2').BADREG
+         AIF   ('&REG' EQ '&WORK').BADREG
+         AIF   ('&SLOT' NE 'NAB').SLOTLA
+         L     &WORK,76(,R13)
+         AGO   .SLOTEND
+.SLOTLA  ANOP
+         LA    &WORK,&SLOT
+.SLOTEND ANOP
+         ST    R2,4(,&WORK)             keep R2: IPK writes it
+         SR    R2,R2
+         IPK   ,                        the caller's key, R2 bits 24-27
+         STNSM 0(&WORK),X'00'           the mask, all interrupts off
+         SPKA  0                        key 0: the window opens
+         ST    &REG,NUSERFWD-NUCON      the anchor
+         SPKA  0(R2)                    the caller's key: it shuts
+         SSM   0(&WORK)                 the mask as found
+         L     R2,4(,&WORK)
+         MEXIT
+.NOWORK  MNOTE 12,'CRTAPUT: WORK= and SLOT= are needed (resident)'
+         MEXIT
+.BADREG  MNOTE 12,'CRTAPUT: REG must not be R2 or WORK'
+         MEND

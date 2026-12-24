@@ -1,0 +1,32 @@
+# Data definitions under src/cms/ that sdk/cmsdata.py has looked at (#908).
+#
+# The resident copy of the CMS library must hold no writable word: a store into a shared saved
+# segment makes CP give the writing user a private copy (internals/cms-target.md, "The anchor of
+# the resident library").  Every DC and DS of a length above 0 in a CSECT of src/cms/*.asm, as the
+# assembler generated it, is a row here, and a definition with no row fails the build.  Columns,
+# separated by a tab:
+#
+#   file         the source, or * for a macro
+#   definition   label, operation and operands as the statement reads (comment cut off), or
+#                macro:NAME for a macro whose expansion defines data
+#   class        const   the code never stores into it: a constant, a parameter list or a message
+#                        the code reads or copies before it changes it, an instruction word
+#                anchor  the one writable word: @@CRTANC of the static build.  The resident build
+#                        has none, and cmsdata.py --anchor resident fails on a row of this class
+#                        it finds
+#   why          what it is and how that was seen
+#
+# A definition that is not a constant is not a row: it is a defect of the resident copy.  A new
+# row is a claim that the code never stores into the definition; the reviewer reads the claim.
+src/cms/crt/@@crtget.asm	@@CRTANC DC A(0)	anchor	the active anchor, stored by @@CRT0, @@CRTSET and @@EXITA in the static build; the resident build keeps it in NUSERFWD of NUCON and has no such word
+src/cms/crt/@@stkovf.asm	DC AL4(*+4)	const	the error return word behind SVC 202 (CMS reads it), never stored into
+src/cms/crt/@@stkovf.asm	DC H'0'	const	a halfword that is not an instruction: stops the program if the call to EXIT ever returns
+src/cms/crt/@@stkovf.asm	TYPLIST DC CL8'TYPLIN',X'01',AL3(0),C'B',X'00',AL2(0)	const	the TYPLIN parameter list, copied to the stack (MVC 0(16,R1),TYPLIST) before its address and length are filled in
+src/cms/crt/@@stkovf.asm	PATTERN DC X'40',7X'20',X'21',X'20'	const	the ED pattern, copied to the stack (MVC 232(10,R13),PATTERN) before ED edits it
+src/cms/stdio/@@fssvc.asm	DC AL4(FSBACK)	const	the error return word behind the SVC (CMS reads it), never stored into
+src/cms/stdlib/@@svc202.asm	DC AL4(SVBACK)	const	the error return word behind SVC 202 (CMS reads it), never stored into
+src/cms/time/@@diag0.asm	DC X'83230000'	const	the DIAGNOSE instruction, executed from the code, never stored into
+*	macro:FUNHEAD	const	the entry point's identifier in the code (a length byte and the name), read by a dump
+*	macro:PDPPRLG	const	the entry point's identifier in the code (a length byte and the name), read by a dump
+*	macro:WRTERM	const	the message and the parameter list the macro builds in the code (TYPLIN), read by CMS
+*	macro:DMSFRX	const	the error return halfword of the free-storage SVC (CMS reads it), never stored into

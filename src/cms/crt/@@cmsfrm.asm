@@ -14,6 +14,7 @@
 ***********************************************************************
          COPY  MVSMACS
          COPY  PDPTOP
+         COPY  CRTMODE
          PRINT OFF
          COPY  CLIBCRT
          COPY  CLIBGRT
@@ -21,8 +22,7 @@
          PRINT ON
          CSECT ,
 @@CMSFRM FUNHEAD ,
-         L     R1,=V(@@CRTANC)
-         L     R1,0(,R1)                A(CLIBCRT) of the active entry
+         CRTAGET R1,R1                  A(CLIBCRT) of the active entry
          L     R1,CRTSAVE-@CLIBCRT(,R1) its first frame
          LA    R1,PARMLIST-STACK(,R1)   the call words
          FUNEXIT RC=(R1)

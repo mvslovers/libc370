@@ -309,6 +309,16 @@ jobs:
       - name: Headers for CMS under -Wall -Werror
         run: python3 sdk/hdrcheck.py --target cms
 
+      # the resident copy of the library holds no writable word (#908): the
+      # check runs in every CMS build (static and resident), the resident build
+      # differs from the static one in the seven members that touch the anchor
+      # and in no other
+      - name: Resident anchor, no writable word
+        run: |
+          python3 test/cms/test_cmsdata.py
+          python3 sdk/mklibc.py build --target cms --anchor resident
+          python3 sdk/libcmp.py --target cms --anchor resident
+
       - name: Install into a sysroot
         run: |
           python3 sdk/mklibc.py install --target cms

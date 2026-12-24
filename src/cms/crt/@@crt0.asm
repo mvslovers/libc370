@@ -37,6 +37,7 @@
 *                                                                     *
 ***********************************************************************
          COPY  PDPTOP
+         COPY  CRTMODE
          PRINT OFF
          COPY  CLIBCRT
          COPY  CLIBGRT
@@ -82,10 +83,9 @@ BUILD    DS    0H
 * Anchor CLIBCRT: __crtget() returns this, __grtget() reads CRTGRT from
 * it.  The anchor of an entry that is still active goes into the frame,
 * and @@EXITA puts it back (#816).
-         L     R15,=V(@@CRTANC)
-         L     R0,0(,R15)
+         CRTAGET R0,R15
          ST    R0,CRTPREV
-         ST    R4,0(,R15)
+         CRTAPUT R4,R15,WORK=R1,SLOT=MAINSTK-STACK(,R2)
 *
          LR    R13,R2                   Our frame
          DROP  R2
