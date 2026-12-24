@@ -219,8 +219,9 @@ architecture headers and headers of its own in #cmd("include/cms/"):
       #cmd("<stdio.h>"), #cmd("<stdlib.h>"), #cmd("<string.h>"),
       #cmd("<strings.h>"), #cmd("<time.h>"), #cmd("<wchar.h>")],
     [#cmd("cms/")], [#cmd("crt.h"), the runtime anchor
-      (@pg-cms-anchor)\; #cmd("call.h"): how CMS called the program and the value
-      returned to REXX (@pg-cms-call)\; #cmd("console.h"): the program stack
+      (@pg-cms-anchor)\; #cmd("call.h"): how CMS called the program, the value
+      returned to REXX, and the call of an EXEC or a #cmd("MODULE") from C
+      (@pg-cms-call)\; #cmd("console.h"): the program stack
       and the terminal (@pg-cms-stack)\; #cmd("stdio.h"): the records of a file
       behind a stream (@pg-cms-recfun)\; #cmd("nucon.h"): the immediate
       flags and the words of the nucleus (@pg-cms-nucon). Installed for CMS
@@ -325,10 +326,13 @@ that
 - wants an argument as it was written, with its blanks and its exact length;
 - gives a value back to a REXX caller.
 
-It declares five functions and the types of the two lists that CMS passes. The
-header is installed for CMS only (@pg-cms-headers); a program that includes it
-for MVS does not compile. The runs in this section were made on VM/370 Community
-Edition with its REXX.
+It declares seven functions and the types of the two lists that CMS passes. The
+first five say how the program was called and give a value back to its caller.
+The last two, #cmd("cms_function()") and #cmd("cms_subroutine()"), are for the
+other direction: the program calls a REXX EXEC or a #cmd("MODULE") as REXX does
+(@pg-cms-call-from-c). The header is installed for CMS only
+(@pg-cms-headers); a program that includes it for MVS does not compile. The runs
+in this section were made on VM/370 Community Edition with its REXX.
 
 === The Call Types
 
@@ -513,6 +517,163 @@ value is 10. In the second one the omitted argument is not in the array: the
 program sees two arguments, and the value is 2. The call as a subroutine reports
 #cmd("called as a subroutine") and returns without a value. In all three calls
 as a function or a subroutine the text is the name of the function, in upper case.
+
+=== Calling an EXEC or a MODULE from C <pg-cms-call-from-c>
+
+#idx("cms_function")#idx("cms_subroutine")#idx("REXX", "calling from C")
+#idx("EXEC", "calling from C")#idx("function call", "from C")
+A program can make the call that REXX makes: call a REXX EXEC or a
+#cmd("MODULE") as a function, and get its value, or as a subroutine. The functions
+#cmd("cms_function()") and #cmd("cms_subroutine()") of #cmd("<cms/call.h>") do it.
+They come with LIBC/370 3.1.0.
+
+```
+int cms_function(const char *name, const ADLEN *args, int argc,
+                 char **value, size_t *len);
+int cms_subroutine(const char *name, const ADLEN *args, int argc);
+```
+
+#deflist(width: 1.4in,
+  [#var("name")], [the name of the EXEC or the #cmd("MODULE"). Each word of it,
+    up to 100 words, becomes a token of the
+    PLIST of the callee, in upper case and cut to eight characters
+    (@pg-cms-call). The callee reads the name as it is written here from the text
+    of its EPLIST: a callee that reports its text sees #cmd("tcall") for
+    #cmd("\"tcall\""), where a REXX caller gives it in upper case.],
+  [#var("args"), #var("argc")], [the arguments: an array of #var("argc") elements of
+    the type #cmd("ADLEN") (@pg-cms-call-args), data and length of each. The array
+    does not end with an element whose #cmd("data") is -1: the function makes that
+    end itself, in a copy. For #var("argc") 0, #var("args") may be #cmd("NULL").],
+  [#var("value"), #var("len")], [where #cmd("cms_function()") puts the value that the
+    callee returns, and its length.],
+)
+
+A call as a function asks the callee for a value, a call as a subroutine does not:
+#cmd("cms_subroutine()") sets the X'80' flag in register 0 that #cmd("CALL") sets
+(@pg-cms-call-tab), so that #cmd("cms_isproc()") is 1 in a callee that is a
+program of this library. It takes no #var("value") and no #var("len"). A value that
+the callee gives anyway is discarded, and so is the value of an EXEC, its
+#cmd("EXIT") or #cmd("RETURN") expression.
+
+An argument of the length 0 is an empty argument. A callee that is an EXEC does not
+see it: REXX takes it for an argument that was left out, and #cmd("arg()") does
+not count it (@pg-cms-fcall-out: #cmd("arg()") is 1 for the call with
+#cmd("\"Two Words\"") and an empty argument).
+
+==== The Value
+
+The value of a call as a function comes back in a block of #cmd("malloc()")
+with a null character behind it, and its length in #cmd("*len"), without the null
+character. The program frees it with #cmd("free()"). It is not the block of the
+type #cmd("EVALBLOK") in which the callee gave the value: that block belongs to
+CMS, and the function gives it back before it returns, so that a program can make
+the call any number of times. A callee that returns no value gives an empty value,
+a block with a null character and #cmd("*len") 0. When the call does not take place,
+#cmd("*value") is #cmd("NULL"). The value of an EXEC is its #cmd("EXIT") or
+#cmd("RETURN") expression. The value of a #cmd("MODULE") is what it passes to
+#cmd("cms_return()").
+
+==== What the Function Returns
+
+#tab(caption: [What #cmd("cms_function()") and #cmd("cms_subroutine()") return])[
+  #table(columns: (1.1in, 1fr),
+    [Value], [Meaning],
+    [0 or more], [The callee ran. The value is its return code: register 15 of a
+      #cmd("MODULE"), and for an EXEC the code of the interpreter, which is 0 when
+      the EXEC ran. It is not the value of the callee.],
+    [-3], [The name is neither a #cmd("MODULE") nor an EXEC (@pg-cms-fcall-order).
+      #cmd("*value") is #cmd("NULL").],
+    [-1], [The call did not take place, with #cmd("errno") set
+      (@pg-cms-fcall-errno-tab). #cmd("*value") is #cmd("NULL").],
+  )
+] <pg-cms-fcall-rc-tab>
+
+An EXEC that ends with #cmd("exit 7") gives 7 as its value to a function call, and
+its code is still 0. As a subroutine the same EXEC gives the code 0 and the 7
+goes nowhere.
+
+#tab(caption: [The errors of #cmd("cms_function()") and #cmd("cms_subroutine()")])[
+  #table(columns: (1.1in, 1fr),
+    [#cmd("errno")], [Cause],
+    [#cmd("EINVAL")], [#var("name") is #cmd("NULL"), or empty, or has no word, or
+      #var("argc") is negative, or #var("args") is #cmd("NULL") for an
+      #var("argc") above 0, or, for #cmd("cms_function()"), #var("value") or
+      #var("len") is #cmd("NULL"). Also a value block whose header does not
+      fit its size.],
+    [#cmd("E2BIG")], [#var("name") has more words than the PLIST holds, 100.],
+    [#cmd("ENOMEM")], [There is no storage for the argument list, the value or
+      the command that looks for the EXEC.],
+    [#cmd("EIO")], [CMS does not take back its block of the value.],
+  )
+] <pg-cms-fcall-errno-tab>
+
+==== The Search Order <pg-cms-fcall-order>
+
+#idx("search order", "of a call from C")
+The library tries two ways, in this order:
+
++ The bare name, as a call of the type X'05'. CMS finds a #cmd("MODULE") or a
+  function package that way. It does not find a REXX EXEC: it answers -3.
++ When CMS has answered -3, and the file #cmd("name EXEC") is on the search order,
+  the library calls again with the command #cmd("EXEC") in front of the name, as
+  REXX does, with the same arguments. The library finds out whether the file is
+  there with #cmd("STATE name EXEC *").
+
+When the name is neither, the answer stays -3. A #cmd("MODULE") and an EXEC of the
+same name: the library calls the #cmd("MODULE"), because the bare name is tried
+first. REXX itself calls the EXEC. On VM/370 Community Edition, with a
+#cmd("MODULE") #cmd("FSAME") and an EXEC #cmd("FSAME") on the disk, the call
+#cmd("fsame('a')") in a REXX EXEC ran the EXEC and the call from C ran the
+#cmd("MODULE")\; with the #cmd("MODULE") erased, the call from C ran the EXEC.
+
+==== A Callee that Is a MODULE of the Library
+
+A #cmd("MODULE") that was built with the library is loaded by CMS at its load
+address, and so CMS loads it over the program that is running if that has the same
+address (@pg-cms-again). The program that calls it must therefore have another load
+address. Linked on the CMS system, it gets one with the option #cmd("ORIGIN") of
+#cmd("LOAD") (@pg-cms-txtlib). A caller of an EXEC does not need one.
+
+==== A Program that Calls
+
+@pg-cms-fcall-c calls the EXEC of @pg-cms-fcallee with an argument list of two
+elements, the second one empty, then with one argument, #cmd("seven"), as a
+function and as a subroutine. It then calls #cmd("TCALL") of @pg-cms-call-c, a
+#cmd("MODULE"), with three arguments as a function and as a subroutine, and a name
+that is not there.
+
+#fig(caption: [FCALLEE, the EXEC that TFCALL calls])[
+  #code(read("../ex/pg-cms/fcallee.exec"), numbers: true)
+] <pg-cms-fcallee>
+
+#fig(caption: [TFCALL, a program that calls an EXEC and a MODULE])[
+  #code(read("../ex/pg-cms/fcall.c"), numbers: true)
+] <pg-cms-fcall-c>
+
+#cmd("TFCALL") is linked on the CMS system, as in @pg-cms-txdemo-out, with a load
+address other than that of #cmd("TCALL"), the default of the #cmd("MODULE"), which
+CMS would otherwise load over it:
+
+```
+global txtlib libc cc370rt
+load tfcall ( clear origin 30000
+genmod tfcall
+```
+
+#fig(caption: [The run of TFCALL])[
+  #screen(raw(read("../ex/pg-cms/fcall.txt")))
+] <pg-cms-fcall-out>
+
+The first call gives the value #cmd("first=Two Words second="), 23 bytes. The EXEC
+says that it got one argument: the empty one is not counted. The second call is the
+one with #cmd("seven"): the EXEC leaves with #cmd("exit 7") and the value is the
+string #cmd("7"), 1 byte, while the return code is 0. The call as a subroutine runs
+the EXEC again, and returns 0 and no value. #cmd("TCALL") reports that it was called
+as a function with the text #cmd("tcall"), as it was written in the call, and with
+three arguments, the third one of the length 0, as the program passed them\; its
+value is the sum of the lengths, 10, in 2 bytes. Called as a subroutine it reports
+that, and gives no value. The last name is neither a
+#cmd("MODULE") nor an EXEC: the answer is -3, and there is no value.
 
 == Storage <pg-cms-storage>
 
