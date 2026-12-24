@@ -21,7 +21,7 @@ extern void wto(const char *buf);
        %n                        a pointer     nothing is stored
        any other                 nothing taken "%y" is written "%y"
    Format such a value into a buffer with sprintf() and pass it as %s.
-   The text is cut at 4095 characters (80 for the title of wtodumpf()). */
+   The text is cut at 4095 characters (79 for the title of wtodumpf()). */
 extern void vwtof(const char *text, va_list tList)
                                         __attribute__((format(printf, 1, 0)));
 
