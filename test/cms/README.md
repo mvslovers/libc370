@@ -1,6 +1,6 @@
 # test/cms: the CMS programs on a VM/370 guest
 
-Twenty-eight small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
+Small C programs (one per row of the table below), built with `cc370 -mcms` against the CMS build of LIBC/370
 (`<sysroot>/cms/include` and `cms/lib/libc.a`), run on a throwaway VM/370 Community Edition
 guest, and their console output compared with the files in `fixtures/`. They are started by
 hand; mbt does not run them.
@@ -22,6 +22,9 @@ failure). `GUEST=NAME` uses an instance you started and set up yourself instead
 - `docker`, `vm370-target` (from mvs-docker, on `PATH` or `VM370_TARGET`) and `python3`
 - a cc370 checkout in `CC370_DIR`: the guest driver is its `ld370/tests/cms/guest.py`, and
   `ld370/tests/cms/vmarc.py` makes the deck that `DISK LOAD` reads
+- for `rexxvar130`, a bREXX 1.3.0 build: `BREXX130` names the directory of its `BREXX.text`
+  (a TEXT deck from `cc370 -mcms`). Without it that program is skipped, printed as `SKIP`, and
+  the run is not a failure
 
 `run.sh` links with `-Wl,-vmarc`; the archive goes to the guest's reader as a `DISK LOAD` deck,
 `VMARC UNPACK` makes the MODULE `T<NAME>` (the prefix keeps `DISK`, `TIME`, `SYSTEM` from
@@ -55,7 +58,8 @@ lines send them to the guest.
 | `callval` | `tcallval` as a function from a REXX EXEC, four times | the edges of `cms_return()`: an empty value, 3900 bytes that arrive intact, a length no 24-bit block can hold (`EINVAL`, and the value given before stays), 500 values of 60000 bytes in a row, each replacing the one before (the blocks are given back; a leak runs the free storage out after 250) |
 | `callfn` | `tcallfn` typed at the terminal and from a REXX EXEC (`!origin 30000` first, the caller a MODULE at that origin) | `cms_function()` and `cms_subroutine()` (`<cms/call.h>`, #844): a REXX EXEC called as a function with two arguments gives its value with its length and a NUL behind it (an empty argument reaches the EXEC as omitted: `arg()` counts 1, its value is still empty); the EXEC's EXIT expression is the value of a function call (`exit 7` gives the value `7`); as a subroutine the EXEC runs with its argument, the value is discarded and R15 is the interpreter's 0; a name that is neither a MODULE nor an EXEC gives -3 and no value; a MODULE (`QUERY` with its text) is found by the bare name; an empty name gives -1 and EINVAL |
 | `callmem` | `tcallmem` from a REXX EXEC | 1000 function calls of an EXEC that returns 3000 bytes leave the free storage as it was; the free storage is counted before and after as 4 KB blocks, at least 100 (the count is checked, not only compared). Measured with the give-back of the value block left out: DIFFERENT, return code 4 |
-| `rexxvar` | `rxvarx` (an EXEC), `trexxvar terminal` | `<cms/rexxvar.h>` (#845) on the guest's bREXX 1.0.1 (the fixture): fetch of a symbol, a stem element, a lower case name, a value cut to a buffer (the full length, bit 0x04), a name that is not set (0x08, nothing copied); set, and the EXEC reads the values after the return; drop, the N walk, private information and the symbolic forms give -4 (`EOPNOTSUPP`); typed at the terminal -3 and `ENOENT`. On bREXX 1.3.0 every code works (measured, see `internals/cms-target.md`) |
+| `rexxvar` | `rxvarx` (an EXEC), `trexxvar terminal` | `<cms/rexxvar.h>` (#845) on the guest's bREXX 1.0.1 (the fixture): fetch of a symbol, a stem element, a lower case name, a value cut to a buffer (the full length, bit 0x04), a name that is not set (0x08, nothing copied); set, and the EXEC reads the values after the return; drop, the N walk, private information and the symbolic forms give -4 (`EOPNOTSUPP`); typed at the terminal -3 and `ENOENT`. On bREXX 1.3.0 every code works, pinned by `rexxvar130` |
+| `rexxvar130` | `rxvarx`, `trexxvar terminal` (as `rexxvar`), with `!interp brexx130` | the same program and EXEC on bREXX 1.3.0 (`BREXX130`, skipped without it): a fetch that is not set gives NEWV and the derived name, a value cut to the buffer gives TRUNC, a set of a new variable gives NEWV; the N walk counts 10 variables (`STEM.` counted beside `STEM.1` and `STEM.2`, `GONE` dropped); drop, P, the symbolic forms; `rexxvar.out` keeps the answers of 1.0.1 |
 | `dmsfrt` | `tdmsfrt` | `__dmsfrt()` (#868): a block `__dmsfre()` gave is given back twice; the first DMSFRET returns 0, the second returns CMS's code 6 in R15 and the program runs on to `Ready;`. Without `ERR=*` in `@@dmsfrt.asm` the second DMSFRET ends the program with an abend, no `Ready;`, and the check in `cms_return()` (EIO) could not fire. Measured before the change: the abend |
 | `stack` | `tstack`, `tstack direct` with a typed line | `<cms/console.h>`: four lines stacked LIFO and FIFO come back from `fgets(stdin)` in the order gamma, alpha, beta, Delta, and `console_stacked()` counts 0, 4, 0; a line of 130 is stacked whole and read back whole, 131 is refused with `EINVAL` and nothing stacked, an empty line is stacked and read back empty; a wrong order and a buffer of 0 bytes give `EINVAL`; with a line on the stack `console_read()` waits at the terminal, gets the typed line in its case, and the stack still holds its line, which `fgets` reads next; nothing is left on the stack at the end |
 | `nucon` | `tnucon`, and `tnucon exec` with a typed line | `<cms/nucon.h>` (#846): the flag byte is at X'5E6' and NUCON is 3232 bytes (from the macro); the halt and trace flags set and cleared one at a time and together, each read back by `cms_flag()` and by a raw read of the byte, the other bits kept, the PSW key (14) and the system mask unchanged after every call; a flag that is not one is `EINVAL`; a reserved word of NUCON written, read back raw and put back; offsets at the end, past the end, off a word and `(size_t)-4` are `EINVAL` and the words around them keep their value; with the mask disabled before the call it is still disabled after it and restored as it was; a REXX EXEC started with the trace flag set stops in its interactive trace (`trace off` typed), the flag is clear after it, and the same EXEC with the flag clear runs plain |
@@ -93,6 +97,25 @@ The console the tests read has two limits, and the programs keep within them: it
 `drive.py` undoes.
 
 The normaliser has a host test that needs no guest: `python3 test/cms/test_normalize.py`.
+
+## The interpreter a program runs on
+
+The guest's own REXX interpreter is bREXX 1.0.1. It answers the EXECCOMM codes of `<cms/rexxvar.h>`
+only in part, and `rexxvar` pins that: the codes it does not know come back as -4. `rexxvar130` runs
+the same program and EXEC on bREXX 1.3.0. Its `.cmds` has `!interp brexx130`, and `BREXX130` names the
+directory of the build's `BREXX.text`. After the program and its `!file` blocks are on the guest,
+`drive.py` reads that deck and the two TXTLIBs, loads it as the resident `DMSREX` (`RESLIB LOAD BREXX
+( NAME DMSREX`), and checks that `DMSREX VERSION` says 1.3.0; another release stops the test.
+The deck is resolved against the `libc.txtlib` and `cc370rt.txtlib` installed on the guest, so the
+interpreter runs on the CMS libc under test: a regression there can show up as "the interpreter is
+not bREXX 1.3.0" or a failed `RESLIB LOAD`, not in the program's output.
+
+With `GUEST=NAME` all programs share one guest, and the resident interpreter stays the one loaded
+last. After `rexxvar130` it is bREXX 1.3.0, so `rexxvar` run after it on that guest differs from its
+fixture. The default, a guest per program, is not affected.
+
+`!source FILE.c` names a C source other than `NAME.c`. The MODULE is then named after the source
+(`TREXXVAR` for `rexxvar130`), which is the name the EXEC calls.
 
 ## Decisions the fixtures hold
 
