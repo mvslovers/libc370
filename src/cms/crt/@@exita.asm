@@ -16,6 +16,17 @@
 *  (__crtfree() ends it through __exit()): that returns to its        *
 *  caller, as C code does, with 0 in R15.                             *
 *                                                                     *
+*  The DMSFRET has no ERR=, on purpose.  A free that fails here means *
+*  that STKBLEN in the first frame is no longer the length of the     *
+*  block @@CRTBR got, or that the free storage chain is damaged: the  *
+*  virtual machine cannot be trusted any more.  Without ERR= the SVC  *
+*  203 code stays positive (DMSFRX) and CMS ends the program instead  *
+*  of returning the code in R15, so the damage is not hidden behind   *
+*  Ready(nnnnn) with the program's own return code.  @@FREEM, under   *
+*  free(), is the same.  Measured on a VM/370 CE guest (#879): the    *
+*  console shows the line CMS and no Ready line; MSG=NO leaves out    *
+*  the message DMSFRE161T (INVALID DMSFRET CALL, ERROR NUMBER 5 or 6).*
+*                                                                     *
 ***********************************************************************
          COPY  PDPTOP
          PRINT OFF
