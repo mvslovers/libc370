@@ -131,23 +131,86 @@ system macros, SYS1.MACLIB and SYS1.AMODGEN, come from a package of their
 own, maclib370, which the toolchain installs beside them. Each depends on the
 other's version:
 
-- This release of LIBC/370 needs CC/370 1.6.0 or later, below 2.0: from
-  1.6.0 on, the assembler finds maclib370's macros without #cmd("-I").
+- LIBC/370 2.30.0 and later need CC/370 1.6.5 or later, below 2.0. The
+  releases 2.8.0 to 2.29.2 need 1.6.0 or later\; from 1.6.0 on, the
+  assembler finds maclib370's macros without #cmd("-I").
 - CC/370 1.4 needs LIBC/370 2.3.0 or later: its link step names no start-up
   object and takes #cmd("@@CRT0") from #cmd("libc.a").
 
 The library checks the first rule itself. Every LIBC/370 header includes
 #cmd("<sys/_cc370.h>"), which compares the macro #cmd("__CC370__") that cc370
 predefines -- the version as #var("major")#cmd(" * 10000 + ")#var("minor")#cmd(" * 100 + ")#var("patch"),
-10600 for 1.6.0 -- with the minimum, and stops the compilation of a program
+10605 for 1.6.5 -- with the minimum, and stops the compilation of a program
 built with an older compiler:
 
 ```
-#error "libc370 needs cc370 1.6.0 or later"
+#error "libc370 needs cc370 1.6.5 or later"
 ```
 
 The installation procedures of the toolchain install a matching pair; the
 _CC/370 User's Guide_, Chapter 2, “Installing the Toolchain”, describes them.
+
+== Which Compiler Built the Library <pg-intro-built>
+
+#idx("libc.a", "compiler that built it")#idx("sysroot", "compiler that built it")#idx("reproducible build")
+The compiler that built #cmd("libc.a") is not always the one that compiles
+your program. A program's own objects come from the CC/370 you run. The
+objects of the library come from the CC/370 that built the sysroot you
+installed, and the two can be different releases.
+
+The sysroot of a LIBC/370 release is built by the release workflow with the
+oldest CC/370 that the release accepts, the minimum of @pg-intro-cc370,
+not the newest. The artefacts can then be reproduced from released tools.
+The sysroot tarball and the packages of a release are built that way
+(@pg-intro-built-tab):
+
+#tab(caption: [The compiler that built the sysroot])[
+  #table(columns: (1.4in, 1fr), align: left,
+    [*LIBC/370*], [*CC/370 that built the sysroot*],
+    [2.8.0 to 2.29.2], [1.6.0],
+    [2.30.0], [1.6.5],
+  )
+] <pg-intro-built-tab>
+
+Every release names the compiler in its file
+#cmd("libc370-")#var("version")#cmd("-metadata.json"), under
+#cmd("built_with"):
+
+#fig(caption: [The metadata file of a release (LIBC/370 2.29.2)])[
+  #screen(raw(read("../ex/pg-intro/metadata.txt")))
+] <pg-intro-built-fig>
+
+CC/370 1.6.4 and 1.6.5 fix errors in the code the compiler generates: a
+64-bit compare against zero, a compare of byte values, a #cmd("short")
+result, and a test after an integer addition or subtraction. For the sources
+of LIBC/370 2.29.2, a build with CC/370 1.6.0 and a build with 1.6.5 both
+give the 778 members of #cmd("libc.a")\; 721 members are identical and 57
+differ. The differences are in the generated code, not in the source.
+
+A program linked with one #cmd("libc.a") and the same program linked with the
+other can therefore have different load modules, although both were compiled and
+linked with CC/370 1.6.5 against LIBC/370 2.29.2. This happens when
+one of them is built with the published sysroot, and the other is built by a
+build that compiles CC/370 and LIBC/370 from the sources of their release
+tags, such as the release workflow of a project that builds the toolchain
+itself. In the second build the library is compiled with the same CC/370 as
+the program.
+
+To compare two builds of a program, compare first what built the library:
+
+- Read #cmd("built_with") in the metadata file of the sysroot the first build
+  used, and the CC/370 the second build compiled the library with.
+- Compare load modules only between builds with the same #cmd("libc.a"). A
+  difference in size or content between two builds with different libraries
+  is not a sign that either build is wrong.
+- A measurement on a build with the published sysroot, a test result for
+  instance, describes the library as that sysroot was built.
+
+From LIBC/370 2.30.0 on, the minimum is CC/370 1.6.5, so the published
+sysroot and a build from the tags with CC/370 1.6.5 give the same
+#cmd("libc.a"). The difference remains for the sysroots of 2.8.0 to 2.29.2,
+and for any later case in which the CC/370 that builds the library from source
+is not the minimum that the published sysroot was built with.
 
 == Where the Library Is Installed <pg-intro-install>
 
