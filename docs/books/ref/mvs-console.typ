@@ -78,15 +78,48 @@ void vwtof(const char *text, va_list tList);
 
 === Description
 #cmd("wtof()") formats its arguments under the control of the format
-string #var("text"), as #cmd("printf()") does, and writes the result to
-the operator. #cmd("vwtof()") does the same with the arguments in the
-#cmd("va_list") #var("tList").
+string #var("text") and writes the result to the operator. #cmd("vwtof()")
+does the same with the arguments in the #cmd("va_list") #var("tList").
+Both format with the conversions of @mvs-console-wtof-conv, not with
+#cmd("vsnprintf()")\; the same holds for #cmd("wtorf()"),
+#cmd("vwtorf()") and #cmd("wtodumpf()"). Up to release 2.29.2 they
+converted every #cmd("printf()") conversion.
 
 The formatted text is split at every newline character, and each part is
 written with #cmd("wto()"), so one call can write several messages. A part
 longer than 124 characters is split further, as @mvs-console-wto
 describes. A newline at the end of the text does not produce an empty
 message\; two newlines in a row do.
+
+=== Conversions <mvs-console-wtof-conv>
+#idx("wtof", "conversions")
+The formatter does #cmd("%d %i %u %x %X %o %p %c %s %%"), with the flags
+#cmd("-"), #cmd("0"), #cmd("+"), space and #cmd("#"), a width and a
+precision (each also as #cmd("*")), and the length modifiers #cmd("h"),
+#cmd("hh"), #cmd("l"), #cmd("z") and #cmd("t"). The text and the length
+are those of #cmd("vsnprintf()"), with two differences: #cmd("%p") is
+always eight upper-case hexadecimal digits, and #cmd("+") and the blank
+flag have no effect on an unsigned conversion. A #cmd("%s") argument of
+#cmd("NULL") gives #cmd("(null)").
+
+A conversion it does not do is written as it stands in the format, and its
+argument is taken, so that the conversions after it read theirs:
+
+#tab(caption: [Conversions of #cmd("wtof()") that are not done])[
+  #table(columns: (2.4in, 1.4in, 1fr),
+    table.header([*Conversion*], [*Argument taken*], [*Written*]),
+    [#cmd("%e %E %f %F %g %G %a %A")], [a double],
+      [the conversion as written: #cmd("%8.3f") gives #cmd("%8.3f")],
+    [#cmd("%ll...") and #cmd("%j...") (64 bit)], [two words],
+      [the conversion as written: #cmd("%lld") gives #cmd("%lld")],
+    [#cmd("%n")], [a pointer], [#cmd("%n")\; nothing is stored],
+    [any other letter, such as #cmd("%y")], [nothing],
+      [the conversion as written],
+  )
+] <mvs-console-wtof-tab>
+
+To write a floating-point or a 64-bit value, format it into a buffer with
+#cmd("sprintf()") and pass the buffer as #cmd("%s").
 
 === Notes
 The formatted text is built in a buffer of 4096 bytes on the stack and is
@@ -200,7 +233,7 @@ a printable character is shown as a period:
 
 #cmd("wtodumpf()") writes the same dump with 16 bytes to a message. It
 builds the title from the format string #var("fmt") and the arguments that
-follow it, as #cmd("printf()") does.
+follow it, with the conversions of @mvs-console-wtof-conv.
 
 === Notes
 - #var("chunk") is between 1 and 32\; a larger value is treated as 32, and
