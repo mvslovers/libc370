@@ -95,7 +95,8 @@ signal; it is not reset to #cmd("SIG_DFL") when the signal occurs.
 
 === Returns
 
-#var("func"), the handler just installed.
+#var("func"), the handler just installed. #cmd("SIG_ERR") when the table of
+handlers cannot be made, see the third note.
 
 === Notes
 
@@ -106,8 +107,17 @@ signal; it is not reset to #cmd("SIG_DFL") when the signal occurs.
   it itself.
 - *An invalid signal number is not reported.* For a #var("sig") outside 1
   to 6, #cmd("signal()") installs nothing and returns #var("func"), not
-  #cmd("SIG_ERR"), and does not set #cmd("errno"). #cmd("signal()") never
-  returns #cmd("SIG_ERR").
+  #cmd("SIG_ERR"), and does not set #cmd("errno").
+#idx("SIG_ERR", "storage exhausted")
+- *#cmd("SIG_ERR") means the free storage is run out.* The table of
+  handlers is made on the first call that needs it. When it cannot be made,
+  because the program has no free storage left, #cmd("signal()") installs
+  nothing and returns #cmd("SIG_ERR") for every #var("func"), also for
+  #cmd("SIG_IGN"). It does not set #cmd("errno"). When the storage runs
+  out, the library writes a message.
+  Without the anchor of the C run time there is no message. From LIBC/370
+  3.0.0; earlier versions stored through a null pointer. A program that must know that its
+  handler is in force compares the result with #cmd("SIG_ERR").
 
 === Example
 
@@ -140,7 +150,9 @@ int raise(int sig);
 #cmd("raise()") sends the signal #var("sig") to the program: it calls the
 handler installed for #var("sig"), or performs the default action, and
 returns when the handler returns. The handler runs on the task that called
-#cmd("raise()").
+#cmd("raise()"). When the table of handlers cannot be made (see
+@std-signal-signal), #cmd("raise()") performs the default action of
+#var("sig") and calls no handler.
 
 === Returns
 
@@ -150,7 +162,10 @@ it does nothing; the standard asks for a nonzero value in that case.
 === Notes
 
 #cmd("raise(SIGABRT)") with the default action does not return: it ends
-the program as described in @std-signal-mvs.
+the program as described in @std-signal-mvs. This holds also when the table
+of handlers cannot be made, from LIBC/370 3.0.0: the program ends with
+#cmd("exit(EXIT_FAILURE)"), and for every other signal #cmd("raise()")
+returns 0.
 
 === Related
 
