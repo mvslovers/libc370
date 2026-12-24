@@ -2000,6 +2000,15 @@ Pointers only. The reasoning lives in the closing comments and the PRs.
     `internals/cms-target.md`, `<cms/crt.h>`. `test/cms/` `guard`. Book: #882.
 
 - **In review, on `next`, for 3.1.0:**
+  - #908 (part 1 of 3 of the resident library, design #848; parts #909 and
+    #910) - the anchor in a field of NUCON for the resident build
+    (`NUSERFWD`, X'464'; `CRTAGET`/`CRTAPUT`, `maclib/cms-resident/`,
+    `mklibc.py --anchor resident`), the static build byte for byte as before,
+    and `sdk/cmsdata.py` with `sdk/cms-data.tsv`: no writable word under
+    `src/cms/` beyond the static anchor. `internals/cms-target.md`, "The anchor
+    of the resident library". `test/cms/` `anchor`. Open: VM/SP's NUCON is not
+    read (maclib370 has CE 1.2's only); another program of an installation may
+    claim `NUSERFWD`; the resident TEXT, stubs and vector table are #909/#910.
   - #796 (PR #823) - `<cms/console.h>`: the program stack (`console_stack()`
     LIFO/FIFO, `console_stacked()`), a terminal read past the stack
     (`console_read()`), and the CMS build as `cms/lib/libc.txtlib` for `LOAD`

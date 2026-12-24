@@ -121,7 +121,7 @@ targets. A seam is a name `src/mvs/` defines and `src/cms/` defines again:
 
 | seam | names | CMS side |
 |---|---|---|
-| `crt` | `@@CRTGET`, `@@GRTGET`, `@@PPAGET`, `@@WSAGET` | #791: a static anchor set by the CMS `@@CRT0`; #816: saved in the entry's frame and put back by `@@EXITA`, switched by `__crtset()` (see "The active anchor") |
+| `crt` | `@@CRTGET`, `@@GRTGET`, `@@PPAGET`, `@@WSAGET` | #791: a static anchor set by the CMS `@@CRT0`; #816: saved in the entry's frame and put back by `@@EXITA`, switched by `__crtset()` (see "The active anchor"); #908: for the resident library a word of NUCON instead, from the same source (see "The anchor of the resident library") |
 | `storage` | `@@GETM`, `@@FREEM` | #791: `DMSFREE`/`DMSFRET`; #853: a heap of the entry under the blocks of up to 2040 bytes (see "The heap of `malloc()`") |
 | `exit` | `@@EXIT` | #791: return to CMS with the return code in R15 |
 | `wto` | `WTO`, `WTOF`, `@@WF*`, `@@WTOTB` | #791: the console |
@@ -160,8 +160,10 @@ Checked for #816 on the sources the cms archive is built from (everything under
 `src/` but `src/mvs/`): the only objects of type `CLIBCRT *` and `CLIBGRT *` are
 locals and parameters, plus `crtgrt`, which is how CLIBCRT reaches the process
 area and is the same word for every environment that shares one. `@@CRTANC` is
-read and written in `@@CRTGET`, `@@CRTSET`, `@@GRTGET`, `@@CRT0` and `@@EXITA`
-and nowhere else:
+read and written in `@@CRTGET`, `@@CRTSET`, `@@GRTGET`, `@@CRT0`, `@@EXITA`,
+`@@HPANC` and `@@CMSFRM` and nowhere else (the last two only read it; since #908
+all of them go through the macros `CRTAGET` and `CRTAPUT`, "The anchor of the
+resident library" below):
 
 ```
 grep -rnE "^\s*(static|extern)?\s*(const\s+)?(CLIBCRT|CLIBGRT)\s*\*" src --include=*.c --include=*.h
@@ -232,6 +234,131 @@ do, and it has not been run. A resident routine shares its static data between
 its entries (measured: a static word set by the first entry is there in the
 second), so what is kept in a static word is kept for all of them; the runtime's
 own state is not static, it is in the two areas.
+
+### The anchor of the resident library (#908)
+
+The resident copy of the library (#848: one copy in a saved segment that every
+user of the system shares, `SEGMENT LOAD ... ( SYSTEM SHARE`) must not hold one
+writable word. A store into a shared page makes CP give the writing user a
+private copy of the whole segment (`SHARED PAGE F20000 ALTERED`, then `SHARED
+SYSTEM GCCLIB REPLACED WITH NON-SHARED COPY`, measured on VM/370 CE 1.2 by
+MVS-2849), and nobody hears of it but CP. The CMS archive has exactly one
+such word, `@@CRTANC` in `src/cms/crt/@@crtget.asm`. This is part 1 of three:
+the anchor, the field it moves to, and the check. The resident TEXT itself, its
+stubs and its vector table are #909 and #910.
+
+**Two builds from one source.** The assembly-time variable is `&CRTRES`, set by
+the copy member `CRTMODE`: `maclib/cms/crtmode.copy` says 0 (the static build,
+which is what `libc.a` and `LIBC TXTLIB` have always been), and
+`maclib/cms-resident/crtmode.copy` says 1 and brings the `NUCON` DSECT of the
+CMS macro libraries. `python3 sdk/mklibc.py build --target cms --anchor
+resident` puts `maclib/cms-resident/` first on the macro search path and builds
+the whole archive into `build/cms-resident/` (`libc.a`, `libc.txtlib`); nothing
+installs it, the resident TEXT of #909 is made from it. The seven members that
+touch the anchor use two macros, `CRTAGET` (`maclib/cms/crtaget.macro`) and
+`CRTAPUT`, and there is no other difference:
+
+| member | static | resident |
+|---|---|---|
+| `@@CRTGET` | defines `@@CRTANC`, `L R15,@@CRTANC` | no `@@CRTANC`; `L R15,NUSERFWD-NUCON` |
+| `@@CRTSET`, `@@CRT0`, `@@EXITA` | `ST` through `=V(@@CRTANC)` | the key-0 window below |
+| `@@GRTGET`, `@@HPANC`, `@@CMSFRM` | `L` through `=V(@@CRTANC)` | `L` from the field |
+
+A resident build has no `@@CRTANC` at all: anything that still asks for it does
+not link. `python3 sdk/libcmp.py --target cms` shows the static CMS `libc.a`
+member for member the one of the base (406 members, `@@ver.o` excepted: the
+macros expand to the instructions the sources had), `libcmp.py --target cms
+--anchor resident` the tree's resident archive against its static one: exactly
+those seven members differ, and the verdict fails if one of them does not (a
+resident build that is the static build) or another does.
+
+**The field: `NUSERFWD`, X'464' (1124) of NUCON.** The NUCON macro of CMS
+(`CMSLIB MACLIB`, VM/370 CE 1.2) names it "fullword for exclusive use of user",
+tag `@VMI0066`, between `AUSERRST` (the virtual machine's restart entry, X'460')
+and `NUCRSV7` (X'468'); NUCON is 3232 bytes and the macro is the only source
+for it that maclib370 holds (VM/SP's NUCON is not in it, so nothing here is
+read from VM/SP). The four demands, and what answers each:
+
+- *not used by GCCLIB:* GCCLIB takes `DOSTRANS` (X'4FC'); `NUSERFWD` is another
+  word, 152 bytes below it, and the resident copy is meant to be loaded beside
+  GCCLIB.
+- *not used by CMS itself:* the macro gives it to the user; no other word of
+  NUCON is promised that way. The reserved words `NUCRSV1` to `NUCRSV7` are
+  IBM's ("reserved for future use": a later CMS may take them; `nucon.c` uses
+  `NUCRSV7` as its test word), and five of the seven (X'4C' to X'A0') lie in
+  the first bytes of low storage, which the machine and CP use as well. No program of this
+  ecosystem uses `NUSERFWD` (every repository searched, 2026-12-24).
+- *not cleared by CMS between commands or on abend, and surviving `HX`:*
+  measured, the fixture `test/cms/anchor` (below): the value an entry that did
+  not end through `@@EXITA` leaves is still there for the next program after
+  `begin`, after `QUERY SEARCH` and `STATE`, after a protection exception and
+  after `HX`.
+- *per virtual machine, writable by the library:* NUCON is the machine's own
+  storage; the store needs the window below.
+
+What it costs: another program of the installation may claim the same word
+("exclusive use of user" is a promise CMS makes, not one between users). The
+installation guide of #910 says so. The word is read in the resident copy and
+written only by `@@CRT0`, `@@EXITA` and `__crtset()`.
+
+**The write: a window into key 0.** The nucleus is storage of key 0 and the PSW
+key of a CMS program is 14, so a store needs `SPKA 0` and, as in `@@NUCST`
+(#846), interrupts disabled for the window: `STNSM` (all off), `SPKA 0`, the
+store, `SPKA` with the key `IPK` gave, `SSM` with the mask `STNSM` stored. `IPK`
+writes R2, so the macro saves R2 and puts it back, and the mask and R2 are kept
+in eight bytes of the C stack (at `76(R13)`, the next free bytes, for the two
+routines that have no frame of their own; in `@@CRT0`, in the new frame's
+stack area, which nothing uses before `@@START`), never in a word of the
+library. `STNSM x,0` assumes a PSW in BC mode, as there. A read needs nothing:
+the field is fetched at its absolute address, `L R,1124`.
+
+**What it leaves after an entry that does not end.** An abend (`DMSITP141T`) or
+`HX` ends a program without `@@EXITA`, so the field keeps that program's
+anchor, which points into storage CMS has freed. The next entry reads it first
+(`CRTPREV`), stores its own, and puts the old one back when it ends, so the
+word stays as it was: nothing dereferences it, because the only code that runs
+before `@@CRT0` stores its own anchor is `@@CRT0`, and `__crtget()` is called
+from entries. The fixture shows it (`field before this program: an anchor left
+behind`), and a program that wants a clean field ends with `CRTPREV` cleared
+(`tanchor reset`). The static build has no such word to leave: the next MODULE
+is loaded with a clear one. It is a difference in what is left over, not in
+what a program sees.
+
+**The test.** `test/cms/anchor` (`!anchor resident` in `anchor.cmds`: the
+program is linked against `build/cms-resident/libc.a` and `run.sh` makes the
+guest's TXTLIB from that build): the field is the anchor at the start, follows
+`__crtset()` through a second and a third environment (`__crtnew()`,
+`__crtfree()`, 100 times), and is the first one's again; then a program that
+ends, a program that is ended by `HX`, and one by a protection exception, each
+followed by programs that read what the field held. The same program on the
+static build (`ANCHOR_BUILD=static test/cms/run.sh anchor`) fails on every
+"field" line and ends with return code 1, which is what makes it a proof.
+`ANCHOR_BUILD=resident test/cms/run.sh` runs every program of the suite on the
+resident build, against the fixtures of the static one: they are the same.
+
+**The check that no word is writable.** `sdk/cmsdata.py`, run by every
+`mklibc.py build --target cms` after the assembly (and by itself), lists what a
+resident copy could not share:
+
+- *assembler:* every `DC` and `DS` of a length above 0 in a CSECT of
+  `src/cms/*.asm` as `as370 --stmts` has it after conditional assembly and
+  macro expansion (a DSECT is a map, `DS 0H` aligns). Each must be a row of
+  `sdk/cms-data.tsv`: `const` (the code never stores into it: the TYPLIN list
+  that is copied to the stack before its address is filled in, the ED pattern
+  that is copied before it is edited, an error-return word CMS reads), or
+  `anchor`, the one writable word. A definition without a row fails the build,
+  and so does a macro that generates data and has no row: a word added to the
+  library has to be looked at, and the row is the claim a reviewer reads.
+- *C:* the compiler's own `.s`: an object in the "Program data area" and any
+  `DS XL` is a variable that is not const (file scope, or `static`), and no row
+  can excuse it.
+
+The result today is `1 writable word (@@crtget.asm: @@CRTANC); static anchor
+build` and `0 writable word(s); resident anchor build`. A resident build with a
+planted word fails: the host test `python3 test/cms/test_cmsdata.py` plants one
+in canned statements, and a real one was planted in `@@hpanc.asm` (a labeled
+`DC F'0'`) and in a C file (a global and a `static` with a value) and failed the
+build in both targets, three problems listed.
 
 ### The heap of `malloc()` (#853)
 
