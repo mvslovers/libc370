@@ -1,0 +1,26 @@
+> rxvarx
+get greeting: rc=0 len=15 cut=0 value=hello from exec
+get stem.2: rc=0 len=6 cut=0 value=second
+get big: rc=4 len=80 cut=1 value=ABCDEFGH
+get nosuchvar: rc=1 len=9 cut=0 value=NOSUCHVAR
+after fetch greeting is hello from exec
+set newvar: rc=1
+set greeting: rc=0
+newvar is made by C length 9
+greeting is changed by C length 12
+drop gone: rc=0
+gone is LIT
+next: 10 variables, greeting seen=1
+private VERSION: rc=0 len=46
+private PARM: rc=16 len=100
+symbolic f NM: rc=0 value=GREETING
+symbolic f STEM.I: rc=0 value=second
+symbolic s STEM.I: rc=0
+symbolic d NM2: rc=0
+greeting after symbolic set changed by C
+stem.2 after symbolic set via tail
+nm2 dropped: NM2 is LIT
+Ready;
+> trexxvar terminal
+terminal: rc=-3 errno=2 (ENOENT)
+Ready;

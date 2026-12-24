@@ -372,7 +372,8 @@ and nothing else of the 16 bytes changes.
   anew; GCCLIB turns every interruption on afterwards, this restores the mask
   it found.
 EXECCOMM (`<cms/rexxvar.h>`, #845). The REXX interpreter of the guest answers call type
-X'02' and decides which function codes work. Measured with `test/cms/rexxvar.c`:
+X'02' and decides which function codes work. Measured with `test/cms/rexxvar.c` (the 1.0.1 answers
+are `fixtures/rexxvar.out`, the 1.3.0 answers `fixtures/rexxvar130.out`):
 
 - CMS bREXX 1.0.1, the interpreter of VM/370 Community Edition 1.2: fetch (`F`) and
   set (`S`) only. Drop, the N function, private information and the symbolic forms

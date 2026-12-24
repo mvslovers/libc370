@@ -1,0 +1,7 @@
+> tsignals
+Ready;
+> reslib list
+ENTRY ID  E.P.A.  PAGE  AMT  KEY  ATTRIBUTES
+DMSREX <resident>
+TSIGNALS <resident>
+Ready;

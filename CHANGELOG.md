@@ -315,6 +315,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   edges at 2040 and 2048, takes freed blocks again, runs an entry inside an
   entry, and starts 100 entries that free nothing and compares the free storage
   before and after (it fails on the library of before).
+- **CMS: a program that calls `signal()` no longer links the printf engine (#852).**
+  The writable-static code behind the signal handler table reported its two
+  error paths with `wtof()`, which pulled `vsnprint()`, the number conversion
+  and the 64-bit helpers (about 17 KB) into every program that calls
+  `signal()`. Under `__CMS__` the same source reports the texts with `wto()`
+  and `wtofmt()`, as `malloc()` does. A program that calls only `signal()` goes
+  from 7 to 3 resident pages on a VM/370 CE guest (`RESLIB LIST`); the new
+  `test/cms/signals.c` is that program and pins the behaviour. The MVS
+  `libc.a` is unchanged.
 - **`sdk/headermap.tsv` has a `systems` column** that says which build targets
   install a header (`mvs cms`, `mvs`, or `-`). The files that read it are
   `sdk/headermap.py` and the design document's rendered table; a consumer

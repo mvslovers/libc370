@@ -1,0 +1,4 @@
+# signals: the signal table without stdio; the return code is 0 when every check held
+!resident
+tsignals
+reslib list
