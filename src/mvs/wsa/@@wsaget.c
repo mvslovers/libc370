@@ -7,6 +7,9 @@
 #include "ibm/mvs/ihacde.h"
 #include "ext/array.h"
 #include "mvs/lock.h"
+#ifdef __CMS__
+#include "src/internal/wtofmt.h"
+#endif
 
 void *
 __wsaget(void *key, unsigned len)
@@ -40,13 +43,29 @@ __wsaget(void *key, unsigned len)
             }
             if (arrayadd(&grt->grtwsa, wsa)) {
                 /* failed, likely out of memory */
+#ifdef __CMS__
+                /* wto() and wtofmt_*(): wtof() would bring the whole printf
+                   engine into every program that calls signal() (#852) */
+                wto("__wsaget() error adding new writable static area");
+#else
                 wtof("__wsaget() error adding new writable static area");
+#endif
                 free(wsa);
                 wsa = 0;
             }
         }
         else {
+#ifdef __CMS__
+            char    msg[80];
+            int     i = 0;
+
+            wtofmt_str(msg, &i, sizeof(msg), "__wsaget() out of memory for requested size ");
+            wtofmt_dec(msg, &i, sizeof(msg), size);
+            wtofmt_str(msg, &i, sizeof(msg), " bytes");
+            wto(msg);
+#else
             wtof("__wsaget() out of memory for requested size %u bytes", size);
+#endif
         }
     }
     unlock(&grt->grtwsa,0);

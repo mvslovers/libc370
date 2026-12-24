@@ -122,7 +122,7 @@ targets. A seam is a name `src/mvs/` defines and `src/cms/` defines again:
 | seam | names | CMS side |
 |---|---|---|
 | `crt` | `@@CRTGET`, `@@GRTGET`, `@@PPAGET`, `@@WSAGET` | #791: a static anchor set by the CMS `@@CRT0`; #816: saved in the entry's frame and put back by `@@EXITA`, switched by `__crtset()` (see "The active anchor") |
-| `storage` | `@@GETM`, `@@FREEM` | #791: `DMSFREE`/`DMSFRET` |
+| `storage` | `@@GETM`, `@@FREEM` | #791: `DMSFREE`/`DMSFRET`; #853: a heap of the entry under the blocks of up to 2040 bytes (see "The heap of `malloc()`") |
 | `exit` | `@@EXIT` | #791: return to CMS with the return code in R15 |
 | `wto` | `WTO`, `WTOF`, `@@WF*`, `@@WTOTB` | #791: the console |
 | `lock` | `@@LK`, `@@LKUNLK` | #792: one task, no lock |
@@ -233,6 +233,158 @@ its entries (measured: a static word set by the first entry is there in the
 second), so what is kept in a static word is kept for all of them; the runtime's
 own state is not static, it is in the two areas.
 
+### The heap of `malloc()` (#853)
+
+A `DMSFREE` and a `DMSFRET` are an SVC each, and in a virtual machine every SVC
+goes through CP. Measured on the guest: a pair costs 27 microseconds of virtual
+and 36 of CP time (20000 pairs of `malloc(60)` and `free()`: 0.55 s virtual,
+1.28 s total). A REXX interpreter makes about 340 `malloc()`, 320 `free()` and
+26 `realloc()`/`calloc()` calls to start an EXEC that does nothing, so the SVCs
+alone cost 15 to 20 ms an entry, more than the whole entry of the original with
+GCCLIB (`internals/measurements/cms-entry-cost-853.md`).
+
+`@@GETM` and `@@FREEM` (`src/cms/storage/heap.c`, C since #853) therefore
+serve the blocks of up to 2040 bytes from a heap of the entry:
+
+- the heap is carved from chunks of 16 KB, one `DMSFREE` each (a `DMSFREE` of up
+  to 16 KB costs what one of 2 KB costs; above that the cost grows with the
+  size, see below), one block after the other; the rest of a chunk that cannot
+  take a request goes to the free lists;
+- free blocks are kept by size, 44 classes: multiples of 16 bytes up to 512, of
+  128 above, prefix included; `free()` puts the block on the list of its class,
+  `malloc()` takes the block of its class first. There is no coalescing;
+- a block above 2040 bytes is one `DMSFREE`, as before, with its own `DMSFRET`;
+- the prefix is what it was: the length of the block at -8 (a multiple of 8, and
+  at most 2048 for a block of the heap, which is how `free()` tells the two
+  apart) and the size asked for at -4, which `realloc()` reads;
+- the anchor of the heap is the word `HEAPANC` of the first frame of the entry
+  (`maclib/cmsframe.copy`, found through `__hpanc()`), so it is the heap of the
+  active entry and nested entries have one each. `@@EXITA` gives every chunk
+  back before it frees the block of the entry. Nothing is kept in a static word.
+
+What changes for a program: **a block of up to 2040 bytes that an entry did not
+free is gone when the entry ends** (until now it was lost to the virtual machine
+for good), and **a block must not outlive the entry that made it**. A program that hands storage to its caller uses `__dmsfre()`
+(`cms_return()` does). A block above 2040 bytes still lives until it is freed.
+`free()` of a heap block goes to the free list of the active entry's heap,
+whichever entry's chunk the block lies in; while no entry is active, or while
+the active entry has no heap yet, it is dropped. A block of an outer entry that
+an inner entry frees is reused by the inner entry and lies unused in the outer
+entry's chunk once the inner one has ended, until the outer entry ends. The
+heap is not entered from an interrupt exit of the same entry: one heap an
+entry, no lock.
+
+The cost of a `DMSFREE` by size (1000 pairs of `DMSFREE` and `DMSFRET`, lowest of
+four runs, virtual/total seconds): 2 KB 0.02/0.05, 16 KB 0.02/0.05, 24 KB
+0.10/0.19, 32 KB 0.14/0.28, 64 KB 0.23/0.42, 256 KB 0.81/1.26. A block of up to
+16 KB is as cheap as a small one; the stack block of 256 KB, which every entry
+took until the default became 64 KB (#851), was 1.3 ms an entry of the 1.8 to 2.0 ms the
+entry costs with the heap (a block of 64 KB is 0.4 ms).
+
+### The stack guard (#851)
+
+The C stack of a CMS program is one block of `DMSFREE` storage, and a stack
+that grows past its end writes into whatever lies behind the block (free
+storage, usually, with the same storage key: nothing stops it for 170 KB or
+so, measured). `@@CRTBR`, which makes the block for a program (and for an
+environment of `__crtnew()`, which it leaves unguarded), therefore guards the end
+of the block of a program:
+
+- The block of a program of 32 KB or more gets a zone: its last 8 KB, in whole
+  2 KB storage-key units (the last unit boundary inside the block down, four
+  units), are set to the key of the nucleus (X'F0'; X'E0' if the program's own
+  key, read with `IPK`, is X'F0'). A store of the program (its key is X'E0') into
+  a unit with another key is a protection exception. The key of the block is read
+  with `ISK` first and put back by `@@EXITA`.
+- `@@CRTBR` also sets a SPIE exit (SVC 14) for interruption code 4,
+  `@@SPIEX`. CMS does not tell it where the instruction stored to, so it works
+  the address out of the instruction and the registers (RX, RS, SI, S, SS and
+  `MVCL`). If that address is in the zone, or up to 256 bytes below it (an SS
+  instruction can begin in front of the zone), the stack has overflowed: the
+  exit gives the program a fresh frame at the start of the stack and has it
+  resume at `@@STKOVF`, which types
+  `@@STKOVF - C stack overflow in NAME: 57520 of 65536 bytes used` straight to
+  the terminal (not through `stdio`, which may be what the program was in the
+  middle of) and calls `exit(4095)`. The `atexit()` functions run, the files
+  are closed, `@@EXITA` gives the keys and the previous PICA back and frees the
+  block, and CMS prints `Ready(04095);`. The frames the program had are given
+  up.
+- Anything else is passed on, so that CMS sees it as it would without the
+  guard: the PICA that was active before is set again and the instruction
+  runs once more. That is every protection exception outside the zone, an `EX`,
+  an operand the exit cannot work out, and every exception after an overflow
+  has been handled. A store outside the zone ends in `DMSITP141T` as before.
+
+The rule is the one of the active anchor: **nothing is static.** The PICA, the
+zone's bounds, the key, the old PICA, the registers at the fault and the
+"handled" flag are words of the block's head (`GDPICA` to `GDREGS` in
+`maclib/cmsframe.copy`), and `@@SPIEX` finds the block from the address of the
+PICA CMS hands it. Two entries of one program (a program that runs itself
+again) have a guard each, and an entry ends inside the one before it, so the PICAs
+are a stack that is taken apart in order; the one that is active is the PICA that
+CMS calls. An environment of `__crtnew()` has no guard (`@@CRTBR` is told by
+R7, `@@CRT0` sets it and `__crtbld()` clears it): nothing runs on its stack, and
+an environment may end in any order, `__crtfree(e1); __crtfree(e2)` after
+`e1 = __crtnew(); e2 = __crtnew()` included, which a stack of PICAs does not
+survive (the PICA of the freed block stays active; measured, `guard fifo`). The
+code is RENT and REUS.
+
+Measured on VM/370 Community Edition (CMS 1.2, one Hercules CPU), not on real
+hardware:
+
+- A program and its blocks have the key X'E0', the nucleus X'F0'; keys go by
+  2 KB. `SSK`, `ISK` and `IPK` run in the program (supervisor state of the
+  virtual machine). `ISK` is given the address of the unit: an address that is
+  not aligned gave a specification exception.
+- `DMSFRET` frees a block and does not reset its keys: a block freed with the
+  zone's key comes back from the next `DMSFREE` of the same program with it.
+  CMS gives the keys of the user storage back at the end of the command, also
+  after `DMSITP141T` and after `HX`; `@@EXITA` does not rely on that, because an
+  entry of a program that runs itself again ends while the outer entry goes on
+  (`guardn nest`).
+- SVC 14 has no return code: R0 and R15 are not changed, and any address, odd
+  ones too, is taken. The one result is R1, the PICA that was active, and the
+  one that is set again is the one `@@CRTBR` saw. There is nothing to test.
+- A protection exception is not repeated: after the exit returns, the program
+  goes on behind the instruction (the store is missing) unless the exit gives
+  the program another address, as `@@SPIEX` does. The exit may use R0, R1, R2,
+  R14 and R15; R3 to R13 are the program's.
+
+Limits, which the books state too:
+
+- **Only stores are caught.** A fetch beyond the stack is not.
+- **A frame larger than the zone (8 KB) can skip it** and write past the end of
+  the block with no exception: a function with `char a[12288]` whose frame
+  begins in front of the zone and that stores only at the top of the array
+  (measured: the store landed 1.7 KB behind the block). No function of the
+  library (largest frame 4200 bytes, `VWTOF`) or of the BREXX/370 port (512
+  bytes) has one; a user program can. The lever is the stack length,
+  `@@STKLEN` (`unsigned __stklen`): a program with frames of 8 KB or more sizes
+  its stack with room to spare, so that it does not come near the end. The
+  compiler-side check for such frames is mvslovers/cc370#1044 (2.1.0).
+- A block under 32 KB (the stack length plus a head of 688 bytes) has no zone: an
+  overflow ends in `DMSITP141T` as before, after writing over what is behind
+  the block.
+- After an exception outside the zone has been passed on, the program has no
+  guard for the rest of its run (the old PICA is set and nothing sets the
+  guard's again): an outer exit that recovers lets the program go on unguarded.
+- A program that sets its own `SPIE` replaces the exit; one that sets it back
+  with the PICA it got from the first call has the guard again.
+- The unit size (2 KB) and the key values (E0, F0) are those of this system; the
+  code reads the key of the program and takes F0 for the zone unless that is the
+  program's. A program with the PSW key 0 stores anywhere: the zone does not
+  stop it.
+
+`test/cms/guard` is the fixture: the zone (4 units, none under 32 KB), the
+overflow with the default stack and with 40000 bytes (line, return code 4095,
+`atexit()` handler, the file closed with its content), a protection exception
+outside the zone, a program with its own exit for division by zero that sets
+the guard's PICA back, two environments of `__crtnew()` (no zone) and the free
+storage after them, the two freed in the order they were made (the PICA is the
+program's again and the recursion after it still ends in the line), a program
+that runs itself again (`guardn`, resident), and, between programs of two stack sizes, a walk over the free
+storage that counts the units with another key than the stack's.
+
 ### Shared TUs that name the DCB
 
 Eleven TUs that were in both archives still mention the DCB or the DD in the
@@ -325,7 +477,8 @@ and nothing else of the 16 bytes changes.
   anew; GCCLIB turns every interruption on afterwards, this restores the mask
   it found.
 EXECCOMM (`<cms/rexxvar.h>`, #845). The REXX interpreter of the guest answers call type
-X'02' and decides which function codes work. Measured with `test/cms/rexxvar.c`:
+X'02' and decides which function codes work. Measured with `test/cms/rexxvar.c` (the 1.0.1 answers
+are `fixtures/rexxvar.out`, the 1.3.0 answers `fixtures/rexxvar130.out`):
 
 - CMS bREXX 1.0.1, the interpreter of VM/370 Community Edition 1.2: fetch (`F`) and
   set (`S`) only. Drop, the N function, private information and the symbolic forms
@@ -357,6 +510,16 @@ members byte for byte (`@@ver.o`, the build stamp, excepted) and the archive
 listing. as370 stamps the assembly date and time into some members; both builds
 run with `ASMDATE` and `ASMTIME` fixed, so that two builds of one tree are one
 archive. CI runs it on every PR into `next`.
+
+A PR that changes the MVS archive on purpose, a fix meant for both targets,
+carries the label `mvs-change`. CI then does not fail on a differing member:
+`libcmp.py` runs as information (`continue-on-error`) and the job summary shows
+its log under "MVS libc.a against the base", while the build, its warning count
+and the header check run as for any PR. The label is not a waiver: the reviewer
+compares the members `libcmp.py` names with the PR's diff, and the CHANGELOG
+entry says that the MVS archive changes and which members. Adding or removing
+the label starts a new run (a re-run of an old run keeps its old payload, with
+the old labels). A PR without the label is held to the rule above.
 
 ## CI
 

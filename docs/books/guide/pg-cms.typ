@@ -108,21 +108,21 @@ stands for the installation prefix of CC/370.
   #screen(raw(read("../ex/pg-cms/install.txt")))
 ] <pg-cms-install-fig>
 
-The first line counts the sources of the build: 377 files of C and 18 of
+The first line counts the sources of the build: 384 files of C and 22 of
 assembler. The library is made of the same translation units as the one for MVS,
 except those that call a service of MVS. The second line says that 70 of them are
-left out, and that CMS versions take the place of 16 of them. The archive has 395
+left out, and that CMS versions take the place of 16 of them. The archive has 406
 members. The fifth line says that seven external references remain
 open. They are the 64-bit arithmetic that #cmd("libcc370rt.a") of CC/370
 supplies, and #cmd("MAIN"), which the program defines; the link of a program
 closes them. The sixth line is the same members once more, written as a
-#cmd("TXTLIB") of 5370 records of 80 bytes (@pg-cms-txtlib).
+#cmd("TXTLIB") of 5641 records of 80 bytes (@pg-cms-txtlib).
 
 #cmd("install --target cms") writes two directories next to the ones for MVS and
 changes nothing in them:
 
 #deflist(width: 1.7in,
-  [#cmd("cc370/cms/include")], [the 35 headers that CMS has (@pg-cms-headers).
+  [#cmd("cc370/cms/include")], [the 37 headers that CMS has (@pg-cms-headers).
     The headers of an earlier install of the library for CMS are removed first.
     Other files in the directory stay.],
   [#cmd("cc370/cms/lib/libc.a")], [the library for CMS, an archive of
@@ -261,10 +261,10 @@ A program for CMS enters at #cmd("@@CRT0"), a member of the library, as on MVS
 (@pg-startup-sequence). On CMS the routine
 
 + obtains one block of storage with #cmd("DMSFREE") that holds the first stack
-  frame, the task anchor, the process anchor and the C stack. The stack is 256 KB
+  frame, the task anchor, the process anchor and the C stack. The stack is 64 KB
   unless the program defines #cmd("__stklen") as described in @pg-startup-stack:
-  a value below 4096 is ignored. The stack is not checked for an overflow, as on
-  MVS;
+  a value below 4096 is ignored. A stack of 32 KB or more has a guard zone at its
+  end, which catches an overflow (@pg-cms-guard);
 + sets the anchors that #cmd("__crtget()") and #cmd("__grtget()") return. A
   #cmd("MODULE") is the image of one virtual machine and has no task chain to
   walk, so the anchor is one static address. If an anchor is already there,
@@ -825,14 +825,30 @@ for a variable first and takes -3 as the answer to where it was called.
 
 == Storage <pg-cms-storage>
 
-#idx("storage", "on CMS")#idx("malloc", "on CMS")
+#idx("storage", "on CMS")#idx("malloc", "on CMS")#idx("heap", "on CMS")
 #cmd("malloc()"), #cmd("calloc()"), #cmd("realloc()") and #cmd("free()") take
-their storage from the free storage of the virtual machine with
-#cmd("DMSFREE TYPE=USER") and give it back with #cmd("DMSFRET"). A block is
-rounded up to doublewords. A request that cannot be met, because it is not
-positive, does not fit in 24 bits or is larger than the free storage, gives
-#cmd("NULL") with #cmd("errno") set to #cmd("ENOMEM"), and #cmd("malloc()") types
-the line #cmd("Out of memory, bytes needed=")#var("n") on the terminal, as it does
+their storage from the free storage of the virtual machine. A #cmd("DMSFREE") or a
+#cmd("DMSFRET") is an SVC and a trip through CP, and a program that makes a few
+hundred small blocks spends much of its start on them. The library therefore keeps
+a heap for each entry of a program:
+
+- A block of up to 2040 bytes comes from the heap of the entry. The heap grows by
+  chunks of 16 KB, each one #cmd("DMSFREE TYPE=USER"), and the blocks are cut from
+  the chunks one after the other. #cmd("free()") keeps a block on a list for its
+  size, and #cmd("malloc()") takes a block of its size from there first. Blocks
+  are not joined. The heap rounds a block, its prefix of 8 bytes included, up to a
+  multiple of 16 bytes up to 512 bytes, and of 128 bytes above that.
+- A block of more than 2040 bytes is one #cmd("DMSFREE") of its own, rounded up to
+  doublewords, and #cmd("free()") gives it back with #cmd("DMSFRET"). It lives
+  until the program frees it.
+- The entry gives all the chunks of its heap back when it ends, before it gives
+  back its stack. A block of up to 2040 bytes that the entry did not free is given
+  back at the end of the entry and is not lost to the virtual machine.
+
+A request that cannot be met, because it is not positive, does not fit in 24 bits
+or is larger than the free storage, gives #cmd("NULL") with #cmd("errno") set to
+#cmd("ENOMEM"), and #cmd("malloc()") types the line
+#cmd("Out of memory, bytes needed=")#var("n") on the terminal, as it does
 on MVS. @pg-cms-mem-out shows both outcomes.
 
 #fig(caption: [MEM, a request that cannot be met])[
@@ -843,10 +859,158 @@ on MVS. @pg-cms-mem-out shows both outcomes.
   #screen(raw(read("../ex/pg-cms/mem.txt")))
 ] <pg-cms-mem-out>
 
+A program does not keep a block beyond the entry that made it. A block of up to
+2040 bytes is gone when the entry ends, also when the entry ends with
+#cmd("exit()"), and its address is of no use after that. A block that is meant for the caller of the entry is
+not a block of #cmd("malloc()"): #cmd("cms_return()") takes the storage for the
+value of a function from CMS itself (@pg-cms-call-return). Entries inside one
+another have a heap each. The heap has no lock, so it is not used from an interrupt
+exit of the entry that owns it.
+
 The C stack comes out of the same free storage, so a larger #cmd("__stklen") leaves
 less for the heap. CMS has no subpools: #cmd("__getmsp()") ignores the subpool and
 is #cmd("__getm()"), #cmd("__setsp()") and #cmd("__getsp()") return 0, and a
 program written for MVS that sets a subpool runs unchanged.
+
+== The Stack and Its Guard Zone <pg-cms-guard>
+
+#idx("stack", "overflow on CMS")#idx("stack", "guard zone")#idx("guard zone")
+#idx("@@STKOVF")#idx("@@STKLEN", "on CMS")#idx("__stklen", "on CMS")
+#idx("return code", "4095")#idx("stack", "size on CMS")
+The automatic variables of every function, and the save area of every call, are
+kept on the C stack. On CMS the stack of a program is one block of storage, 64 KB
+by default, that the start-up obtains before #cmd("main()") is called
+(@pg-cms-start). Its size is fixed for the life of the program. A program that
+needs more stack than it has would write over whatever lies behind the block,
+usually free storage, and nothing would stop it. The library therefore guards the
+end of the stack.
+
+This section shows what you see when a stack overflows, how to make the stack
+larger, how the guard works and what it does not catch.
+
+=== An Overflow
+
+@pg-cms-deep calls a function that calls itself as many times as the first
+argument says. Each call keeps 1000 bytes of local data, and the program
+registers an #cmd("atexit()") function.
+
+#fig(caption: [DEEP, a recursion as deep as the first argument says])[
+  #code(read("../ex/pg-cms/deep.c"), numbers: true)
+] <pg-cms-deep>
+
+@pg-cms-deep-out runs it with 40 levels, which fit, and with 100, which do not.
+
+#fig(caption: [The run of DEEP])[
+  #screen(raw(read("../ex/pg-cms/deep.txt")))
+] <pg-cms-deep-out>
+
+The second run ends in the middle of the recursion. The library types one line on
+the terminal. It names the program (the command, in upper case), the bytes of
+stack in use when the overflow was found, and the length of the stack:
+
+#screen(raw("@@STKOVF - C stack overflow in TDEEP: 57492 of 65536 bytes used"))
+
+The program then ends with return code 4095, which CMS shows as
+#cmd("Ready(04095);"). The #cmd("atexit()") function runs, the open files are
+closed and the storage is given back, as at any #cmd("exit()"). The frames that
+the program had are given up: nothing returns to #cmd("main()"). The line is
+written straight to the terminal, not through #cmd("stdout"), because the program
+may have been in the middle of a #cmd("printf()") when the stack ran out.
+
+The number of bytes used can differ between systems: it depends
+on where in storage the block lies, because the guard zone begins on a boundary of
+2 KB. Of a stack of 64 KB, about 56 KB are usable, because the guard zone takes the
+last 8 KB.
+
+=== A Larger Stack
+
+#idx("__stklen", "example on CMS")
+A program that needs more asks for it, as on MVS (@pg-startup-stack): it defines
+the external variable #cmd("__stklen") of type #cmd("unsigned") with the size in
+bytes, in one source file. The compiler gives it the external name
+#cmd("@@STKLEN"), which the start-up looks for. A value below 4096 gives the
+default of 64 KB. The listing of @pg-cms-deep has the definition under
+#cmd("#ifdef STACK"). Built with #cmd("-DSTACK=262144"), the same program has a
+stack of 256 KB. @pg-cms-deepl-out runs that build with 100 levels, which now fit,
+and with 300, which do not.
+
+#fig(caption: [The run of DEEP with a stack of 256 KB])[
+  #screen(raw(read("../ex/pg-cms/deepl.txt")))
+] <pg-cms-deepl-out>
+
+The stack comes out of the free storage of the virtual machine in one piece, so
+a larger stack leaves less for the heap (@pg-cms-storage). A stack that is larger
+than the free storage, or larger than 16 MB, ends the program before
+#cmd("main()") (@pg-cms-start).
+
+=== How the Guard Works
+
+#idx("storage key", "guard zone")#idx("SPIE", "stack guard")
+A stack block of 32 KB or more has a guard zone: its last 8 KB, in four
+storage-key units of 2 KB each, get the storage key of the CMS nucleus (or
+another key, for a program that itself runs with the key of the nucleus). A
+program runs with another key, so a store of the program into the zone is a
+protection exception. The library has set a SPIE exit for it. The exit works out from the
+instruction where it stored. An address in the zone, or up to 256 bytes below it
+(an instruction that moves a block of bytes can begin in front of the zone),
+means that the stack has overflowed, and the program ends as shown above. Every
+other protection exception is passed on, so that CMS sees it as before: a store
+outside the zone ends in #cmd("DMSITP141T PROTECTION EXCEPTION"), with or without
+the guard.
+
+The test of the size is made on the stack block, which is the stack and a head of
+about 700 bytes for the anchors and the data of the guard: 32768 bytes for both.
+A stack of 32 KB or more has a zone, a stack of 31 KB or less has none.
+
+When the program ends, the storage keys of the zone are given back and the SPIE
+exit that was set before is set again. A program that runs itself again, for
+example through #cmd("system()"), has a stack block and so a guard for each of its
+entries. The stack of an environment from #cmd("__crtnew()")
+(@pg-cms-anchor-own) has no zone and no exit: no code runs on it, and
+environments can end in any order, which a stack of exits does not allow.
+
+The size of a storage-key unit (2 KB) and the keys are those of VM/370 Community
+Edition, on which the library was tried.
+
+=== What the Guard Does Not Catch
+
+The guard is a protection against a program that runs on, not a check in every
+function. It has limits:
+
+- *Only stores are caught.* A program that reads beyond the end of its stack gets
+  no exception.
+- *A frame larger than the zone can step over it.* The local variables of a
+  function are in its frame. A function with a local array of 8 KB or more can
+  begin in front of the zone and end behind it, and a store into the end of the
+  array lands behind the stack. No exception follows and nothing says so: the
+  program damages the storage behind its stack and goes on. No function of the
+  library has such a frame (the largest is 4200 bytes), a program of your own can.
+  Make large fields with #cmd("malloc()") and give them back with
+  #cmd("free()"), or enlarge the stack with #cmd("__stklen") so that the deepest
+  call stays far from the end of it. @pg-cms-bigframe shows both.
+- *A stack under 32 KB has no zone.* An overflow is then a #cmd("DMSITP141T"), or
+  it is not noticed, as it was without the guard.
+- *After a protection exception outside the zone, the guard is gone.* The exit
+  passes such an exception on to CMS by setting the previous exit again. A
+  program that goes on after it, because an outer exit recovers, runs the rest of
+  its time without the guard.
+- *A program that sets its own SPIE replaces the exit.* An overflow is not caught
+  until the program sets the previous exit again. SVC 14 returns the address of the
+  previous parameter list in register 1: a program that sets that list again, after
+  its own code, has the guard back.
+
+#fig(caption: [A frame larger than the guard zone, and the same work with the heap])[
+  #code(read("../ex/pg-cms/bigframe.c"), numbers: true)
+] <pg-cms-bigframe>
+
+In @pg-cms-bigframe, #cmd("work_stack()") has a frame of 16 KB. Called when the
+stack is nearly full, #cmd("buffer") can begin in front of the guard zone and end
+behind it, and the one store into its last byte lands behind the stack, with no
+exception. A function that fills such an array from its first byte on, as
+#cmd("memset()") does, stores into the zone first and is caught: only stores at
+the far end of the array, without any store into the zone before them, slip
+through. #cmd("work_heap()") takes the 16 KB from the heap, and its frame is a
+few bytes.
 
 == Files <pg-cms-files>
 
@@ -1765,7 +1929,8 @@ header #cmd("<cms/crt.h>") declares four functions:
     [#cmd("CLIBCRT *__crtnew(size_t stacklen)")], [Makes an environment and
       returns its anchor, or #cmd("NULL") when the virtual machine has not the
       storage. #cmd("stacklen") is the length of its C stack in bytes: 0, or a
-      value below 4096, takes 256 KB. The active anchor is not changed.],
+      value below 4096, takes 64 KB. The stack has no guard zone, unlike the stack
+      of a program (@pg-cms-guard). The active anchor is not changed.],
     [#cmd("void __crtfree(CLIBCRT *crt)")], [Ends an environment of
       #cmd("__crtnew()") as the end of a program does: the functions of
       #cmd("atexit()") that were registered in it run, its files are closed and

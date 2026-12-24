@@ -1,9 +1,9 @@
-[libc] target cms: 377 .s + 18 .asm
+[libc] target cms: 384 .s + 22 .asm
 [libc] cms leaves out 70 core TUs (16 replace, 54 drop); src/cms/ replaces 16 of the 16
-[libc] no duplicate externals (395 archived, 0 skipped)
-[libc] OK -> build/cms/libc.a (395 members, 389434 bytes, -Os)
+[libc] no duplicate externals (406 archived, 0 skipped)
+[libc] OK -> build/cms/libc.a (406 members, 409960 bytes, -Os)
 [libc] cms: 7 external reference(s) no member of the archive defines; sdk/cmsinv.py unresolved lists them
-[libc] OK -> build/cms/libc.txtlib (5370 records)
+[libc] OK -> build/cms/libc.txtlib (5641 records)
 [install] target cc370, cms
-[install] 35 headers -> $PREFIX/cc370/cms/include (0 libc370 headers of the previous install removed, 0 other files kept)
+[install] 37 headers -> $PREFIX/cc370/cms/include (0 libc370 headers of the previous install removed, 0 other files kept)
 [install] libc.a, libc.txtlib -> $PREFIX/cc370/cms/lib

@@ -827,13 +827,15 @@ src/cms/crt/@@crtget.asm	src/cms/crt/@@crtget.asm	new in 3.0.0 (#791): the ancho
 src/cms/crt/@@grtget.asm	src/cms/crt/@@grtget.asm	new in 3.0.0 (#791): __grtget() of the CMS layer, through the static anchor
 src/cms/crt/@@ppaget.asm	src/cms/crt/@@ppaget.asm	new in 3.0.0 (#791): __ppaget() of the CMS layer: CMS has no program properties area, 0
 src/cms/crt/@@crtbr.asm	src/cms/crt/@@crtbr.asm	new in 3.0.0 (#816): CMS: the block of a C environment (first frame, CLIBCRT, CLIBGRT, stack), shared by @@CRT0 and __crtnew()
+src/cms/crt/@@spiex.asm	src/cms/crt/@@spiex.asm	new in 3.0.0 (#851): CMS: the SPIE exit of the stack guard, a protection exception in the zone at the end of the stack becomes @@STKOVF, any other is passed on
+src/cms/crt/@@stkovf.asm	src/cms/crt/@@stkovf.asm	new in 3.0.0 (#851): CMS: the end of a program whose stack has overflowed: a message with the program name and the bytes used, exit(4095)
 src/cms/crt/@@crtbld.asm	src/cms/crt/@@crtbld.asm	new in 3.0.0 (#816): CMS: __crtbld(), the C face of @@CRTBR
 src/cms/crt/@@crtnew.c	src/cms/crt/@@crtnew.c	new in 3.0.0 (#816): CMS: __crtnew(), an environment without a program
 src/cms/crt/@@crtfree.c	src/cms/crt/@@crtfree.c	new in 3.0.0 (#816): CMS: __crtfree(), the end of an environment of __crtnew()
 src/cms/crt/@@crtset.asm	src/cms/crt/@@crtset.asm	new in 3.0.0 (#816): CMS: __crtset(), switch the active anchor
-src/cms/storage/@@getm.asm	src/cms/storage/@@getm.asm	new in 3.0.0 (#791): __getm() over DMSFREE TYPE=USER, doubleword rounding, the length in the prefix
-src/cms/storage/@@freem.asm	src/cms/storage/@@freem.asm	new in 3.0.0 (#791): __freem() over DMSFRET
 src/cms/storage/heapsp.c	src/cms/storage/heapsp.c	new in 3.0.0 (#791): __setsp(), __getsp() and __getmsp() on CMS, which has no subpools
+src/cms/storage/heap.c	src/cms/storage/heap.c	new in 3.1.0 (#853): __getm() and __freem() on CMS: blocks up to 2040 bytes from a heap of 16 KB chunks of the entry, larger ones one DMSFREE TYPE=USER each; the length and the asked size in the prefix
+src/cms/storage/@@hpanc.asm	src/cms/storage/@@hpanc.asm	new in 3.1.0 (#853): __hpanc(), the word of the active entry's first frame that anchors its heap
 src/cms/lock/@@lk.c	src/cms/lock/@@lk.c	new in 3.0.0 (#791): lock() on CMS: one task, every lock is granted
 src/cms/lock/@@lkunlk.c	src/cms/lock/@@lkunlk.c	new in 3.0.0 (#791): unlock() on CMS: see lock()
 src/cms/wsa/@@wsaget.c	src/cms/wsa/@@wsaget.c	new in 3.0.0 (#791): __wsaget() of the CMS layer: the MVS one, taken over by include
@@ -896,3 +898,4 @@ src/cms/nucon/@@nucst.asm	src/cms/nucon/@@nucst.asm	new in 3.1.0 (#846): __nucst
 src/cms/nucon/@@nucbm.asm	src/cms/nucon/@@nucbm.asm	new in 3.1.0 (#846): __nucbm(), a byte of NUCON changed (AND, OR) in the same window
 src/cms/nucon/cmsnucon.c	src/cms/nucon/cmsnucon.c	new in 3.1.0 (#846): cms_flag(), cms_flagset(), cms_nucon_get(), cms_nucon_set() of <cms/nucon.h>
 src/cms/call/cmsrexxvar.c	src/cms/call/cmsrexxvar.c	new in 3.1.0 (#845): cms_rexxvars(), cms_rexxget(), cms_rexxset(), cms_rexxdrop() of <cms/rexxvar.h>
+src/cms/stdio/@@fpupk.c	src/cms/stdio/@@fpupk.c	new in 3.1.0 (#858): __fpupk, the strong reference to the update-mode code of a "+" stream, read by fopen() and freopen()

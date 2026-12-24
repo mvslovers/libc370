@@ -1,0 +1,19 @@
+> treopen
+create: ok
+open r: ok
+freopen r+: ok
+read record 1: ok
+write over record 2: ok
+close: ok
+open r again: ok
+record 1: AAAAAAAAAA
+record 2: XBBBBBBBBB
+record 3: CCCCCCCCCC
+three records: ok
+freopen of a missing file: ok
+reopen ok
+Ready;
+> listfile reopn data a ( label
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+REOPN    DATA     A1  V    10      3      1  <date>   <time>  MNT191
+Ready;

@@ -1,0 +1,11 @@
+> tguardn nest
+nest: the PICA is set
+zone: 4 unit(s) of the stack block have another key
+nest: the inner entry ended with 0
+Out of memory, bytes needed=65536
+Out of memory, bytes needed=4096
+Out of memory, bytes needed=4088
+nest: the free storage has 0 unit(s) with another key
+nest: after it, the PICA is this entry's
+@@STKOVF - C stack overflow in TGUARDN: <used> of 65536 bytes used
+Ready(04095);

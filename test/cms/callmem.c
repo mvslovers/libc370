@@ -42,6 +42,17 @@ int main(void)
     size_t  len;
     int     before, after, i, rc;
 
+    /* one call first: the small blocks of malloc() come from a chunk of the entry's heap
+       (#853), which the first of them takes and the entry keeps until it ends */
+    value = NULL;
+    len = 0;
+    rc = cms_function("memcallee", NULL, 0, &value, &len);
+    if (rc != 0 || value == NULL || len != VALLEN) {
+        printf("first call: rc=%d len=%d\n", rc, (int)len);
+        return 4;
+    }
+    free(value);
+
     before = probe();
     for (i = 0; i < ROUNDS; i++) {
         value = NULL;
