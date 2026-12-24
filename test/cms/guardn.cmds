@@ -1,0 +1,4 @@
+# guardn: the guard of a program that runs itself again through system() while its first
+# entry is active; a resident routine, so the second entry runs the same code
+!resident
+tguardn nest

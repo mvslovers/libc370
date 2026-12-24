@@ -1,0 +1,4 @@
+# sigfull: signal() and raise() with the free storage run out before the first call; then once more
+# with raise(SIGABRT), whose default action ends the program with return code 12 (EXIT_FAILURE)
+tsigfull
+tsigfull abort

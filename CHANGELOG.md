@@ -7,6 +7,48 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Added
+- **CMS: a guard zone at the end of the C stack ends a program on a stack
+  overflow with a message; the default stack is 64 KB (#851).** The stack of a
+  program is one block of storage, and
+  an overflow wrote over whatever lay behind it, for about 170 KB on a VM/370
+  Community Edition guest, before CMS stopped the program with `DMSITP141T`.
+  The block of a program of 32 KB or more now has a zone: its last 8 KB, in
+  whole 2 KB storage-key units, are given the key of the nucleus, and a SPIE
+  exit turns a
+  store of the program into the zone into one line on the terminal,
+  `@@STKOVF - C stack overflow in NAME: 57520 of 65536 bytes used` (the program
+  name, the bytes used up to the store and the stack length), and the end of
+  the program with return code 4095: CMS prints `Ready(04095);`, the `atexit()`
+  functions have run and the files are closed. No dump, no operation exception;
+  the keys and the exit go back with the block, and the next program in the
+  same guest runs. A protection exception anywhere else, and anything the exit
+  cannot work out exactly (an `EX`, an operand it cannot read), is passed on
+  and ends as before. It costs nothing per function call and no byte per
+  function: the compiler's prolog is not changed (cc370 2.0.0 has no check);
+  per program entry it is 65 instructions, among them 1 `ISK`, 8 `SSK` and 2
+  SVC 14 (0.13 to 0.21 ms on the emulator, measured on the first version of the
+  exit), and every CMS MODULE grows by about 2 KB (the members `@@SPIEX`, 880
+  bytes, and `@@STKOVF`, 720 bytes, are new, `@@CRTBR` grows by 320 bytes and
+  `@@EXITA` by 80; `libc.a` goes from 404372 to 406516 bytes).
+  The default stack of a CMS program goes from 256 KB to **64 KB** (56 KB are
+  usable, the zone is the rest); `unsigned __stklen = N;` sets another length
+  as before (`@@STKLEN`). The CMS target is new in 3.0.0: no released program
+  has the larger default. **What the zone does not catch:** only stores are
+  caught, a fetch beyond the stack is not; **a frame larger than the zone, a
+  local array of 8 KB or more, can step over it** and write behind the block
+  with no exception (no function of the library and none of the interpreter
+  has one, a user program can; the lever is `@@STKLEN`: give such a program a
+  stack with room to spare; the compiler-side check for these frames is
+  mvslovers/cc370#1044 in 2.1.0); a stack block under 32 KB (the stack and its head of 688 bytes) has no zone; a program
+  that sets its own `SPIE` replaces the exit. `<cms/crt.h>` and
+  `internals/cms-target.md` describe it; `test/cms/guard` is the fixture
+  (endless recursion with 64 KB and with 40000 bytes, a store into the
+  nucleus, a program with its own `SPIE`, two stack sizes one after the other,
+  two environments of `__crtnew()` (they have no zone and no exit: the PICAs
+  are a stack, and an environment ends in any order), a FIFO order of their
+  end, a program that runs itself again, and a walk over the free storage that
+  counts the units with another key). The MVS `libc.a` is member for member
+  unchanged (`@@ver.o` excepted).
 - **CMS stdio: an update stream on an F file goes on in the next record, and
   `cmsrecfm()` (#843).** A line written over a record of an F file that does
   not fit it, by a `r+` or `w+` stream (also one put at a record with
@@ -63,6 +105,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   is its EXIT or RETURN expression: a function call gives it, a subroutine call
   discards it, and R15 is the interpreter's return code (0 when the EXEC ran).
   The measurements are in `internals/cms-target.md`.
+- **CMS: the variables of the calling REXX EXEC, through EXECCOMM (#845).**
+  `<cms/rexxvar.h>` with the request block of the CMS layout, the function codes and
+  the return bits. `cms_rexxvars()` takes a chain of blocks and every code (fetch,
+  set, drop, the N walk, private information and the symbolic forms);
+  `cms_rexxget()`, `cms_rexxset()` and `cms_rexxdrop()` take one variable and give
+  its return bits. R15 carries -1, -2 and -3 (not called from an EXEC, `ENOENT`)
+  with `errno`; -4 (`EOPNOTSUPP`) means the interpreter does not answer the code.
+  The minimum is bREXX 1.3.0; the interpreter of VM/370 Community Edition 1.2
+  (bREXX 1.0.1) answers fetch and set only. The details are in
+  `internals/cms-target.md`.
 - **CMS stdio: the update modes `r+`, `w+` and `a+`, the `,record` option and
   `tmpfile()` (#804).** A stream opened with a `+` reads and writes the same
   CMS file. CMS has a file active for reading or for writing until `FINIS`,
@@ -155,9 +207,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   CMS, gets `argc` and `argv`, calls `main()`, runs the `atexit()` chain and
   returns its code to CMS (`Ready(00003);` for `return 3`).
   - `@@CRT0` takes one block with `DMSFREE TYPE=USER` for the first frame,
-    CLIBCRT, CLIBGRT and the C stack (256 KB, or `@@STKLEN` as on MVS) and calls
-    `@@START`; `@@EXITA` gives it back with `DMSFRET`. The stack is not
-    checked for an overflow, as on MVS, and there is no dynamic stack: the
+    CLIBCRT, CLIBGRT and the C stack (64 KB, or `@@STKLEN` as on MVS) and calls
+    `@@START`; `@@EXITA` gives it back with `DMSFRET`. There is no
+    compiler check of the stack, as on MVS (a guard zone at its end catches the
+    overflow, see #851 above), and no dynamic stack: the
     prologue is cc370's own `PDPPRLG`. A stack that cannot be had (more than
     16 MB, or more than the virtual machine has free) types `@@CRT0 - No
     storage for C stack` and ends with return code 104.
@@ -272,14 +325,62 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   gives the value of a function back to the REXX caller: it takes an
   `EVALBLOK` from CMS free storage, copies the value in and stores its address
   where the EPLIST says; `x = fn('a', 'bc')` in an EXEC receives it in `x`.
-  A second call replaces the value; a call from a command fails with `EINVAL`.
-  The start-up code keeps the flag byte of R0 in the first frame for this
+  A second call replaces the value; a call from a command fails with `EINVAL`,
+  and a second call whose DMSFRET of the value before fails gives `EIO`, with
+  the value before kept and the new block given back (#868). The start-up
+  code keeps the flag byte of R0 in the first frame for this
   (`maclib/cmsframe.copy`), `argv` is built as before. The header is installed
   for CMS only, as `mvs/` is for MVS. `test/cms/call` measures the four ways of
   calling on the guest. The MVS `libc.a` is the same member for member
   (`@@ver.o` excepted).
 
 ### Changed
+- **CMS: `malloc()` and `free()` use a heap of the entry (#853).** A block of
+  up to 2040 bytes comes from a chunk of 16 KB that the entry took with one
+  `DMSFREE`, and `free()` puts it on a list by size; only a chunk and a block
+  above 2040 bytes are a `DMSFREE` and a `DMSFRET`. Each of those is an SVC and
+  a trip through CP in a virtual machine, about 60 microseconds a pair on the
+  guest, and a program that makes a few hundred small blocks a start paid more
+  for them than for the rest of the start. A REXX interpreter that starts an
+  EXEC that does nothing makes 700 of them: 100 such starts took 3.0 times the
+  total CPU time of the same program built with GCC and GCCLIB, and take 0.4 to
+  0.9 times with the heap (lowest of nine runs each, with the stack of 16 KB to
+  256 KB, `internals/measurements/cms-entry-cost-853.md`). The prefix of a block
+  is as before, so `realloc()` and code that reads it are unchanged. What a
+  program sees: a block of up to 2040 bytes that an entry did not free is given
+  back when the entry ends (it was lost to the virtual machine until now), and a
+  block must not be used after the entry that made it has ended; storage for the
+  caller is `__dmsfre()`, as `cms_return()` uses it. A block above 2040 bytes
+  lives until it is freed. The anchor is a new word of the first frame of the
+  entry (`maclib/cmsframe.copy`, `HEAPANC`, in the padding that was there),
+  `@@EXITA` gives the chunks back. The MVS archive is member for member
+  unchanged. `test/cms/heap` writes every size from 1 to 2100 bytes and the
+  edges at 2040 and 2048, takes freed blocks again, runs an entry inside an
+  entry, and starts 100 entries that free nothing and compares the free storage
+  before and after (it fails on the library of before).
+- **CMS: a program that calls `signal()` no longer links the printf engine (#852).**
+  The writable-static code behind the signal handler table reported its two
+  error paths with `wtof()`, which pulled `vsnprint()`, the number conversion
+  and the 64-bit helpers (about 17 KB) into every program that calls
+  `signal()`. Under `__CMS__` the same source reports the texts with `wto()`
+  and `wtofmt()`. A program that calls only `signal()` goes
+  from 7 to 3 resident pages on a VM/370 CE guest (`RESLIB LIST`); the new
+  `test/cms/signals.c` is that program and pins the behaviour. The MVS
+  `libc.a` is unchanged.
+- **CMS: three pulls out of hello world, 8 pages to 7 (#858).** On a VM/370 CE
+  guest (`RESLIB LIST`) a program that writes one line is 7 resident pages,
+  was 8; one that formats with `printf()` is 12, was 13. The link log of hello
+  world, 32 272 bytes before and 26 368 after:
+  - `malloc()` types its out-of-memory line itself, with the terminal writer
+    the stream layer links already, instead of through `wto()`, its line
+    splitter and the `wtofmt()` helpers. The text is the same.
+  - `@@CMSID` adds up the digits of the record length instead of calling
+    `strtol()`. These two together are -2 200 bytes.
+  - `__fputc()` and `__fpopn()` reach the update-mode code (`__fpswt()`,
+    `__fpupc()` and the readers behind them) through weak references; `fopen()`
+    and `freopen()` hold the strong one (`src/cms/stdio/@@fpupk.c`), so a
+    program that opens no file of its own does not link it (-3 704 bytes).
+  The MVS `libc.a` is unchanged member for member (`sdk/libcmp.py`).
 - **`sdk/headermap.tsv` has a `systems` column** that says which build targets
   install a header (`mvs cms`, `mvs`, or `-`). The files that read it are
   `sdk/headermap.py` and the design document's rendered table; a consumer
@@ -305,6 +406,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   loses the row for these. Library Reference: a chapter for the seven functions of
   `<cms/stdio.h>` and "On CMS" notes in `fopen()`, `tmpfile()`, `tmpnam()`,
   `fseek()` and `ftell()`.
+
+### Fixed
+- **`signal()`, `raise()` and `__sigdfl()` no longer store through a NULL
+  handler table (#892, #872).** The table is a writable static area that
+  `__wsaget()` takes from the heap on the first call; with the free storage run
+  out it reports the shortage and gives NULL, and `__sighdl()` passed that on to
+  its three callers, which indexed it. On CMS that ended in `DMSITP141T
+  PROTECTION EXCEPTION` in the calling program; the MVS build shares the code.
+  Now `signal()` returns `SIG_ERR` with `errno` set to `ENOMEM` (the request
+  cannot be honoured), `raise()`
+  runs the default action of the signal (`SIGABRT` ends the program, the others
+  do nothing) and `__sigdfl()` leaves the reset out. Nothing changes while the
+  table can be made. `test/cms/sigfull` runs the storage out before the first
+  `signal()`; the MVS `libc.a` differs in the members `@@sigdfl.o`, `raise.o`
+  and `signal.o` (`@@ver.o` excepted).
 
 ## [2.29.2] - 2026-11-08
 

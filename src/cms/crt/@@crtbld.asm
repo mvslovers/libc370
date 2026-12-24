@@ -13,6 +13,7 @@
 @@CRTBLD FUNHEAD ,
 *
          L     R8,0(,R1)                THE STACK LENGTH WANTED
+         SLR   R7,R7                    NO GUARD FOR AN ENVIRONMENT
          L     R15,=V(@@CRTBR)
          BALR  R14,R15
          LTR   R15,R15

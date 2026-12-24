@@ -1,0 +1,41 @@
+> tsigfull
+Out of memory, bytes needed=65536
+Out of memory, bytes needed=4096
+Out of memory, bytes needed=256
+Out of memory, bytes needed=32
+Out of memory, bytes needed=8
+Out of memory, bytes needed=48
+__wsaget() out of memory for requested size 44 bytes
+Out of memory, bytes needed=48
+__wsaget() out of memory for requested size 44 bytes
+Out of memory, bytes needed=48
+__wsaget() out of memory for requested size 44 bytes
+Out of memory, bytes needed=48
+__wsaget() out of memory for requested size 44 bytes
+signal() with no storage gives SIG_ERR: ok
+signal() with no storage sets ENOMEM: ok
+signal(SIG_IGN) with no storage gives SIG_ERR: ok
+raise() with no storage runs the default action: ok
+signal() with storage gives the handler: ok
+raise() calls the handler: ok
+sigfull ok
+Ready;
+> tsigfull abort
+Out of memory, bytes needed=65536
+Out of memory, bytes needed=4096
+Out of memory, bytes needed=256
+Out of memory, bytes needed=32
+Out of memory, bytes needed=8
+Out of memory, bytes needed=48
+__wsaget() out of memory for requested size 44 bytes
+Out of memory, bytes needed=48
+__wsaget() out of memory for requested size 44 bytes
+Out of memory, bytes needed=48
+__wsaget() out of memory for requested size 44 bytes
+Out of memory, bytes needed=48
+__wsaget() out of memory for requested size 44 bytes
+Out of memory, bytes needed=48
+__wsaget() out of memory for requested size 44 bytes
+Out of memory, bytes needed=48
+__wsaget() out of memory for requested size 44 bytes
+Ready(00012);

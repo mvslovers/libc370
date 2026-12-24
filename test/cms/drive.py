@@ -25,6 +25,8 @@ NAME.cmds, one guest command per line:
     !deck FN FT FILE      the 80-byte records of FILE (under BUILD unless absolute: a TEXT
                           deck, a TXTLIB) become the file FN FT A, by READCARD
     !type TEXT            (after a command) a line typed at the terminal while the program waits
+    !module NAME          (plain MODULEs) another program of the test, NAME.c, as the MODULE T<NAME>
+    !abend COMMAND        a command that CMS ends with a DMSITP message and waits at "CMS": BEGIN follows
     !clock                run CP QUERY TIME, remember the time (for "utc" and "local" lines)
     !origin HEX           (first line) the program is a MODULE loaded at HEX, a TEXT deck with LOAD
                           ( ORIGIN HEX and GENMOD, over LIBC TXTLIB and CC370RT TXTLIB: a caller whose
@@ -34,6 +36,10 @@ NAME.cmds, one guest command per line:
                           (run.sh makes both): CMS calls it by name
                           without loading its image again, so a command that runs it again enters
                           the same code a second time (reenter)
+    !source FILE.c        the C source, when it is not NAME.c; the MODULE is named after the source
+    !interp brexx130      the resident interpreter the commands run on: a bREXX 1.3.0 build, its
+                          BREXX.text in the directory BREXX130 (run.sh skips the program without it)
+                          instead of the guest's own; loaded after the program and its !file blocks
 
 The recorded text is made reproducible: the command echo becomes "> command", the Ready
 line loses its T= times, dates, clock times and file sizes become placeholders, a row of
@@ -106,6 +112,11 @@ CLOCK = re.compile(r"TIME IS (\d\d):(\d\d):(\d\d) GMT \w+ (\d\d)/(\d\d)/(\d\d)")
 CLOCK_TIME = re.compile(r"(?<!\d)(?: (?=\d:\d\d)\d|\d\d):\d\d(:\d\d)?\b")
 # a row of RESLIB LIST: name, entry point, page, pages, key; only the name is stable
 RESLIB = re.compile(r"^(\S{1,8})\s+[0-9A-F]{6}\s+[0-9A-F]{3}\s+\d+\s+\d+\s*$")
+# the line @@STKOVF types: the bytes used depend on the block's place (the guard zone is made
+# of 2 KB units); they are a fixture's <used> when they are in the last 10 KB of the stack
+STKOVF = re.compile(r"^(@@STKOVF - C stack overflow in \S+: )(\d+)( of )(\d+)( bytes used)$")
+# the address of a program interrupt that CMS reports is the place of the code
+ABEND_AT = re.compile(r"^(DMSITP141T [A-Z ]+ OCCURRED AT )[0-9A-F]{6}( IN ROUTINE )")
 STAMP = re.compile(r"\b(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\b")
 
 
@@ -134,6 +145,14 @@ def normalize(text):
         m = READY.match(line)
         if m:
             line = "Ready%s;" % (m.group(1) or "")
+        m = STKOVF.match(line)
+        if m:
+            used, total = int(m.group(2)), int(m.group(4))
+            if total - 10240 <= used <= total:
+                line = m.group(1) + "<used>" + m.group(3) + m.group(4) + m.group(5)
+            out.append(line)
+            continue
+        line = ABEND_AT.sub(r"\1<addr>\2", line)
         if line.startswith(("utc ", "local ")):
             line = STAMP.sub("<timestamp>", line)
         elif RESLIB.match(line):
@@ -187,8 +206,14 @@ def read_cmds(path):
             steps.append(("clock",))
         elif line.strip() == "!resident":
             steps.append(("resident",))
+        elif line.startswith("!module "):
+            steps.append(("module", line.split()[1]))
+        elif line.startswith("!abend "):
+            steps.append(("abend", line[len("!abend "):].strip()))
         elif line.startswith("!origin "):
             steps.append(("origin", line.split()[1]))
+        elif line.startswith(("!source ", "!interp ")):
+            continue            # read by directive(), not a step
         elif line.startswith("!type "):
             steps[-1] = steps[-1] + (line[len("!type "):],)
         else:
@@ -196,14 +221,23 @@ def read_cmds(path):
     return steps
 
 
+def directive(path, name):
+    """The argument of the "!NAME ARG" line of a .cmds file, or None."""
+    for line in open(path).read().splitlines():
+        if line.startswith("!%s " % name):
+            return line.split(None, 1)[1].strip()
+    return None
+
+
 def setup(name):
     Guest(name).g.setup()
 
 
-def read_text_and_libs(g, test, build, fn):
-    """BUILD/NAME.text, BUILD/libc.txtlib and BUILD/cc370rt.txtlib (run.sh) to the guest's
-    disks as TEXT (named FN) and TXTLIB files, and GLOBAL TXTLIB for the loader."""
-    for fn_, ft, path in ((fn, "TEXT", os.path.join(build, test + ".text")),
+def read_text_and_libs(g, test, build, fn, text=None):
+    """BUILD/NAME.text (or TEXT), BUILD/libc.txtlib and BUILD/cc370rt.txtlib (run.sh) to the
+    guest's disks as TEXT (named FN) and TXTLIB files, and GLOBAL TXTLIB for the loader."""
+    text = text or os.path.join(build, test + ".text")
+    for fn_, ft, path in ((fn, "TEXT", text),
                          ("LIBC", "TXTLIB", os.path.join(build, "libc.txtlib")),
                          ("CC370RT", "TXTLIB", os.path.join(build, "cc370rt.txtlib"))):
         with open(path, "rb") as f:
@@ -212,6 +246,17 @@ def read_text_and_libs(g, test, build, fn):
         if "ERROR: timed out" in text:
             sys.exit("FAIL %s: READCARD %s %s: %s" % (test, fn_, ft, text))
     g.cms("global txtlib libc cc370rt", 30)
+
+
+def load_module(g, test, tag, vmarc):
+    """The link output VMARC as the MODULE TAG on the guest: DISK LOAD, VMARC UNPACK."""
+    send(g.g, deck_of_vmarc(tag, vmarc))
+    out = g.cms("erase %s module a" % tag, 30) + g.cms("disk load", 120)
+    if "ERROR: timed out" in out:
+        sys.exit("FAIL %s: the archive did not load: %s" % (test, out))
+    out = g.cms("vmarc unpack %s vmarc a" % tag, 120)
+    if "MODULE" not in out or "ERROR: timed out" in out:
+        sys.exit("FAIL %s: VMARC UNPACK: %s" % (test, out))
 
 
 def load_origin(g, test, tag, build, origin):
@@ -237,6 +282,21 @@ def load_resident(g, test, tag, build):
         sys.exit("FAIL %s: RESLIB LOAD: %s" % (test, out))
 
 
+def load_interp(g, test, build, text):
+    """The bREXX 1.3.0 interpreter, BREXX.text (TEXT BREXX on the A disk), loaded as the
+    resident DMSREX in place of the guest's own. The version line must say 1.3.0; a build of another release is refused, not measured."""
+    read_text_and_libs(g, test, build, "BREXX", text)
+    out = g.cms("reslib delete dmsrex", 30)
+    if "ERROR: timed out" in out:
+        sys.exit("FAIL %s: RESLIB DELETE DMSREX: %s" % (test, out))
+    out = g.cms("reslib load brexx ( name dmsrex", 300)
+    if "UNDEFINED" in out or "ERROR: timed out" in out or not re.search(r"^Ready;", out, re.M):
+        sys.exit("FAIL %s: RESLIB LOAD of the interpreter: %s" % (test, out))
+    out = g.cms("dmsrex version", 60)
+    if "1.3.0" not in out:
+        sys.exit("FAIL %s: the interpreter is not bREXX 1.3.0: %s" % (test, out))
+
+
 def put_file(g, test, step):
     """A !file block: its cards to the reader, READCARD as an F 80 file. An empty reader
     is a failure: the file is not on the disk, and the program would find nothing."""
@@ -248,9 +308,11 @@ def put_file(g, test, step):
 
 
 def run(name, test, build, update):
-    tag = "T" + test.upper()
-    vmarc = os.path.join(build, test + ".vmarc")
     cmds = os.path.join(HERE, test + ".cmds")
+    source = directive(cmds, "source") or test + ".c"
+    tag = "T" + os.path.splitext(source)[0].upper()
+    interp = directive(cmds, "interp")
+    vmarc = os.path.join(build, test + ".vmarc")
     fixture = os.path.join(HERE, "fixtures", test + ".out")
     steps = read_cmds(cmds)
     g = Guest(name)
@@ -270,13 +332,25 @@ def run(name, test, build, update):
         steps = [step for step in steps if step[0] != "file"]
         load_origin(g, test, tag, build, origin)
     else:
-        send(g.g, deck_of_vmarc(tag, vmarc))
-        out = g.cms("erase %s module a" % tag, 30) + g.cms("disk load", 120)
-        if "ERROR: timed out" in out:
-            sys.exit("FAIL %s: the archive did not load: %s" % (test, out))
-        out = g.cms("vmarc unpack %s vmarc a" % tag, 120)
-        if "MODULE" not in out or "ERROR: timed out" in out:
-            sys.exit("FAIL %s: VMARC UNPACK: %s" % (test, out))
+        load_module(g, test, tag, vmarc)
+        # more MODULEs of the same test (!module NAME): BUILD/NAME.vmarc as T<NAME>
+        for step in steps:
+            if step[0] == "module":
+                load_module(g, test, "T" + step[1].upper(), os.path.join(build, step[1] + ".vmarc"))
+        steps = [step for step in steps if step[0] != "module"]
+
+    if interp:
+        if interp != "brexx130":
+            sys.exit("FAIL %s: unknown interpreter %s" % (test, interp))
+        # the !file blocks go to the reader before the interpreter's TXTLIBs are read (#844)
+        for step in steps:
+            if step[0] == "file":
+                put_file(g, test, step)
+        steps = [step for step in steps if step[0] != "file"]
+        brexx = os.environ.get("BREXX130")
+        if not brexx:
+            sys.exit("FAIL %s: BREXX130 not set (the directory of BREXX.text)" % test)
+        load_interp(g, test, build, os.path.join(brexx, "BREXX.text"))
 
     got = ""
     timestamps = []
@@ -303,7 +377,11 @@ def run(name, test, build, update):
             if clock is None:
                 sys.exit("FAIL %s: CP QUERY TIME not understood: %s" % (test, text))
             continue
-        if len(step) > 2:
+        if step[0] == "abend":
+            # a program CMS ends with a DMSITP message: CMS waits at "CMS" for BEGIN
+            text = g.g.hc("/" + step[1], r"^CMS$", 120)
+            text += g.cms("begin", 30)
+        elif len(step) > 2:
             # typed input: start the command, let the program reach its read, then type
             text = g.g.hc("/" + step[1], "ZZZ-never", 8)
             for typed in step[2:]:
