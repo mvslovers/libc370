@@ -516,14 +516,30 @@ as a function or a subroutine the text is the name of the function, in upper cas
 
 == Storage <pg-cms-storage>
 
-#idx("storage", "on CMS")#idx("malloc", "on CMS")
+#idx("storage", "on CMS")#idx("malloc", "on CMS")#idx("heap", "on CMS")
 #cmd("malloc()"), #cmd("calloc()"), #cmd("realloc()") and #cmd("free()") take
-their storage from the free storage of the virtual machine with
-#cmd("DMSFREE TYPE=USER") and give it back with #cmd("DMSFRET"). A block is
-rounded up to doublewords. A request that cannot be met, because it is not
-positive, does not fit in 24 bits or is larger than the free storage, gives
-#cmd("NULL") with #cmd("errno") set to #cmd("ENOMEM"), and #cmd("malloc()") types
-the line #cmd("Out of memory, bytes needed=")#var("n") on the terminal, as it does
+their storage from the free storage of the virtual machine. A #cmd("DMSFREE") or a
+#cmd("DMSFRET") is an SVC and a trip through CP, and a program that makes a few
+hundred small blocks spends much of its start on them. The library therefore keeps
+a heap for each entry of a program:
+
+- A block of up to 2040 bytes comes from the heap of the entry. The heap grows by
+  chunks of 16 KB, each one #cmd("DMSFREE TYPE=USER"), and the blocks are cut from
+  the chunks one after the other. #cmd("free()") keeps a block on a list for its
+  size, and #cmd("malloc()") takes a block of its size from there first. Blocks
+  are not joined. The heap rounds a block, its prefix of 8 bytes included, up to a
+  multiple of 16 bytes up to 512 bytes, and of 128 bytes above that.
+- A block of more than 2040 bytes is one #cmd("DMSFREE") of its own, rounded up to
+  doublewords, and #cmd("free()") gives it back with #cmd("DMSFRET"). It lives
+  until the program frees it.
+- The entry gives all the chunks of its heap back when it ends, before it gives
+  back its stack. A block of up to 2040 bytes that the entry did not free is given
+  back at the end of the entry and is not lost to the virtual machine.
+
+A request that cannot be met, because it is not positive, does not fit in 24 bits
+or is larger than the free storage, gives #cmd("NULL") with #cmd("errno") set to
+#cmd("ENOMEM"), and #cmd("malloc()") types the line
+#cmd("Out of memory, bytes needed=")#var("n") on the terminal, as it does
 on MVS. @pg-cms-mem-out shows both outcomes.
 
 #fig(caption: [MEM, a request that cannot be met])[
@@ -533,6 +549,14 @@ on MVS. @pg-cms-mem-out shows both outcomes.
 #fig(caption: [The run of MEM])[
   #screen(raw(read("../ex/pg-cms/mem.txt")))
 ] <pg-cms-mem-out>
+
+A program does not keep a block beyond the entry that made it. A block of up to
+2040 bytes is gone when the entry ends, also when the entry ends with
+#cmd("exit()"), and its address is of no use after that. A block that is meant for the caller of the entry is
+not a block of #cmd("malloc()"): #cmd("cms_return()") takes the storage for the
+value of a function from CMS itself (@pg-cms-call-return). Entries inside one
+another have a heap each. The heap has no lock, so it is not used from an interrupt
+exit of the entry that owns it.
 
 The C stack comes out of the same free storage, so a larger #cmd("__stklen") leaves
 less for the heap. CMS has no subpools: #cmd("__getmsp()") ignores the subpool and
