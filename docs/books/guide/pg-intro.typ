@@ -188,10 +188,10 @@ give the 778 members of #cmd("libc.a")\; 721 members are identical and 57
 differ. The differences are in the generated code, not in the source.
 
 A program linked with one #cmd("libc.a") and the same program linked with the
-other can therefore have different load modules, although both were compiled and
-linked with CC/370 1.6.5 against LIBC/370 2.29.2. This happens when
-one of them is built with the published sysroot, and the other is built by a
-build that compiles CC/370 and LIBC/370 from the sources of their release
+other can therefore have different load modules. In both builds the program
+itself is compiled with CC/370 1.6.5 against LIBC/370 2.29.2\; only the library
+differs. This happens when one build uses the published sysroot and the other
+is a build that compiles CC/370 and LIBC/370 from the sources of their release
 tags, such as the release workflow of a project that builds the toolchain
 itself. In the second build the library is compiled with the same CC/370 as
 the program.
