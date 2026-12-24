@@ -372,7 +372,9 @@ The field #cmd("shvcode") holds one of eight codes. The raw call takes all of
 them. The name of a symbolic code (s, f and d) is a REXX symbol with its tail
 substituted: #cmd("STEM.I") with #cmd("I") = 2 is #cmd("STEM.2"), and a simple
 symbol is not substituted. The direct codes (S, F and D) take the name as it is
-written. bREXX 1.3.0 has only the symbolic path, and acts the same for both.
+written. The header of #cmd("<cms/rexxvar.h>") says that bREXX 1.3.0 has only the
+symbolic path and so acts the same for both\; the test runs use each form but do
+not compare the two.
 
 #tab(caption: [The function codes of #cmd("<cms/rexxvar.h>")])[
   #table(columns: (1.6in, 0.5in, 1fr),
@@ -413,7 +415,9 @@ The bit #cmd("CMS_SHV_BADF") is what #cmd("cms_rexxvars()") makes into -4.
 
 === The Interpreter <cms-rexxvar-version>
 
-The interpreter decides which codes work. bREXX 1.3.0 answers all of them. The
+The interpreter decides which codes work. bREXX 1.3.0 answers all of them: the
+test program was run on it from an EXEC, and the fetch, the set, the drop, the N
+walk, the private information and the three symbolic codes were all answered. The
 interpreter of VM/370 Community Edition 1.2 is bREXX 1.0.1, which answers fetch
 and set only: every other code comes back as -4, and nothing is done silently.
 The return bits differ between the two. On bREXX 1.3.0 a set of a new variable
@@ -1252,8 +1256,8 @@ program to the #var("len") bytes at #var("value"), a new variable or an old one
 (the function code #cmd("CMS_SHV_SET")). #var("name") is a string of 1 to 250
 characters, ended by a null character, and is taken as it is written. The bytes
 at #var("value") are only read. The EXEC sees the variable after the program has
-returned. For #var("len") 0, #var("value") may be #cmd("NULL") and the variable
-is set to the empty string.
+returned. For #var("len") 0, #var("value") may be #cmd("NULL"): the block then
+carries the length 0.
 
 === Returns
 

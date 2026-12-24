@@ -767,21 +767,26 @@ the interpreter in one call. It is for what the three functions cannot do:
   #cmd("CMS_SHV_SYDROP") (s, f and d). For these the name is a REXX symbol with
   its tail substituted: #cmd("STEM.I") with #cmd("I") = 2 is #cmd("STEM.2"),
   while a simple symbol is not substituted. The direct codes S, F and D take the
-  name as it is written. bREXX 1.3.0 has only the symbolic path and acts the
-  same for both.
+  name as it is written. The header #cmd("<cms/rexxvar.h>") says that bREXX 1.3.0
+  has only the symbolic path and so acts the same for both\; the test runs use
+  each form but do not compare the two.
 
 The _Library Reference_ has the layout of the block and the function codes.
 
 ==== Which Interpreter
 
-The REXX interpreter decides which codes work. bREXX 1.3.0 answers all of them.
-The interpreter of VM/370 Community Edition 1.2 is bREXX 1.0.1, and it answers
+The REXX interpreter decides which codes work. bREXX 1.3.0 answers all of them:
+the same program and EXEC as in the run below were run on it, and the fetch, the
+set, the drop, the N walk, the private information and the three symbolic codes
+were all answered. The interpreter of VM/370 Community Edition 1.2 is
+bREXX 1.0.1, and it answers
 fetch (F) and set (S) only. Every other code comes back as -4: nothing happens
 silently. The three functions report the codes they use in the same way, so on
 bREXX 1.0.1 #cmd("cms_rexxdrop()") returns -4. The return bits differ a little
 as well. On bREXX 1.3.0 a set of a new variable gives
 #cmd("CMS_SHV_NEWV"), a fetch of a name that is not set gives
-#cmd("CMS_SHV_NEWV") with the derived name as its value and its length, and a
+#cmd("CMS_SHV_NEWV") with the derived name as its value and its length (the name
+in upper case, #cmd("NOSUCHVAR") for #cmd("nosuchvar")), and a
 value that is longer than the buffer gives #cmd("CMS_SHV_TRUNC") and the full
 length. On bREXX 1.0.1 a set gives no #cmd("CMS_SHV_NEWV"), and a fetch of a name
 that is not set gives #cmd("CMS_SHV_BADN"), copies nothing and leaves #cmd("*len")
