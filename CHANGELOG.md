@@ -363,23 +363,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   error paths with `wtof()`, which pulled `vsnprint()`, the number conversion
   and the 64-bit helpers (about 17 KB) into every program that calls
   `signal()`. Under `__CMS__` the same source reports the texts with `wto()`
-  and `wtofmt()`, as `malloc()` does. A program that calls only `signal()` goes
+  and `wtofmt()`. A program that calls only `signal()` goes
   from 7 to 3 resident pages on a VM/370 CE guest (`RESLIB LIST`); the new
   `test/cms/signals.c` is that program and pins the behaviour. The MVS
   `libc.a` is unchanged.
-- **CMS: three pulls out of hello world, 8 pages to 6 (#858).** On a VM/370 CE
-  guest (`RESLIB LIST`) a program that writes one line is 6 resident pages,
-  was 8; one that formats with `printf()` is 11, was 12. The link log of hello
-  world, 29 668 bytes before and 23 788 after:
+- **CMS: three pulls out of hello world, 8 pages to 7 (#858).** On a VM/370 CE
+  guest (`RESLIB LIST`) a program that writes one line is 7 resident pages,
+  was 8; one that formats with `printf()` is 12, was 13. The link log of hello
+  world, 32 272 bytes before and 26 368 after:
   - `malloc()` types its out-of-memory line itself, with the terminal writer
     the stream layer links already, instead of through `wto()`, its line
-    splitter and the `wtofmt()` helpers (-1 228 bytes). The text is the same.
+    splitter and the `wtofmt()` helpers. The text is the same.
   - `@@CMSID` adds up the digits of the record length instead of calling
-    `strtol()` (-964 bytes).
+    `strtol()`. These two together are -2 200 bytes.
   - `__fputc()` and `__fpopn()` reach the update-mode code (`__fpswt()`,
     `__fpupc()` and the readers behind them) through weak references; `fopen()`
     and `freopen()` hold the strong one (`src/cms/stdio/@@fpupk.c`), so a
-    program that opens no file of its own does not link it (-3 688 bytes).
+    program that opens no file of its own does not link it (-3 704 bytes).
   The MVS `libc.a` is unchanged member for member (`sdk/libcmp.py`).
 - **`sdk/headermap.tsv` has a `systems` column** that says which build targets
   install a header (`mvs cms`, `mvs`, or `-`). The files that read it are

@@ -44,9 +44,8 @@ __wsaget(void *key, unsigned len)
             if (arrayadd(&grt->grtwsa, wsa)) {
                 /* failed, likely out of memory */
 #ifdef __CMS__
-                /* wto() and wtofmt_*(), which malloc() links already: wtof()
-                   would bring the whole printf engine into every program that
-                   calls signal() (#852) */
+                /* wto() and wtofmt_*(): wtof() would bring the whole printf
+                   engine into every program that calls signal() (#852) */
                 wto("__wsaget() error adding new writable static area");
 #else
                 wtof("__wsaget() error adding new writable static area");
