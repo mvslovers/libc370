@@ -122,7 +122,7 @@ targets. A seam is a name `src/mvs/` defines and `src/cms/` defines again:
 | seam | names | CMS side |
 |---|---|---|
 | `crt` | `@@CRTGET`, `@@GRTGET`, `@@PPAGET`, `@@WSAGET` | #791: a static anchor set by the CMS `@@CRT0`; #816: saved in the entry's frame and put back by `@@EXITA`, switched by `__crtset()` (see "The active anchor") |
-| `storage` | `@@GETM`, `@@FREEM` | #791: `DMSFREE`/`DMSFRET` |
+| `storage` | `@@GETM`, `@@FREEM` | #791: `DMSFREE`/`DMSFRET`; #853: a heap of the entry under the blocks of up to 2040 bytes (see "The heap of `malloc()`") |
 | `exit` | `@@EXIT` | #791: return to CMS with the return code in R15 |
 | `wto` | `WTO`, `WTOF`, `@@WF*`, `@@WTOTB` | #791: the console |
 | `lock` | `@@LK`, `@@LKUNLK` | #792: one task, no lock |
@@ -232,6 +232,53 @@ do, and it has not been run. A resident routine shares its static data between
 its entries (measured: a static word set by the first entry is there in the
 second), so what is kept in a static word is kept for all of them; the runtime's
 own state is not static, it is in the two areas.
+
+### The heap of `malloc()` (#853)
+
+A `DMSFREE` and a `DMSFRET` are an SVC each, and in a virtual machine every SVC
+goes through CP. Measured on the guest: a pair costs 27 microseconds of virtual
+and 36 of CP time (20000 pairs of `malloc(60)` and `free()`: 0.55 s virtual,
+1.28 s total). A REXX interpreter makes about 340 `malloc()`, 320 `free()` and
+26 `realloc()`/`calloc()` calls to start an EXEC that does nothing, so the SVCs
+alone cost 15 to 20 ms an entry, more than the whole entry of the original with
+GCCLIB (`internals/measurements/cms-entry-cost-853.md`).
+
+`@@GETM` and `@@FREEM` (`src/cms/storage/heap.c`, C since #853) therefore
+serve the blocks of up to 2040 bytes from a heap of the entry:
+
+- the heap is carved from chunks of 16 KB, one `DMSFREE` each (a `DMSFREE` of up
+  to 16 KB costs what one of 2 KB costs; above that the cost grows with the
+  size, see below), one block after the other; the rest of a chunk that cannot
+  take a request goes to the free lists;
+- free blocks are kept by size, 44 classes: multiples of 16 bytes up to 512, of
+  128 above, prefix included; `free()` puts the block on the list of its class,
+  `malloc()` takes the block of its class first. There is no coalescing;
+- a block above 2040 bytes is one `DMSFREE`, as before, with its own `DMSFRET`;
+- the prefix is what it was: the length of the block at -8 (a multiple of 8, and
+  at most 2048 for a block of the heap, which is how `free()` tells the two
+  apart) and the size asked for at -4, which `realloc()` reads;
+- the anchor of the heap is the word `HEAPANC` of the first frame of the entry
+  (`maclib/cmsframe.copy`, found through `__hpanc()`), so it is the heap of the
+  active entry and nested entries have one each. `@@EXITA` gives every chunk
+  back before it frees the block of the entry. Nothing is kept in a static word.
+
+What changes for a program: **a block of up to 2040 bytes that an entry did not
+free is gone when the entry ends** (until now it was lost to the virtual machine
+for good), and **a block must not outlive the entry that made it**. A program that hands storage to its caller uses `__dmsfre()`
+(`cms_return()` does). A block above 2040 bytes still lives until it is freed.
+`free()` of a heap block goes to the free list of the active entry's heap,
+whichever entry's chunk the block lies in; while no entry is active, or while
+the active entry has no heap yet, it is dropped. A block of an outer entry that
+an inner entry frees is reused by the inner entry and lies unused in the outer
+entry's chunk once the inner one has ended, until the outer entry ends. The
+heap is not entered from an interrupt exit of the same entry: one heap an
+entry, no lock.
+
+The cost of a `DMSFREE` by size (1000 pairs of `DMSFREE` and `DMSFRET`, lowest of
+four runs, virtual/total seconds): 2 KB 0.02/0.05, 16 KB 0.02/0.05, 24 KB
+0.10/0.19, 32 KB 0.14/0.28, 64 KB 0.23/0.42, 256 KB 0.81/1.26. A block of up to
+16 KB is as cheap as a small one; the stack block of 256 KB, which every entry
+takes, is 1.3 ms an entry of the 1.8 to 2.0 ms the entry costs with the heap.
 
 ### Shared TUs that name the DCB
 

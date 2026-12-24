@@ -1,0 +1,17 @@
+> theap
+300 sizes written: ok
+patterns intact: ok
+freed blocks taken again, the others intact: ok
+2040, 2041 and 2048 bytes: ok
+realloc 100 -> 3000 -> 50: ok
+calloc is zero on a reused block: ok
+a freed block comes back: ok
+inner entry done
+blocks intact after an entry inside: ok
+32 KB blocks come from CMS: ok
+heap ok
+Ready;
+> theap entries
+100 entries that free nothing give their blocks back: ok
+heap ok
+Ready;

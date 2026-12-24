@@ -1,6 +1,6 @@
 # test/cms: the CMS programs on a VM/370 guest
 
-Twenty-three small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
+Twenty-five small C programs, built with `cc370 -mcms` against the CMS build of LIBC/370
 (`<sysroot>/cms/include` and `cms/lib/libc.a`), run on a throwaway VM/370 Community Edition
 guest, and their console output compared with the files in `fixtures/`. They are started by
 hand; mbt does not run them.
@@ -42,6 +42,7 @@ lines send them to the guest.
 | `disk` | `tdisk`, `listfile` | `F 80` and `V` files, `"w"` replaces, `"a"` appends, `ftell`/`fseek`/`rewind` on a fixed file, binary padding, a missing file gives NULL and `errno`, `rename` and `remove` on a file of their own; the format, record length and record count of the files left behind (`DISKV` is a `V` file, `DISKF` and `DISKB` are `F 80`) |
 | `files` | `tfiles`, `listfile` | the edges of `fopen()`: names that are refused, lines longer than the record, empty lines, append, binary V, two streams on one file, `rename` onto a file, `remove`, `tmpnam`, a read-only disk; the format, record length and record count of `FILEF` (`F 20`) and `FILEV` (`V`) |
 | `malloc` | twice, then `tmalloc full` | 1000 blocks, 1 MB, `calloc`, `realloc`; a second run finds all the storage back; with `full` the free storage is run out, `malloc` gives NULL and `ENOMEM` and the storage comes back |
+| `heap` | `theap` and `theap entries` (resident, see below) | the heap under `malloc()` (#853): every size from 1 to 2100 bytes written end to end, the prefix word and the alignment, freed blocks taken again with the others intact, 2040, 2041 and 2048 bytes, `realloc()` across the edge both ways, `calloc()` zero on a reused block, a block that comes back, an entry inside an entry that leaves the first one's blocks as they were; then 100 entries that free nothing, and the free storage in blocks of 32 KB is the same after them |
 | `time` | `!clock`, `ttime` | a fixed instant through `gmtime` and `strftime`; the `utc` and `local` lines must be within five minutes after the guest's `CP QUERY TIME`; zone offset 0 (the guest is on GMT); `mktime(localtime(t)) == t` |
 | `system` | `tsystem` | `system(NULL)`, `QUERY SEARCH`, an unknown command, a failing command, a bad option, an option in parentheses (`(FNAME)`): the return code is what CMS returns; lower case and blanks; an empty string (`EINVAL`); `CP MSG` keeps the case of its text; 100 words go to CMS, 101 give -1 and `E2BIG` |
 | `env` | `tenv` | `putenv`, `getenv`, `setenv` with and without rewrite, `unsetenv`, an empty value; `TZ=2:30` and `TZ=-5` move `localtime()` |

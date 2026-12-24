@@ -1,0 +1,5 @@
+!resident
+# heap: the sizes and edges of the heap under malloc(); an entry inside; then 100 entries
+# that free nothing, and the free storage is the same after them
+theap
+theap entries

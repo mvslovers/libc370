@@ -290,6 +290,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   (`@@ver.o` excepted).
 
 ### Changed
+- **CMS: `malloc()` and `free()` use a heap of the entry (#853).** A block of
+  up to 2040 bytes comes from a chunk of 16 KB that the entry took with one
+  `DMSFREE`, and `free()` puts it on a list by size; only a chunk and a block
+  above 2040 bytes are a `DMSFREE` and a `DMSFRET`. Each of those is an SVC and
+  a trip through CP in a virtual machine, about 60 microseconds a pair on the
+  guest, and a program that makes a few hundred small blocks a start paid more
+  for them than for the rest of the start. A REXX interpreter that starts an
+  EXEC that does nothing makes 700 of them: 100 such starts took 3.0 times the
+  total CPU time of the same program built with GCC and GCCLIB, and take 0.4 to
+  0.9 times with the heap (lowest of nine runs each, with the stack of 16 KB to
+  256 KB, `internals/measurements/cms-entry-cost-853.md`). The prefix of a block
+  is as before, so `realloc()` and code that reads it are unchanged. What a
+  program sees: a block of up to 2040 bytes that an entry did not free is given
+  back when the entry ends (it was lost to the virtual machine until now), and a
+  block must not be used after the entry that made it has ended; storage for the
+  caller is `__dmsfre()`, as `cms_return()` uses it. A block above 2040 bytes
+  lives until it is freed. The anchor is a new word of the first frame of the
+  entry (`maclib/cmsframe.copy`, `HEAPANC`, in the padding that was there),
+  `@@EXITA` gives the chunks back. The MVS archive is member for member
+  unchanged. `test/cms/heap` writes every size from 1 to 2100 bytes and the
+  edges at 2040 and 2048, takes freed blocks again, runs an entry inside an
+  entry, and starts 100 entries that free nothing and compares the free storage
+  before and after (it fails on the library of before).
 - **`sdk/headermap.tsv` has a `systems` column** that says which build targets
   install a header (`mvs cms`, `mvs`, or `-`). The files that read it are
   `sdk/headermap.py` and the design document's rendered table; a consumer
