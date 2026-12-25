@@ -112,8 +112,9 @@ def read_list(path=LIST):
     names = []
     if not os.path.exists(path):
         return names
-    for n, line in enumerate(open(path, encoding="utf-8"), 1):
-        line = line.rstrip("\n")
+    with open(path, encoding="utf-8") as fh:
+        lines = fh.read().splitlines()
+    for n, line in enumerate(lines, 1):
         if not line or line.startswith("#"):
             continue
         cells = line.split("\t")
@@ -175,7 +176,8 @@ def data_names(sdir):
     is "* X-func"."""
     out = {}
     for p in glob.glob(os.path.join(sdir, "**", "*.s"), recursive=True):
-        text = open(p, encoding="latin-1").read().splitlines()
+        with open(p, encoding="latin-1") as fh:
+            text = fh.read().splitlines()
         for i, line in enumerate(text):
             if line.startswith("* X-var "):
                 ent = next((l.split()[1] for l in text[i + 1:i + 4]
@@ -250,7 +252,8 @@ def update(objdir=OBJDIR):
     if not os.path.exists(LIST):
         text = HEAD
     else:
-        text = open(LIST, encoding="utf-8").read()
+        with open(LIST, encoding="utf-8") as fh:
+            text = fh.read()
         if not text.endswith("\n"):
             text += "\n"
     for n in new:
@@ -265,7 +268,10 @@ def update(objdir=OBJDIR):
 def version_of(path=None):
     """(major, minor, patch) of VERSION; 1.0.0 when it has no three numbers."""
     path = path or os.path.join(ROOT, "VERSION")
-    text = open(path, encoding="utf-8").read().strip() if os.path.exists(path) else ""
+    text = ""
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read().strip()
     m = re.match(r"(\d+)\.(\d+)\.(\d+)", text)
     return tuple(int(x) for x in m.groups()) if m else (1, 0, 0)
 
