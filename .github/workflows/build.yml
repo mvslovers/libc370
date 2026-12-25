@@ -327,6 +327,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           python3 test/cms/test_reslib.py
+          python3 test/cms/test_normalize.py
           python3 sdk/reslib.py check
           if [ -n "$BASE" ]; then
             git fetch --depth 1 origin "$BASE"

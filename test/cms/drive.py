@@ -53,6 +53,16 @@ NAME.cmds, one guest command per line:
                           sdk/mklibc.py reslib), the tree's own is the resident build's
                           libc370.text.  A program of a suite run with STUBS=1 that has no !copy
                           starts with the copy loaded by COPY=reslib or nucxtext
+    !static NAME          (plain MODULEs) NAME.c linked with the library itself, no stubs, as the MODULE
+                          S<NAME>: a program with stubs runs beside it in the same machine (#910)
+    !trans                the program is the F-format MODULE of the Transient Area (X'E000'), linked
+                          with the stub start-up first in the image (run.sh, ld370 --load-address
+                          trans --genmod system): DISK LOAD of the F record, which must be at most
+                          8192 bytes; the TEXT deck of the program, CRT0 TEXT and LIBCRES TXTLIB are
+                          there for the !deck lines that LOAD it with ORIGIN TRANS
+    !loadaddr HEX         the program is linked for HEX (hex, default 20000), a MODULE
+    !subset ... !end      the commands between are typed in CMS Subset: EDIT of a new file, its CMS
+                          subcommand, the commands, RETURN, QUIT; each answer is recorded
     !source FILE.c        the C source, when it is not NAME.c; the MODULE is named after the source
     !interp brexx130      the resident interpreter the commands run on: a bREXX 1.3.0 build, its
                           BREXX.text in the directory BREXX130 (run.sh skips the program without it)
@@ -137,6 +147,29 @@ ABEND_AT = re.compile(r"^(DMSITP141T [A-Z ]+ OCCURRED AT )[0-9A-F]{6}( IN ROUTIN
 STAMP = re.compile(r"\b(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\b")
 
 
+def program_version():
+    """(major, minor) of the library the test programs were linked for: the VERSION file, or
+    PROG_VERSION (MAJOR.MINOR[.PATCH]) when a run names another."""
+    v = os.environ.get("PROG_VERSION")
+    if not v:
+        with open(os.path.join(HERE, "..", "..", "VERSION")) as f:
+            v = f.read().strip()
+    m = re.match(r"(\d+)\.(\d+)", v)
+    return (int(m.group(1)), int(m.group(2))) if m else (None, None)
+
+
+def version_words(line):
+    """The program's version in a start-up message of the stubs (LIBC370 - ...) as <major> and
+    <minor>: the fixture holds the text, not the number a release moves."""
+    major, minor = program_version()
+    if major is None:
+        return line
+    line = re.sub(r"\bversion %d\.%d or later" % (major, minor), "version <major>.<minor> or later", line)
+    line = re.sub(r"\bversion %d of the library" % major, "version <major> of the library", line)
+    line = re.sub(r"\bof %d\.x\b" % major, "of <major>.x", line)
+    return line
+
+
 def unescape(text):
     """The Hercules web console writes & < > as HTML entities and pads each with a NUL."""
     return re.sub(r"&(amp|lt|gt);\x00?", lambda m: {"amp": "&", "lt": "<", "gt": ">"}[m.group(1)], text)
@@ -170,6 +203,8 @@ def normalize(text):
             out.append(line)
             continue
         line = ABEND_AT.sub(r"\1<addr>\2", line)
+        if line.startswith("LIBC370 - "):
+            line = version_words(line)
         if line.startswith(("utc ", "local ")):
             line = STAMP.sub("<timestamp>", line)
         elif RESLIB.match(line):
@@ -225,6 +260,16 @@ def read_cmds(path):
             steps.append(("resident",))
         elif line.startswith("!module "):
             steps.append(("module", line.split()[1]))
+        elif line.startswith("!static "):
+            steps.append(("static", line.split()[1]))
+        elif line.strip() == "!subset":
+            body = []
+            while i < len(lines) and lines[i] != "!end":
+                if lines[i].strip() and not lines[i].startswith("#"):
+                    body.append(lines[i].strip())
+                i += 1
+            i += 1
+            steps.append(("subset", body))
         elif line.startswith("!abend "):
             steps.append(("abend", line[len("!abend "):].strip()))
         elif line.startswith("!halt "):
@@ -233,7 +278,7 @@ def read_cmds(path):
             steps.append(("origin", line.split()[1]))
         elif line.startswith("!copy "):
             steps.append(("copy", line.split()[1]))
-        elif line.startswith(("!source ", "!interp ", "!anchor ", "!stubs")):
+        elif line.startswith(("!source ", "!interp ", "!anchor ", "!stubs", "!trans", "!loadaddr ")):
             continue            # read by directive(), not a step
         elif line.startswith("!type "):
             steps[-1] = steps[-1] + (line[len("!type "):],)
@@ -283,6 +328,32 @@ def load_module(g, test, tag, vmarc):
     out = g.cms("vmarc unpack %s vmarc a" % tag, 120)
     if "MODULE" not in out or "ERROR: timed out" in out:
         sys.exit("FAIL %s: VMARC UNPACK: %s" % (test, out))
+
+
+F_MAX = 8192            # the Transient Area, X'E000' to X'10000': the longest F record a transient module can be
+
+
+def load_trans(g, test, tag, record_stream):
+    """The Transient Area MODULE (ld370 --load-address trans --genmod system: one F record, no
+    header) as the MODULE TAG on the guest: DISK DUMP deck by diskdump.py, DISK LOAD."""
+    deck = record_stream + ".deck"
+    r = subprocess.run([sys.executable, "-I", os.path.join(CMS_TEST_DIR, "diskdump.py"), "encode",
+                        "--bin", record_stream, "--recfm", "F", "--fileid", tag, "MODULE", "A1", "-o", deck],
+                       capture_output=True)
+    if r.returncode != 0:
+        sys.exit("drive.py: diskdump.py encode failed: " + r.stderr.decode(errors="replace"))
+    with open(deck, "rb") as f:
+        data = f.read()
+    send(g.g, data)
+    out = g.cms("erase %s module a" % tag, 30) + g.cms("disk load", 120)
+    if "ERROR: timed out" in out:
+        sys.exit("FAIL %s: the F module did not load: %s" % (test, out))
+    out = g.cms("listfile %s module a ( label" % tag, 30)
+    m = re.search(r"^%s\s+MODULE\s+A1\s+F\s+(\d+)\s" % tag, out, re.M)
+    if not m:
+        sys.exit("FAIL %s: %s MODULE is not an F file on the guest: %s" % (test, tag, out))
+    if not 0 < int(m.group(1)) <= F_MAX:
+        sys.exit("FAIL %s: the F record is %s bytes, the Transient Area has %d" % (test, m.group(1), F_MAX))
 
 
 def load_origin(g, test, tag, build, origin):
@@ -390,12 +461,19 @@ def run(name, test, build, update):
         steps = [step for step in steps if step[0] != "file"]
         load_origin(g, test, tag, build, origin)
     else:
-        load_module(g, test, tag, vmarc)
+        if has_line(cmds, "!trans"):
+            # the F-format MODULE of the Transient Area, written by ld370 (run.sh)
+            load_trans(g, test, tag, os.path.join(build, test + ".f"))
+        else:
+            load_module(g, test, tag, vmarc)
         # more MODULEs of the same test (!module NAME): BUILD/NAME.vmarc as T<NAME>
         for step in steps:
             if step[0] == "module":
                 load_module(g, test, "T" + step[1].upper(), os.path.join(build, step[1] + ".vmarc"))
-        steps = [step for step in steps if step[0] != "module"]
+            elif step[0] == "static":
+                # linked with the library itself: BUILD/static-NAME.vmarc as S<NAME>
+                load_module(g, test, "S" + step[1].upper(), os.path.join(build, "static-" + step[1] + ".vmarc"))
+        steps = [step for step in steps if step[0] not in ("module", "static")]
 
     # a program of the suite linked with the stubs (STUBS=1) starts with the copy loaded
     if has_line(cmds, "!stubs") or os.environ.get("STUBS"):
@@ -443,7 +521,19 @@ def run(name, test, build, update):
             if clock is None:
                 sys.exit("FAIL %s: CP QUERY TIME not understood: %s" % (test, text))
             continue
-        if step[0] == "abend":
+        if step[0] == "subset":
+            # CMS Subset is entered from EDIT (the CMS subcommand), here on the console of the
+            # guest, a line terminal; RETURN leaves it and QUIT ends the edit
+            text = g.g.hc("/edit subtest exec a", r"^EDIT:", 30)
+            text += g.g.hc("/cms", r"^CMS Subset", 20)
+            for command in step[1]:
+                # a command that Subset does not run gives its message ("Invalid SUBSET command" for a MODULE of the user area, "Unknown CP/CMS command" for one it cannot find) and no Ready line
+                text += g.g.hc("/" + command, r"^Ready(\([0-9]+\))?;|^Unknown CP/CMS command|^Invalid SUBSET command|^DMSITP", 60)
+                if re.search(r"^DMSITP", text, re.M):
+                    break
+            text += g.g.hc("/return", r"^EDIT:", 20)
+            text += g.g.hc("/quit", READY_PATTERN, 20)
+        elif step[0] == "abend":
             # a program CMS ends with a DMSITP message: CMS waits at "CMS" for BEGIN
             text = g.g.hc("/" + step[1], r"^CMS$", 120)
             text += g.cms("begin", 30)

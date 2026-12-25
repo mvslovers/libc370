@@ -64,18 +64,18 @@ argv(2)=<two>
 Ready;
 > thello
 LIBC370 - the resident library is older than this program needs:
-LIBC370 - version 2.29 or later; load a newer LIBC370 TEXT, or link
+LIBC370 - version <major>.<minor> or later; load a newer LIBC370 TEXT, or link
 LIBC370 - the program with LIBC TXTLIB, not LIBCRES TXTLIB
 Ready(00042);
 > thello
 LIBC370 - the resident library is older than this program needs:
-LIBC370 - version 2.29 or later; load a newer LIBC370 TEXT, or link
+LIBC370 - version <major>.<minor> or later; load a newer LIBC370 TEXT, or link
 LIBC370 - the program with LIBC TXTLIB, not LIBCRES TXTLIB
 Ready(00042);
 > thello
-LIBC370 - this program was linked for version 2 of the library;
+LIBC370 - this program was linked for version <major> of the library;
 LIBC370 - the resident copy is of a newer major version: load a copy
-LIBC370 - of 2.x, or link the program with LIBC TXTLIB
+LIBC370 - of <major>.x, or link the program with LIBC TXTLIB
 Ready(00043);
 > thello
 LIBC370 - the resident library is not loaded in this virtual machine

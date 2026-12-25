@@ -1,0 +1,80 @@
+> shello
+Hello, world
+Ready;
+> thello
+Hello, world
+Ready;
+> sargs one two
+argc=3
+argv(0)=<sargs>
+argv(1)=<one>
+argv(2)=<two>
+Ready;
+> targs one two
+argc=3
+argv(0)=<targs>
+argv(1)=<one>
+argv(2)=<two>
+Ready;
+> shello
+Hello, world
+Ready;
+> sanchor spin
+spin: running
+> hx
+CMS
+> begin
+Ready;
+> thello
+Hello, world
+Ready;
+> shello
+Hello, world
+Ready;
+> targs a
+argc=2
+argv(0)=<targs>
+argv(1)=<a>
+Ready;
+> tanchor spin
+spin: running
+> hx
+CMS
+> begin
+Ready;
+> shello
+Hello, world
+Ready;
+> thello
+Hello, world
+Ready;
+> tanchor look
+field before this program: an anchor left behind
+field is this program's anchor: yes
+stdio works
+Ready;
+> thello
+Hello, world
+Ready;
+> sargs x
+argc=2
+argv(0)=<sargs>
+argv(1)=<x>
+Ready;
+> shello
+Hello, world
+Ready;
+> shello
+Hello, world
+Ready;
+> thello
+LIBC370 - the resident library is not loaded in this virtual machine
+LIBC370 - load LIBC370 TEXT with RESLIB LOAD LIBC370 ( NAME LIBC370,
+LIBC370 - with NUCXTEXT LIBC370 ( SYSTEM PERM, or as a saved segment
+LIBC370 - or link the program with LIBC TXTLIB, not LIBCRES TXTLIB
+Ready(00040);
+> sargs y
+argc=2
+argv(0)=<sargs>
+argv(1)=<y>
+Ready;

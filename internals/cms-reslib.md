@@ -195,8 +195,9 @@ first store into a shared page makes CP say `SHARED PAGE ... ALTERED` and
 **not** measured: two users at the same time with the copy in one saved
 segment. The throwaway guest has no second CMS user the test driver can run
 and no saved system for a copy of 39 pages, so that measurement is for a system
-that defines the segment; it belongs with part 3, where the segment is
-defined, and stays open until then.
+that defines the segment. Part 3 (#910) did not change that: the book has the
+segment as instructions for the system's maintainer, and the measurement stays
+open (`test/cms/README.md`, "What is not run here").
 
 **S3, BC mode.** The window for the store, `STNSM x,0` in `CRTAPUT`, takes the
 PSW to be in BC mode, as `@@NUCST` does (`internals/cms-target.md`, "The
@@ -235,8 +236,8 @@ functions.
 
 | The copy | |
 |---|---|
-| `LIBC370 TEXT` on the host | 412 560 bytes, 5157 records, 413 decks (407 members, the command, the table, three of the run-time, `MAIN`/`@@PREMAI`) |
-| loaded (`RESLIB LOAD` or `NUCXTEXT ( SYSTEM PERM`) | 159 000 bytes (`NUCXMAP`: `X'26D18'`), **39** pages (`RESLIB LIST`): the design had estimated 96 |
+| `LIBC370 TEXT` on the host | 412 720 bytes, 5159 records, 413 decks (407 members, the command, the table, three of the run-time, `MAIN`/`@@PREMAI`) |
+| loaded (`RESLIB LOAD` or `NUCXTEXT ( SYSTEM PERM`) | 159 128 bytes (`NUCXMAP`: `X'26D98'`), **39** pages (`RESLIB LIST`): the design had estimated 96 |
 | `LIBCRES TXTLIB` | 250 880 bytes, 3136 records, 431 members |
 
 What the numbers say. For a small program the whole library falls out of the
@@ -249,9 +250,49 @@ several programs use it together; for one program, static is smaller.** The
 saving is the saved segment of part 3, whose pages are not the machine's: the
 copy is there once for the system.
 
-Not measured here: the Transient Area (a MODULE linked with `--load-address
-trans` was not run: the first try, through `VMARC UNPACK`, did not return); a
-saved segment (part 3); VM/SP (the guest is CE 1.2).
+## The Transient Area and CMS Subset (part 3, #910)
+
+Measured on the same guest with `test/cms/trans` and `test/cms/subset`.
+
+**A program with stubs runs in the Transient Area.** `hello` linked with `LIBCRES TXTLIB` and
+`--load-address trans --genmod system` is **one F record of 1456 bytes**, at X'E000' (the area has
+8192): `ld370` writes the format, `DISK LOAD` of the record gives `THELLO MODULE A1`, `F`, and the command runs
+with the copy loaded by `NUCXTEXT` and by `RESLIB LOAD`, says what to do without one (40) and what an
+older one is (42), and runs after a program of the user area and before one. The static `hello` is
+29 134 bytes: it cannot be there at all.
+
+**The one condition: the start-up is the first object.** An F-format MODULE has no header and so no start
+address: CMS reads the record to X'E000' and enters it at its first byte. With `hello.c` first on the
+command line the first byte is the program's own text (its string and the CSECT of `main`), the
+first instruction is none and the program ends with `DMSITP141T OPERATION EXCEPTION ... AT 00E006`, with
+the stubs as with `GENMOD ( SYSTEM` of a `LOAD ( ORIGIN TRANS` of the TEXT deck. This is
+the symptom the design noted for GCCLIB's own MODULE ("operation exception at 00E006", cause not
+examined); the address is the same, and the cause measured here is the order of the objects (GCCLIB's
+own was not run again). With `@@CRT0` first
+(`ar370 x LIBCRES.txtlib -o DIR @@CRT0`, the file first on the command line; on the guest `LOAD CRT0 HELLO ( CLEAR ORIGIN TRANS`) the
+program runs, `GENMOD ( SYSTEM`'s MODULE too, repeatedly and after the loader's own `START`. `cc370` does not do this
+on its own: nothing in the driver or in `ld370` puts the entry of the program first when
+`--load-address trans` is given (`--include @@CRT0` does not move it: the order is the order of the objects on the
+command line, a library member comes last). Whether `ld370` should is cc370's to say; a program that
+wants the Transient Area uses the order above.
+
+**CMS Subset.** `EDIT` and its subcommand `CMS` give Subset on the line console of the guest (the
+test driver has no 3270 session and needs none). `THELLO` runs from there with the copy loaded by
+`NUCXTEXT`, by `RESLIB LOAD` and says "not loaded" without one; a MODULE of the user area is
+`Invalid SUBSET command`, which is what CMS Subset is. After `RETURN` and `QUIT` the machine is as it was.
+
+**The command `LIBC370` that is not the copy** (`test/cms/foreign`). CMS finds a nucleus extension
+first and a MODULE on a disk second; an EXEC is not found by SVC 202. A MODULE gives 41 when it ends with 1 to 4095,
+40 when it ends with 0 (it cannot be told from "not there"), and is not called when the copy is loaded.
+The MODULE is loaded at X'20000': a caller linked for that address and smaller than the foreign MODULE is
+overwritten, and the program ends in a program check, not 41 (seen by QA of #918); the test links its caller for
+X'30000'.
+
+**Programs of both libraries in one machine** (`test/cms/mixed`): a program with stubs and a program linked with the library itself,
+each before, after and between the other, also after an `HX` of either: no difference.
+
+Not measured: two users with the copy in one saved segment (the guest has one CMS user and no
+saved system), and VM/SP (the guest is CE 1.2). The saved segment itself is the book's, not the test's.
 
 ## Files
 
@@ -264,5 +305,5 @@ saved segment (part 3); VM/SP (the guest is CE 1.2).
 | `res/main.asm` | `MAIN` and `@@PREMAI` of the copy |
 | `res/signal.c` | `signal()` of the stub library |
 | `maclib/cmsframe.copy` | `PGMBLK`, the resident build's word |
-| `test/cms/stubs`, `stubdat` | the fixtures; `STUBS=1 test/cms/run.sh` runs every program of the suite through the stubs against the copy (the fixtures are those of the static build) |
+| `test/cms/stubs`, `stubdat`, `mixed`, `foreign`, `trans`, `subset` | the fixtures; `STUBS=1 test/cms/run.sh` runs every program of the suite through the stubs against the copy (the fixtures are those of the static build) |
 | `test/cms/test_reslib.py` | the host test of the list |

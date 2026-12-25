@@ -1,0 +1,47 @@
+> edit subtest exec a
+New file:
+EDIT:
+> cms
+CMS Subset
+> thello
+Hello, world
+Ready;
+> targs one two
+Invalid SUBSET command
+> thello
+Hello, world
+Ready;
+> return
+EDIT:
+> quit
+Ready;
+> edit subtest exec a
+New file:
+EDIT:
+> cms
+CMS Subset
+> thello
+Hello, world
+Ready;
+> return
+EDIT:
+> quit
+Ready;
+> edit subtest exec a
+New file:
+EDIT:
+> cms
+CMS Subset
+> thello
+LIBC370 - the resident library is not loaded in this virtual machine
+LIBC370 - load LIBC370 TEXT with RESLIB LOAD LIBC370 ( NAME LIBC370,
+LIBC370 - with NUCXTEXT LIBC370 ( SYSTEM PERM, or as a saved segment
+LIBC370 - or link the program with LIBC TXTLIB, not LIBCRES TXTLIB
+Ready(00040);
+> return
+EDIT:
+> quit
+Ready;
+> thello
+Hello, world
+Ready;

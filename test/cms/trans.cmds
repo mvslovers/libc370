@@ -1,0 +1,39 @@
+# trans: a program with stubs in the Transient Area (#910).  THELLO is the F-format MODULE that
+# ld370 writes (--load-address trans --genmod system): one record, no header, no start address, at
+# most 8 KB, which CMS reads to X'E000' and enters there.  The first object of the link is the
+# start-up of the stubs for that reason (run.sh).  It runs with the copy loaded each way, say
+# what to do without one (40) and what an old one is (42), and in between a program of the user
+# area runs and the transient one runs again.  The second half is the loader's own route, LOAD
+# ( ORIGIN TRANS: START runs the program, GENMOD ( SYSTEM makes the MODULE; with the first object of the
+# TEXT deck the program's data, not the start-up, the MODULE ends with an operation exception at
+# X'E000' (the entry of an F module is its first byte); with the start-up object first it runs.
+!source hello.c
+!stubs
+!trans
+!deck HELLO TEXT trans.text
+!deck CRT0 TEXT crt0.text
+!deck LIBCRES TXTLIB libcres.txtlib
+!module args
+!copy none
+thello
+!copy nucxtext
+thello
+targs one two
+thello
+!copy reslib
+thello
+thello
+!copy old
+thello
+!copy nucxtext
+global txtlib libcres
+load hello ( clear origin trans
+start
+load hello ( clear origin trans
+genmod tg1 ( system
+!abend tg1
+load crt0 hello ( clear origin trans
+genmod tg2 ( system
+tg2
+tg2
+thello

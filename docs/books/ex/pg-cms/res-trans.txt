@@ -1,0 +1,3 @@
+$ ar370 x $PREFIX/cc370/cms/lib/libcres.txtlib -o DIR @@CRT0
+$ cc370 -mcms -O1 -o hello.f DIR/@@CRT0.text hello.c -Wl,--load-address,trans \
+    -Wl,--genmod,system -L$PREFIX/cc370/cms/lib -lcres

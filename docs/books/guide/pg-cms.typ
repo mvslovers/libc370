@@ -385,12 +385,26 @@ version of the program:
 An EXEC named #cmd("LIBC370") does not count: CMS does not find it for this
 call, and the program ends with 40.
 
+A #cmd("MODULE") named #cmd("LIBC370") on a disk of the search order counts
+only when no copy is loaded. CMS looks for a nucleus extension of that name
+first, and the copy loaded by #cmd("RESLIB LOAD") or #cmd("NUCXTEXT") is one, so
+the #cmd("MODULE") is not called then. Without a copy, CMS calls the
+#cmd("MODULE") with the argument #cmd("ANCHOR"). The program ends with 41 when the
+#cmd("MODULE") ends with a code from 1 to 4095, and with 40 when it ends with 0:
+the start-up cannot tell that from a missing command.
+
+CMS loads a #cmd("MODULE") at its load address, #cmd("X'20000'") by default. A
+program that is itself a #cmd("MODULE") linked for that address is overwritten
+when the other #cmd("MODULE") is larger. It then ends in a program check, and the
+start-up cannot say 41. Link the program for another address (@pg-cms-again) and
+the message comes.
+
 === Loading the Copy for One Machine <pg-cms-res-load>
 
 #idx("RESLIB", "LOAD of the copy")#idx("NUCXTEXT", "LOAD of the copy")
 #idx("NUCXMAP")#idx("NUCXDROP")#idx("RESLIB", "DELETE")
 The copy is the file #cmd("libc370.text") of the installation
-(@pg-cms-install), 412 560 bytes of 80-byte records. Carry it to the CMS system
+(@pg-cms-install), 412 720 bytes of 80-byte records. Carry it to the CMS system
 as #cmd("LIBC370 TEXT") on a disk that the virtual machine reads. Two commands
 load it. Both take a TEXT file, and the copy is one: the CMS of VM/370 Community
 Edition 1.2 has no #cmd("NUCXLOAD"): #cmd("HELP NUCXTEXT") there says so.
@@ -483,8 +497,35 @@ program runs.
 #idx("CMS", "resident library, limits")
 The resident library was tested on VM/370 Community Edition 1.2, with the copy
 loaded by #cmd("RESLIB LOAD") and by #cmd("NUCXTEXT"). It has not been tried
-with a segment that two users share at the same time, with a program in the
-transient area of CMS, or on VM/SP.
+with a segment that two users share at the same time or on VM/SP.
+
+=== A Program with Stubs in the Transient Area <pg-cms-res-trans>
+
+#idx("CMS", "Transient Area")#idx("Transient Area")#idx("CMS Subset")
+#idx("@@CRT0")#idx("--load-address")#idx("--genmod")
+A program with stubs also ran in the Transient Area of CMS and from CMS Subset,
+with the copy loaded by #cmd("RESLIB LOAD") and by #cmd("NUCXTEXT"). The area
+holds 8192 bytes at #cmd("X'E000'"). The small program of the tests is a
+#cmd("MODULE") of one fixed-length record of 1 456 bytes with the stubs, and fits.
+Linked with #cmd("LIBC TXTLIB"), it has 29 134 bytes and cannot be there. Without
+a copy it ends with 40, as in the user area.
+
+#cmd("cc370") builds such a #cmd("MODULE") with the linker options
+#cmd("--load-address trans") and #cmd("--genmod system"). On the CMS system,
+#cmd("LOAD") with #cmd("( ORIGIN TRANS") and #cmd("GENMOD") with
+#cmd("( SYSTEM") make the same kind of #cmd("MODULE").
+
+CMS reads the record to #cmd("X'E000'") and enters it at its first byte: the
+#cmd("MODULE") has no header and so no start address. The first object of the
+link must therefore be the start-up of the stubs, the member #cmd("@@CRT0") of
+#cmd("LIBCRES TXTLIB"). With the text of the program first, the program ends
+with #cmd("DMSITP141T OPERATION EXCEPTION"), at #cmd("X'E006'") for the small
+program of the tests. #cmd("cc370") does not put the start-up first on its own.
+Extract the member and name it first on the command line\; on the CMS system,
+name it first in #cmd("LOAD"). A line that begins with #cmd("$") is typed on the
+workstation:
+
+#screen(raw(read("../ex/pg-cms/res-trans.txt")))
 
 == Headers <pg-cms-headers>
 

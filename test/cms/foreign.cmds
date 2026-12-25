@@ -1,0 +1,37 @@
+# foreign: a command named LIBC370 that is not the resident library (#910).  The start-up of a
+# program with stubs asks CMS for "LIBC370 ANCHOR" (SVC 202) and CMS looks, in this order, for a
+# nucleus extension of that name (RESLIB, NUCXTEXT) and for a MODULE on an accessed disk; an EXEC
+# is not found by it.  Without the library and with an EXEC of that name the start-up says the
+# library is not loaded (return code 40); a MODULE of that name is called and is not the library:
+# 41 when it returns a small code (FAKELIB returns 7), and 40 again when it returns 0, which the
+# start-up cannot tell from "no such command" (SHELLO, a program that says hello and returns 0);
+# the copy in the nucleus comes first and the foreign MODULE is never called.
+# The program is linked for X'30000': CMS loads a foreign MODULE at the default address, X'20000',
+# and one that is larger than the program there would overwrite a program linked for that address.
+!source hello.c
+!stubs
+!loadaddr 30000
+!static hello
+!static fakelib
+!copy none
+thello
+!file LIBC370 EXEC
+/* REXX */
+say 'an EXEC named LIBC370 is not the library'
+exit 0
+!end
+thello
+erase libc370 exec a
+copyfile shello module a libc370 module a
+thello
+erase libc370 module a
+copyfile sfakelib module a libc370 module a
+thello
+!copy nucxtext
+thello
+!copy reslib
+thello
+!copy none
+thello
+erase libc370 module a
+thello
