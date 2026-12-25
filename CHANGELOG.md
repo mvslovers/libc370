@@ -438,19 +438,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   (`@@ver.o` excepted).
 
 ### Changed
-- **`wtof()`, `wtorf()`, `wtodumpf()`, `vwtof()` and `vwtorf()` no longer link
-  the printf engine (#902).** They formatted through `vsnprintf()`, which
-  brought `@@EXAMIN`, `@@DBLCVT`, `@@64DMOD`, `@@64TI32` and the code they need into every program
-  that writes one console message, about 18 KB of a program that does nothing
-  else. They use a formatter of their own now (`@@WTOVSN`, 4.7 KB) for `%d %i %u
-  %x %X %o %p %c %s %%`, the flags `- 0 + space #`, a width and a precision
-  (also `*`) and the modifiers `h hh l z t`, with the text `vsnprintf()` gives,
-  except that `+` and a blank put no sign before an unsigned number, as C says.
-  A conversion it does not do - `%e %f %g %a`, `%lld %llu %jd`, `%n` - is
-  written as it stands in the format, its argument is taken so the later ones
-  are read right, and nothing is stored for `%n`; before, it was converted.
-  `wtodump()` writes its hex lines without `sprintf()`, the output is the same.
-  CMS gets the same formatter for `wtof()`.
+- **CMS: `wtof()` and its relatives format with the formatter of their own
+  (#902).** The formatter that 2.30.0 gave MVS, `@@WTOVSN`, is the one the CMS
+  build uses.
 - **CMS: `malloc()` and `free()` use a heap of the entry (#853).** A block of
   up to 2040 bytes comes from a chunk of 16 KB that the entry took with one
   `DMSFREE`, and `free()` puts it on a list by size; only a chunk and a block
@@ -509,11 +499,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   checkout with `mvs/maclib/` and `mvs/amodgen/`) or beside `as370`, and stops
   with a message on a maclib370 1.x tree. The `.deb` Depends, the `.rpm`
   Requires, `metadata.json` and the Homebrew formula ask for maclib370
-  `>= 2.0.0, < 3` and for cc370 `>= 1.6.0, < 3` (`sdk/maclib370.json`,
-  `sdk/cc370.json`). The minimum cc370 stays 1.6.0: an `as370` before 2.0.0
-  finds the macros in the copy `<sysroot>/maclib370/macros` that maclib370
-  2.x keeps until its 3.0.0. `libc.a` is the same member for member; the
-  library, its headers and the macros it installs are unchanged.
+  `>= 2.0.0, < 3` and for cc370 `>= 1.6.5, < 3` (`sdk/maclib370.json`,
+  `sdk/cc370.json`). The minimum cc370 stays at that of 2.30.0, 1.6.5: an
+  `as370` before 2.0.0 finds the macros in the copy
+  `<sysroot>/maclib370/macros` that maclib370 2.x keeps until its 3.0.0.
+  `libc.a` is the same member for member; the library, its headers and the
+  macros it installs are unchanged.
 - **The books describe the update modes, `,record`, `tmpfile()` and
   `<cms/stdio.h>` (#818).** Programmer's Guide, chapter 14: the modes table of
   the section "Files", the sections "Writing Over a Record", "Records Instead of
@@ -549,6 +540,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   table can be made. `test/cms/sigfull` runs the storage out before the first
   `signal()`; the MVS `libc.a` differs in the members `@@sigdfl.o`, `raise.o`
   and `signal.o` (`@@ver.o` excepted).
+
+## [2.30.0] - 2026-12-25
+
+### Changed
+- **Needs cc370 1.6.5 or later (#900).** The minimum in `sdk/cc370.json` is
+  1.6.5 (was 1.6.0 since 2.8.0); every public header stops with
+  `#error "libc370 needs cc370 1.6.5 or later"` below it, and the `.deb`,
+  `.rpm`, `metadata.json` and release notes say so. The reason is
+  reproducibility: `release.yml` compiles the published `libc.a` with the
+  minimum, while a release run of a product that builds the library from its
+  sources compiled it with cc370 1.6.5, so the sysroots 2.28.0 to 2.29.2 carry
+  a `libc.a` that differs from the one such a run links against (57 of 778
+  members, by the code generation fixes of cc370 1.6.1 to 1.6.5; an audit of
+  the 64-bit arithmetic found no function miscompiled by 1.6.0, and 126
+  boundary checks on MVS give the same output with either archive). From
+  2.30.0 both are compiled with 1.6.5 and are the same archive, byte for byte
+  except the assembly date stamps.
+- **`wtof()`, `wtorf()`, `wtodumpf()`, `vwtof()` and `vwtorf()` no longer link
+  the printf engine (#902).** They formatted through `vsnprintf()`, which
+  brought `@@EXAMIN`, `@@DBLCVT`, `@@64DMOD`, `@@64TI32` and the code they need into every program
+  that writes one console message, about 18 KB of a program that does nothing
+  else. They use a formatter of their own now (`@@WTOVSN`, 4.7 KB) for `%d %i %u
+  %x %X %o %p %c %s %%`, the flags `- 0 + space #`, a width and a precision
+  (also `*`) and the modifiers `h hh l z t`, with the text `vsnprintf()` gives,
+  except that `+` and a blank put no sign before an unsigned number, as C says.
+  A conversion it does not do - `%e %f %g %a`, `%lld %llu %jd`, `%n` - is
+  written as it stands in the format, its argument is taken so the later ones
+  are read right, and nothing is stored for `%n`; before, it was converted.
+  `wtodump()` writes its hex lines without `sprintf()`, the output is the same.
 
 ## [2.29.2] - 2026-11-08
 

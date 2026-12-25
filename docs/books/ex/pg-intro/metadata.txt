@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "name": "libc370",
+  "version": "2.29.2",
+  "commit": "70e450f52588ce32469891c5ca3e1ca45fb1ca62",
+  "built_with": {
+    "cc370": "1.6.0",
+    "cc370_commit": "9093664"
+  },
+  "requires": {
+    "cc370": ">=1.6.0 <2",
+    "maclib370": ">=1.0.0 <2"
+  }
+}

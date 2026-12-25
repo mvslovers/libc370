@@ -13,6 +13,11 @@
    cc370 2.0.0 searches; an earlier as370 reaches them through the copy
    maclib370 2.x keeps in macros/ (#785).
 
+   From 2.30.0 the minimum is 1.6.5 (#900): release.yml compiles the
+   published libc.a with the minimum, and a consumer's release run compiles
+   the library from its sources with cc370 1.6.5, so the two archives are
+   the same only when the minimum is that compiler.
+
    Every public header includes this one, so the check holds wherever code
    is compiled, whatever installed the pieces.  It applies to the targets
    only (__MVS__ or __CMS__, which cc370 predefines): host tests compile
@@ -22,12 +27,12 @@
    requirements live (min for MVS, min_cms for CMS); `sdk/headermap.py
    check` (CI) fails when they disagree or when a header does not include
    this file. */
-#define __LIBC370_MIN_CC370 10600
+#define __LIBC370_MIN_CC370 10605
 #define __LIBC370_MIN_CC370_CMS 20000
 
 #if defined(__MVS__)
 #if !defined(__CC370__) || __CC370__ < __LIBC370_MIN_CC370
-#error "libc370 needs cc370 1.6.0 or later"
+#error "libc370 needs cc370 1.6.5 or later"
 #endif
 #endif
 
