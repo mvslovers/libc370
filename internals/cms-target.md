@@ -76,7 +76,7 @@ portable header that includes one of MVS's fails.
 
 `include/sys/_cc370.h`: under `__CMS__` the header demands `__CC370__ >=
 20000`. The number comes from `min_cms` in `sdk/cc370.json`; `sdk/cc370.json`
-`min` stays 1.6.0 for the MVS build. `mklibc.py --target cms` asks the compiler
+`min` stays 1.6.5 for the MVS build. `mklibc.py --target cms` asks the compiler
 itself (`-mcms` must define `__CMS__`, and `__CC370__` must reach `min_cms`),
 so a pre-release of 2.0.0 passes and a 1.x compiler stops with a message.
 

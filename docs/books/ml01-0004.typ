@@ -11,14 +11,15 @@
   edition: [
     #text(font: head-font, weight: "bold", size: 11pt)[First Edition (October 2026)]
 
-    This edition applies to Version 2 Release 29 of LIBC/370
-    (libc370 2.29.1), as built with CC/370 1.6.0, and to all subsequent
+    This edition applies to Version 2 Release 30 of LIBC/370
+    (libc370 2.30.0), as built with CC/370 1.6.5, and to all subsequent
     releases and modifications until otherwise indicated in new editions.
 
     Comments on this book may be addressed to the issue tracker of
     the mvslovers/libc370 repository on GitHub.
 
-    © Copyright Mike Großmann 2026. All rights reserved.
+    © Copyright Mike Großmann 2026. This book is part of LIBC/370 and is
+    distributed under the BSD 2-Clause License.
   ],
 )
 
@@ -44,8 +45,8 @@ different kinds of files, the run-time environment -- is the subject of the
 companion volume, the _LIBC/370 Programmer's Guide_.
 
 LIBC/370 is built with, and only with, the CC/370 toolchain. Every header
-checks the compiler: compiled with a CC/370 older than 1.6.0 it stops with
-#cmd("#error \"libc370 needs cc370 1.6.0 or later\"").
+checks the compiler: compiled with a CC/370 older than 1.6.5 it stops with
+#cmd("#error \"libc370 needs cc370 1.6.5 or later\"").
 
 == Who Should Use This Book
 

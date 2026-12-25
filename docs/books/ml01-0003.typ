@@ -11,8 +11,8 @@
   edition: [
     #text(font: head-font, weight: "bold", size: 11pt)[First Edition (October 2026)]
 
-    This edition applies to Version 2 Release 29 of LIBC/370
-    (libc370 2.29.1), as built with CC/370 1.6.0, and to all subsequent
+    This edition applies to Version 2 Release 30 of LIBC/370
+    (libc370 2.30.0), as built with CC/370 1.6.5, and to all subsequent
     releases and modifications until otherwise indicated in new editions.
 
     *Draft.* The output of the examples that run on MVS has still to be
@@ -21,7 +21,8 @@
     Comments on this book may be addressed to the issue tracker of
     the mvslovers/libc370 repository on GitHub.
 
-    © Copyright Mike Großmann 2026. All rights reserved.
+    © Copyright Mike Großmann 2026. This book is part of LIBC/370 and is
+    distributed under the BSD 2-Clause License.
   ],
 )
 
@@ -42,8 +43,8 @@ Each function is described in full in the companion volume, the _LIBC/370
 Library Reference_\; this book shows how the functions are used together.
 
 LIBC/370 is built with, and only with, the CC/370 (cc370) toolchain. Every header
-checks the compiler: compiled with a CC/370 older than 1.6.0 it stops with
-#cmd("#error \"libc370 needs cc370 1.6.0 or later\"").
+checks the compiler: compiled with a CC/370 older than 1.6.5 it stops with
+#cmd("#error \"libc370 needs cc370 1.6.5 or later\"").
 
 From 3.0.0 the library is built for a second system, VM/370 CMS, from the same
 source, and Chapter 14 describes that target. The rest of the book is about
