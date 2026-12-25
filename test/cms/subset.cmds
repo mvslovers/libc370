@@ -1,0 +1,25 @@
+# subset: CMS Subset, entered from EDIT (the CMS subcommand), runs the programs of the Transient Area
+# and nothing of the user area (#910).  THELLO is a program with stubs, the F-format MODULE at
+# X'E000'; TARGS is a MODULE of the user area, which Subset refuses (Invalid SUBSET command).  The copy of the library
+# is the one the machine loaded: a nucleus extension (NUCXTEXT) and a RESLIB routine are both
+# found from Subset; without one the program says so.
+!source hello.c
+!stubs
+!trans
+!module args
+!copy nucxtext
+!subset
+thello
+targs one two
+thello
+!end
+!copy reslib
+!subset
+thello
+!end
+!copy none
+!subset
+thello
+!end
+!copy nucxtext
+thello

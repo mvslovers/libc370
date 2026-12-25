@@ -44,12 +44,18 @@
 #                 "!anchor resident" is linked with it and loaded against its TXTLIB
 #                 (#908); the one TXTLIB of its guest is that build's
 #
+#   A .cmds line "!trans" (with "!stubs") links the program as the F-format MODULE of the Transient
+#   Area (X'E000', ld370 --load-address trans --genmod system) with the stub start-up in front, and
+#   makes the TEXT deck, CRT0 TEXT and LIBCRES TXTLIB for the commands that LOAD it on the guest
+#   (#910).  "!loadaddr HEX" links the program for that address (the default is X'20000'), and
+#   "!static NAME" adds NAME.c linked with the library (no stubs) as the MODULE S<NAME>.
+#
 # A .cmds may name its C source with "!source FILE.c" (the program is then NAME's module, and
 # the guest's name is the source's); without it the source is NAME.c.
 #
 # The programs are started by hand; mbt does not run this suite.
 
-PROGRAMS="stubs stubdat anchor hello fileio rc args console disk files malloc heap time system env update records spill reenter crtenv stack txtlib call callval nucon conwait callfn callmem rexxvar rexxvar130 dmsfrt signals sigfull guard guardn reopen"
+PROGRAMS="stubs stubdat mixed foreign trans subset anchor hello fileio rc args console disk files malloc heap time system env update records spill reenter crtenv stack txtlib call callval nucon conwait callfn callmem rexxvar rexxvar130 dmsfrt signals sigfull guard guardn reopen"
 
 HERE=$(cd "$(dirname "$0")" && pwd) || exit 2
 ROOT=$(cd "$HERE/../.." && pwd) || exit 2
@@ -178,9 +184,20 @@ for p in $PROGRAMS; do
     # directory of its own, run with a resident copy loaded (!copy, or STUBS=1's COPY)
     stubs=
     grep -q '^!stubs$' "$HERE/$p.cmds" && stubs=1
+    trans=
+    grep -q '^!trans$' "$HERE/$p.cmds" && trans=1
+    loadaddr=$(sed -n 's/^!loadaddr[ ]*//p' "$HERE/$p.cmds" | head -n 1)
     [ -n "$STUBS" ] && stubs=1
+    if [ -n "$trans" ] && ! grep -q '^!stubs$' "$HERE/$p.cmds"; then
+        echo "FAIL $p: !trans goes with !stubs"
+        fails=$((fails + 1))
+        continue
+    fi
     if [ -n "$stubs" ]; then
-        if grep -qE '^!(resident|deck|origin|interp)' "$HERE/$p.cmds"; then
+        # a program of the Transient Area (!trans) loads its own text as well, and has a build of its own
+        own='resident|deck|origin|interp|trans'
+        [ -n "$trans" ] && own='resident|origin|interp'
+        if grep -qE "^!($own)" "$HERE/$p.cmds" || { [ -n "$STUBS" ] && [ -n "$trans" ]; }; then
             if [ -n "$STUBS" ]; then
                 echo "SKIP $p: it loads its own text"
                 skipped=$((skipped + 1))
@@ -203,6 +220,25 @@ for p in $PROGRAMS; do
         done
     fi
 
+    if [ -n "$trans" ]; then
+        # the entry of an F-format MODULE is X'E000': the start-up object goes first in the
+        # image.  A user has it in LIBCRES TXTLIB, and ar370 x writes it as a TEXT deck; the
+        # same deck is CRT0 TEXT for the LOAD commands of the program on the guest
+        if [ ! -f "$RESDIR/libcres.txtlib" ]; then
+            echo "FAIL $p: no libcres.txtlib in $RESDIR (python3 sdk/mklibc.py build --target cms)"
+            fails=$((fails + 1))
+            continue
+        fi
+        rm -rf "$PB/crt0dir"
+        mkdir -p "$PB/crt0dir"
+        ar370 x "$RESDIR/libcres.txtlib" -o "$PB/crt0dir" @@CRT0 >/dev/null \
+            && cp "$PB/crt0dir/@@CRT0.text" "$PB/crt0.text" && cp "$RESDIR/libcres.txtlib" "$PB/libcres.txtlib" || {
+            echo "FAIL $p: no @@CRT0 out of $RESDIR/libcres.txtlib"
+            fails=$((fails + 1))
+            continue
+        }
+    fi
+
     # compile and link as a user would; the guest's name for it is T<NAME>
     inc=
     [ -n "$CMS_INCLUDE" ] && inc="-nostdinc -I$CMS_INCLUDE"
@@ -220,7 +256,8 @@ for p in $PROGRAMS; do
             fails=$((fails + 1))
             continue
         fi
-        if ! txtlibs; then
+        # a program of the Transient Area has no use for the library's TXTLIBs: it has LIBCRES TXTLIB
+        if [ -z "$trans" ] && ! txtlibs; then
             echo "FAIL $p: no TXTLIBs"
             fails=$((fails + 1))
             continue
@@ -231,10 +268,23 @@ for p in $PROGRAMS; do
         fails=$((fails + 1))
         continue
     fi
-    if [ -z "$resident" ] && [ -z "$origin" ]; then
-        rm -f "$out" "$out.vmarc"
+    if [ -n "$trans" ]; then
+        # the F-format MODULE of the Transient Area: ld370 writes the record stream, no archive
+        # (-vmarc refuses the headerless F form); drive.py makes the DISK LOAD deck of it
+        rm -f "$PB/$p.f"
         # shellcheck disable=SC2086
-        if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$out" "$HERE/$src" -Wl,-vmarc $anchorld $CMS_LDFLAGS; then
+        if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$PB/$p.f" "$PB/crt0.text" "$HERE/$src" \
+            -Wl,--load-address,trans -Wl,--genmod,system $anchorld $CMS_LDFLAGS; then
+            echo "FAIL $p: cc370 -mcms did not build the Transient Area module"
+            fails=$((fails + 1))
+            continue
+        fi
+    elif [ -z "$resident" ] && [ -z "$origin" ]; then
+        rm -f "$out" "$out.vmarc"
+        la=
+        [ -n "$loadaddr" ] && la="-Wl,--load-address,$loadaddr"
+        # shellcheck disable=SC2086
+        if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$out" "$HERE/$src" -Wl,-vmarc $la $anchorld $CMS_LDFLAGS; then
             echo "FAIL $p: cc370 -mcms did not build it"
             fails=$((fails + 1))
             continue
@@ -255,6 +305,18 @@ for p in $PROGRAMS; do
         if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$mout" "$HERE/$m.c" -Wl,-vmarc $anchorld $CMS_LDFLAGS \
             || ! mv "$mout.vmarc" "$PB/$m.vmarc"; then
             echo "FAIL $p: cc370 -mcms did not build $m"
+            bad=1
+        fi
+    done
+    # programs linked with the library itself, no stubs (!static NAME in NAME.cmds): NAME.c as
+    # the MODULE S<NAME>, which a program with stubs runs beside in the same machine (#910)
+    for m in $(sed -n 's/^!static[ ]*\([A-Za-z0-9]*\).*/\1/p' "$HERE/$p.cmds"); do
+        sout="$PB/s$m"
+        rm -f "$sout" "$sout.vmarc"
+        # shellcheck disable=SC2086
+        if ! "$CC370" -mcms $CMS_CFLAGS $inc -o "$sout" "$HERE/$m.c" -Wl,-vmarc $CMS_LDFLAGS \
+            || ! mv "$sout.vmarc" "$PB/static-$m.vmarc"; then
+            echo "FAIL $p: cc370 -mcms did not build $m with the static library"
             bad=1
         fi
     done

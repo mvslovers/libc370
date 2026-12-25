@@ -60,6 +60,43 @@ class NormalizeEmulator(unittest.TestCase):
         self.assertEqual(drive.normalize("HHCOUNT 5"), "HHCOUNT 5\n")
 
 
+class NormalizeVersion(unittest.TestCase):
+    """The start-up messages of the stubs (#909) name the program's version; the fixture does not."""
+
+    def setUp(self):
+        saved = os.environ.get("PROG_VERSION")
+        os.environ["PROG_VERSION"] = "3.1.0"
+        self.addCleanup(lambda: os.environ.pop("PROG_VERSION") if saved is None
+                        else os.environ.__setitem__("PROG_VERSION", saved))
+
+    def test_the_three_lines_that_carry_the_version(self):
+        self.assertEqual(drive.normalize("LIBC370 - version 3.1 or later; load a newer LIBC370 TEXT, or link"),
+                         "LIBC370 - version <major>.<minor> or later; load a newer LIBC370 TEXT, or link\n")
+        self.assertEqual(drive.normalize("LIBC370 - this program was linked for version 3 of the library;"),
+                         "LIBC370 - this program was linked for version <major> of the library;\n")
+        self.assertEqual(drive.normalize("LIBC370 - of 3.x, or link the program with LIBC TXTLIB"),
+                         "LIBC370 - of <major>.x, or link the program with LIBC TXTLIB\n")
+
+    def test_the_same_fixture_for_another_version(self):
+        # the fixture of 2.29 and the one of 3.1 are one text
+        old = "LIBC370 - version 2.29 or later; load a newer LIBC370 TEXT, or link"
+        new = "LIBC370 - version 3.1 or later; load a newer LIBC370 TEXT, or link"
+        os.environ["PROG_VERSION"] = "2.29.2"
+        got_old = drive.normalize(old)
+        os.environ["PROG_VERSION"] = "3.1.0"
+        self.assertEqual(got_old, drive.normalize(new))
+
+    def test_other_lines_keep_their_numbers(self):
+        # only the stubs' own messages are touched: a program that prints "version 3.1 or later" is not
+        for line in ("Hello 3.1 world", "version 3.1 or later", "argc=3"):
+            self.assertEqual(drive.normalize(line), line + "\n")
+
+    def test_another_number_in_a_message_stays(self):
+        # a copy of another version is a finding, not noise
+        line = "LIBC370 - version 2.99 or later; load a newer LIBC370 TEXT, or link"
+        self.assertEqual(drive.normalize(line), line + "\n")
+
+
 class CmdsDirectives(unittest.TestCase):
     def cmds(self, text):
         fd, path = tempfile.mkstemp(suffix=".cmds")
@@ -77,6 +114,15 @@ class CmdsDirectives(unittest.TestCase):
     def test_directives_are_no_steps(self):
         path = self.cmds("!interp brexx130\n!source rexxvar.c\nrxvarx\n")
         self.assertEqual(drive.read_cmds(path), [("cmd", "rxvarx")])
+
+    def test_trans_and_loadaddr_are_directives_static_and_subset_are_steps(self):
+        path = self.cmds("!stubs\n!trans\n!loadaddr 30000\n!static hello\n!module args\n"
+                         "!subset\n# a comment\nthello\n\ntargs one\n!end\nthello\n")
+        self.assertEqual(drive.read_cmds(path),
+                         [("static", "hello"), ("module", "args"),
+                          ("subset", ["thello", "targs one"]), ("cmd", "thello")])
+        self.assertEqual(drive.directive(path, "loadaddr"), "30000")
+        self.assertTrue(drive.has_line(path, "!trans"))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,51 @@
+> thello
+LIBC370 - the resident library is not loaded in this virtual machine
+LIBC370 - load LIBC370 TEXT with RESLIB LOAD LIBC370 ( NAME LIBC370,
+LIBC370 - with NUCXTEXT LIBC370 ( SYSTEM PERM, or as a saved segment
+LIBC370 - or link the program with LIBC TXTLIB, not LIBCRES TXTLIB
+Ready(00040);
+> thello
+LIBC370 - the resident library is not loaded in this virtual machine
+LIBC370 - load LIBC370 TEXT with RESLIB LOAD LIBC370 ( NAME LIBC370,
+LIBC370 - with NUCXTEXT LIBC370 ( SYSTEM PERM, or as a saved segment
+LIBC370 - or link the program with LIBC TXTLIB, not LIBCRES TXTLIB
+Ready(00040);
+> erase libc370 exec a
+Ready;
+> copyfile shello module a libc370 module a
+Ready;
+> thello
+Hello, world
+LIBC370 - the resident library is not loaded in this virtual machine
+LIBC370 - load LIBC370 TEXT with RESLIB LOAD LIBC370 ( NAME LIBC370,
+LIBC370 - with NUCXTEXT LIBC370 ( SYSTEM PERM, or as a saved segment
+LIBC370 - or link the program with LIBC TXTLIB, not LIBCRES TXTLIB
+Ready(00040);
+> erase libc370 module a
+Ready;
+> copyfile sfakelib module a libc370 module a
+Ready;
+> thello
+the foreign LIBC370 ran
+LIBC370 - the command LIBC370 did not answer as the resident library
+LIBC370 - does: something else is called LIBC370 in this machine
+Ready(00041);
+> thello
+Hello, world
+Ready;
+> thello
+Hello, world
+Ready;
+> thello
+the foreign LIBC370 ran
+LIBC370 - the command LIBC370 did not answer as the resident library
+LIBC370 - does: something else is called LIBC370 in this machine
+Ready(00041);
+> erase libc370 module a
+Ready;
+> thello
+LIBC370 - the resident library is not loaded in this virtual machine
+LIBC370 - load LIBC370 TEXT with RESLIB LOAD LIBC370 ( NAME LIBC370,
+LIBC370 - with NUCXTEXT LIBC370 ( SYSTEM PERM, or as a saved segment
+LIBC370 - or link the program with LIBC TXTLIB, not LIBCRES TXTLIB
+Ready(00040);

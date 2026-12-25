@@ -19,6 +19,15 @@ same, which is the proof that a program does not see the difference (the program
 text, `!resident`, `!deck`, `!origin` and `!interp`, are skipped and printed as `SKIP`). It needs the
 resident build: `python3 sdk/mklibc.py build --target cms`.
 
+The programs of #910 go with it: `mixed` (programs with stubs and programs linked with the library itself
+in one machine), `foreign` (a command named `LIBC370` that is not the library), `trans` (a program with
+stubs as the F-format MODULE of the Transient Area) and `subset` (the same, run from CMS Subset). The
+fixtures do not hold the program's version: the three lines of the start-up messages that name it hold
+`<major>` and `<minor>` (`drive.py`, `version_words()`; `PROG_VERSION` names another version than the
+`VERSION` file), so a release changes no fixture. The old copies for the `!copy` steps of a program are made into
+`build/cms-resident/copies/` by `run.sh` (`mkcopy`): **two runs of the suite at the same time share that
+directory and one of them fails with "no copy old"**; run one after the other, or give each run a clone.
+
 `run.sh` ends with return code 0 when every program that ran matched its fixture. Each program
 gets its own guest (`vm370-target up`, about ten seconds, and `down` at the end, also after a
 failure). `GUEST=NAME` uses an instance you started and set up yourself instead
@@ -51,6 +60,10 @@ lines send them to the guest.
 | `anchor` | `tanchor`, `tanchor look`, `tanchor spin` ended by `HX`, `!abend tanchor prot`, `tanchor reset` (`!anchor resident`, see below) | the resident build of the anchor (#908): A(CLIBCRT) is `NUSERFWD` of NUCON (X'464', read raw) at the start, follows `__crtset()` through two more environments of `__crtnew()` and is the first one's again after `__crtfree()`, 100 times; a program that ends puts back what the field held, one that is ended by `HX` or by a protection exception leaves its anchor and the next program finds it ("an anchor left behind") and runs, `reset` clears it; the same program on the static build fails every "field" line and ends with return code 1 |
 | `stubs` | `thello` linked with `LIBCRES` (`!stubs`), and `!copy` steps: none, `reslib`, `nucxtext`, `old` (a copy of the program's major and an older minor), `oldmajor`, `newmajor`; `targs` and `tanchor` as second and third program; an EXEC of the guest's GCCLIB interpreter calling `thello` | the stubs and the copy (#909): without a copy the message and return code 40; with the copy loaded by `RESLIB LOAD` or by `NUCXTEXT` the program runs, repeatedly and with other programs; 42 for an older minor and an older major, 43 for a newer major; a program ended by `HX` before one started through its stub; the GCCLIB interpreter and a program of this library in one machine |
 | `stubdat` | `tstubdat arg` (`!stubs`, `!copy nucxtext`) | what a program with stubs reads other than by calling (#909): the tables of `<ctype.h>` and the constants of `<float.h>`, `SIG_DFL`/`SIG_IGN`, a callback to the program, a library function as a callback, `__premain()`, `__stklen`, `long long` of the run-time |
+| `mixed` | `shello`, `thello`, `sargs`, `targs` and `!halt` of `sanchor spin` and `tanchor spin`, in turn; `!copy nucxtext`, then `!copy none` | programs with stubs (`T...`, the anchor in a word of NUCON) and programs linked with the library itself (`S...`, `!static`, the anchor in a word of their own code) in one machine (#910): each kind runs before, after and between the other, also after a program of either kind that `HX` ended (the anchor the stub program left behind is still there for the next stub program and no static program reads it); without the copy the programs with stubs say so (return code 40) and the static ones run |
+| `foreign` | `thello` linked for X'30000' (`!loadaddr`), with no copy, an EXEC, a MODULE and the copies | a command named `LIBC370` that is not the library (#910): CMS looks for a nucleus extension of that name first and for a MODULE on an accessed disk second, and an EXEC is not found by the start-up (return code 40, "not loaded"); a MODULE of that name is called, and a return code of 1 to 4095 is "something else is called LIBC370" (41), return code 0 is taken for no table at all (40 again); with the copy loaded by `NUCXTEXT` or `RESLIB LOAD` the MODULE is never called. The program is linked for X'30000': CMS loads a foreign MODULE at X'20000', where a larger one overwrites a program linked for the default address |
+| `trans` | `thello` as the F-format MODULE at X'E000' (`!trans`) with each copy and none, `targs` in between, then the loader's route: `LOAD ( ORIGIN TRANS` + `START`, `GENMOD ( SYSTEM` and the MODULE | a program with stubs in the Transient Area (#910): the one F record of at most 8 KB that `ld370 --load-address trans --genmod system` writes (`THELLO`, 1456 bytes), run with the copy loaded by `NUCXTEXT` and by `RESLIB LOAD`, with none (40) and with an older one (42); the same program from `LOAD` and `START`; the MODULE of `GENMOD ( SYSTEM`, which ends with an operation exception when the first object of the load is the program's text (the entry of an F module is X'E000', its first byte) and runs when the start-up object, `CRT0 TEXT`, is first |
+| `subset` | `thello` (F-format, X'E000') from CMS Subset (`EDIT`, `CMS`, `RETURN`, `QUIT`), `targs` too | CMS Subset (#910) on the line console of the guest: the program of the Transient Area runs there with a copy of the library loaded by `NUCXTEXT` or by `RESLIB LOAD` and says so without one; a MODULE of the user area is `Invalid SUBSET command` |
 | `fileio` | `tfileio`, `listfile` | three lines to an `F 80` file and back; the file ends up F 80, 3 records |
 | `rc` | `trc`, `trc return 3`, `trc exit 57` | `Ready;`, `Ready(00003);`, `Ready(00057);`; `atexit` handlers run, last registered first |
 | `args` | typed with no, plain and mixed-case arguments, and from an EXEC | `argc` and every `argv`; `argv(argc)` is NULL |
@@ -144,8 +157,33 @@ With `GUEST=NAME` all programs share one guest, and the resident interpreter sta
 last. After `rexxvar130` it is bREXX 1.3.0, so `rexxvar` run after it on that guest differs from its
 fixture. The default, a guest per program, is not affected.
 
+`!static NAME` links `NAME.c` with the library itself (no stubs) as the MODULE `S<NAME>` beside the program,
+`!loadaddr HEX` links the program for HEX instead of X'20000' (`ld370 --load-address`), `!trans` makes
+it the F-format MODULE of the Transient Area (below) and `!subset` ... `!end` types the commands in CMS Subset.
+
 `!source FILE.c` names a C source other than `NAME.c`. The MODULE is then named after the source
 (`TREXXVAR` for `rexxvar130`), which is the name the EXEC calls.
+
+## The Transient Area and CMS Subset
+
+`ld370 --cms-module --load-address trans --genmod system` writes the MODULE that fits there: one F record,
+no header (cc370, `internals/cms-module-format.md`, section 12), and `-vmarc` refuses it, so `run.sh` links without
+`-vmarc` and `drive.py` makes the `DISK LOAD` deck of the record with `diskdump.py encode --recfm F`. The
+record is checked on the guest (`LISTFILE`: F, at most 8192 bytes). It has **no start address**: CMS reads it to
+X'E000' and enters it at its first byte, so the first object of the link has to be the start-up of the
+stubs. `run.sh` takes that object out of `LIBCRES TXTLIB` (`ar370 x LIBCRES.txtlib -o DIR @@CRT0`) and gives it first on the command line; a program linked
+with `-lcres` alone puts its own text first and ends with an operation exception at X'E006' (the same address
+`GENMOD` of the TEXT deck gives, `trans` runs it). `LOAD ... ( CLEAR ORIGIN TRANS` and `START` run the program with its own text
+first (the loader keeps an entry of its own); the rule above is the MODULE of the F form, whether `ld370` or `GENMOD ( SYSTEM`
+wrote it.
+
+CMS Subset is entered from `EDIT` with the subcommand `CMS`; it works on the line console the driver has (no
+3270 session is needed). It runs a MODULE of the Transient Area and nothing of the user area.
+
+## What is not run here
+
+Two users at the same time with the copy in one saved segment (a second CMS user cannot be made on the
+throwaway guest, and a saved segment needs a system that defines one); VM/SP (the guest is CE 1.2).
 
 ## Decisions the fixtures hold
 

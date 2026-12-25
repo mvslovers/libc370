@@ -1,0 +1,36 @@
+# mixed: programs with stubs and programs linked with the library itself in one machine (#910).
+# The static ones (SHELLO, SARGS, SANCHOR) keep their anchor in a word of their own code, the ones
+# with stubs (THELLO, TARGS, TANCHOR) in the field of NUCON that the copy of the library reads, and the
+# copy is loaded by NUCXTEXT.  A program of one kind runs after, before and between programs of
+# the other, also after a program of either kind that HX ended; none sees the other.
+!source hello.c
+!stubs
+!static hello
+!static args
+!static anchor
+!module args
+!module anchor
+!copy nucxtext
+shello
+thello
+sargs one two
+targs one two
+shello
+# a static program that HX ended, then programs with stubs and static ones again
+!halt sanchor spin
+thello
+shello
+targs a
+# a program with stubs that HX ended, then both kinds again
+!halt tanchor spin
+shello
+thello
+tanchor look
+thello
+sargs x
+shello
+# the copy is gone: the programs with stubs say so, the static ones are not touched
+!copy none
+shello
+thello
+sargs y
