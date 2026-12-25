@@ -385,12 +385,23 @@ version of the program:
 An EXEC named #cmd("LIBC370") does not count: CMS does not find it for this
 call, and the program ends with 40.
 
+A #cmd("MODULE") named #cmd("LIBC370") on a disk of the search order does count,
+but only when there is no copy in the virtual machine: CMS looks for a nucleus
+extension of that name first, and the copy is one, however it was loaded
+(#cmd("RESLIB LOAD"), #cmd("NUCXTEXT") or a saved segment). The #cmd("MODULE") is
+then called with #cmd("ANCHOR") and gives 41 when it ends with a code from 1 to 4095
+(40 when it ends with 0). CMS loads it at the default load address, #cmd("X'20000'"),
+so a program that is itself a #cmd("MODULE") linked for that address is overwritten
+when the other #cmd("MODULE") is larger, and ends in a program check before the
+start-up can say 41. Link the program for another address (@pg-cms-again) and the
+message comes.
+
 === Loading the Copy for One Machine <pg-cms-res-load>
 
 #idx("RESLIB", "LOAD of the copy")#idx("NUCXTEXT", "LOAD of the copy")
 #idx("NUCXMAP")#idx("NUCXDROP")#idx("RESLIB", "DELETE")
 The copy is the file #cmd("libc370.text") of the installation
-(@pg-cms-install), 412 560 bytes of 80-byte records. Carry it to the CMS system
+(@pg-cms-install), 412 720 bytes of 80-byte records. Carry it to the CMS system
 as #cmd("LIBC370 TEXT") on a disk that the virtual machine reads. Two commands
 load it. Both take a TEXT file, and the copy is one: the CMS of VM/370 Community
 Edition 1.2 has no #cmd("NUCXLOAD"): #cmd("HELP NUCXTEXT") there says so.
@@ -483,8 +494,14 @@ program runs.
 #idx("CMS", "resident library, limits")
 The resident library was tested on VM/370 Community Edition 1.2, with the copy
 loaded by #cmd("RESLIB LOAD") and by #cmd("NUCXTEXT"). It has not been tried
-with a segment that two users share at the same time, with a program in the
-transient area of CMS, or on VM/SP.
+with a segment that two users share at the same time or on VM/SP.
+
+A program with stubs also ran in the transient area of CMS and from CMS Subset,
+as the #cmd("MODULE") of one fixed-length record that #cmd("ld370") writes for
+#cmd("LOAD ( ORIGIN TRANS"). CMS enters such a #cmd("MODULE") at its first
+byte, so the start-up of the stubs, the member #cmd("@@CRT0") of #cmd("LIBCRES TXTLIB"),
+must be the first object of the link\; with the text of the program first, the
+program ends with #cmd("DMSITP141T OPERATION EXCEPTION") at #cmd("X'E006'").
 
 == Headers <pg-cms-headers>
 

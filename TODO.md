@@ -2015,10 +2015,25 @@ Pointers only. The reasoning lives in the closing comments and the PRs.
     `mklibc.py build --target cms` making both builds. Hello 7 pages static,
     1 with stubs; the interpreter 70 and 53; the copy 39 pages.
     `internals/cms-reslib.md`; `test/cms/` `stubs`, `stubdat`, `STUBS=1`. Open:
-    two users in one saved segment and the Transient Area are not measured
-    (#910 defines the segment); the stubs of a program that is itself in a
-    shared segment do not work; the numbers for `printf`-heavy programs are
-    unchanged by this (#856).
+    two users in one saved segment are not measured (the throwaway guest has
+    one CMS user); the stubs of a program that is itself in a shared segment do
+    not work; the numbers for `printf`-heavy programs are unchanged by this
+    (#856).
+  - #910 (part 3 of 3 of the resident library, the tests and the book part) -
+    the Programmer's Guide, "The Resident Library" and "Installing the
+    Library for CMS" (PR #918), and `test/cms/` `mixed` (programs with stubs
+    and static ones in one machine, before, after and between, also after
+    `HX`), `foreign` (a command named `LIBC370` that is not the copy: an EXEC
+    is not found, a MODULE gives 41, or 40 when it returns 0; the copy in the
+    nucleus comes first), `trans` and `subset` (a program with stubs as the
+    F-format MODULE of the Transient Area, 1456 bytes at X'E000', with each
+    copy; from CMS Subset). The fixture of `stubs` no longer holds the
+    program's version. Measured: the Transient Area works when `@@CRT0` is the
+    first object of the link (an F MODULE has no start address; with the
+    program's text first it ends with an operation exception at X'E006', the
+    symptom measured for GCCLIB's own MODULE); Subset runs it and refuses a MODULE of
+    the user area. Open: two users in one saved segment and VM/SP; `ld370`
+    does not put the entry first for `--load-address trans` (cc370).
   - #796 (PR #823) - `<cms/console.h>`: the program stack (`console_stack()`
     LIFO/FIFO, `console_stacked()`), a terminal read past the stack
     (`console_read()`), and the CMS build as `cms/lib/libc.txtlib` for `LOAD`

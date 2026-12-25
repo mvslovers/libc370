@@ -138,6 +138,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   GCCLIB in one machine, and what was not tried. "Installing the Library for
   CMS" lists the three new files and shows the real output of
   `make install-cms`.
+- **CMS: the resident library, part 3: the tests (#910, for 3.1.0).**
+  `test/cms/` has four programs more for the stubs: `mixed` (programs with stubs
+  and programs linked with the library itself in one machine, before, after and
+  between, also after `HX`), `foreign` (a command named `LIBC370` that is not
+  the copy: an EXEC is not found, a MODULE gives 41, or 40 when it ends with 0,
+  and the copy loaded comes first), `trans` and `subset` (a program with stubs
+  as the F-format MODULE of the Transient Area, 1456 bytes at X'E000', with each
+  copy, from `LOAD ( ORIGIN TRANS` and from CMS Subset). **The Transient Area
+  works when `@@CRT0` is the first object of the link:** an F MODULE has no start
+  address, CMS enters it at its first byte, and with the program's own text
+  first it ends with an operation exception at X'E006', from `ld370` as from
+  `GENMOD ( SYSTEM`. The fixture of `stubs` no longer holds the version of the
+  program (`<major>`, `<minor>`), so a release does not change it; `sdk/reslib.py`
+  closes the files it opens. Not run: two users in one saved segment, VM/SP.
 - **CMS stdio: an update stream on an F file goes on in the next record, and
   `cmsrecfm()` (#843).** A line written over a record of an F file that does
   not fit it, by a `r+` or `w+` stream (also one put at a record with
