@@ -431,7 +431,7 @@ From release 2.30.0 on, #cmd("wtof()"), #cmd("vwtof()"), #cmd("wtorf()"),
 #cmd("vwtorf()") and #cmd("wtodumpf()") format with a formatter of their
 own, not with #cmd("vsnprintf()"). A program that writes a console message
 then does not link the printf engine and its floating-point conversion,
-which is about 14 KB. The formatter does these conversions, with the text
+which is about 18 KB. The formatter does these conversions, with the text
 and the length #cmd("vsnprintf()") gives:
 
 - #cmd("%d %i %u %x %X %o %p %c %s %%"). #cmd("%p") is always eight

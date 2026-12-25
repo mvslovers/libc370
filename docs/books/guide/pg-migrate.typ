@@ -655,7 +655,7 @@ What later 2.x releases ask of a program or a build:
       their own, not #cmd("vsnprintf()"): a program that calls them no
       longer links the floating-point conversion and the 64-bit helpers (a
       program that only calls #cmd("wtof()") with an integer and a string is
-      13.6 KB smaller). It does #cmd("%d %i %u %x %X %o %p %c %s %%") with
+      13.5 KB smaller). It does #cmd("%d %i %u %x %X %o %p %c %s %%") with
       the flags #cmd("- 0 + #") and space, a width and a precision, and the
       modifiers #cmd("h hh l z t"). A conversion it does not do
       (#cmd("%e %f %g %a"), #cmd("%lld %llu %jd"), #cmd("%n")) is written as

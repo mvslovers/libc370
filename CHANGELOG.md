@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-## [2.30.0] - 2026-12-24
+## [2.30.0] - 2026-12-25
 
 ### Changed
 - **Needs cc370 1.6.5 or later (#900).** The minimum in `sdk/cc370.json` is
@@ -22,13 +22,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   boundary checks on MVS give the same output with either archive). From
   2.30.0 both are compiled with 1.6.5 and are the same archive, byte for byte
   except the assembly date stamps.
-- **`wtof()`, `wtorf()` and `wtodumpf()` no longer link the printf engine
-  (#902).** They formatted through `vsnprintf()`, which brought `@@EXAMIN`,
-  `@@DBLCVT`, `@@64DMOD`, `@@64TI32` and the code they need into every program
-  that writes one console message, about 14 KB of a program that does nothing
-  else. They use a formatter of their own now (`@@WTOVSN`, 4.5 KB) for `%d %i %u
+- **`wtof()`, `wtorf()`, `wtodumpf()`, `vwtof()` and `vwtorf()` no longer link
+  the printf engine (#902).** They formatted through `vsnprintf()`, which
+  brought `@@EXAMIN`, `@@DBLCVT`, `@@64DMOD`, `@@64TI32` and the code they need into every program
+  that writes one console message, about 18 KB of a program that does nothing
+  else. They use a formatter of their own now (`@@WTOVSN`, 4.7 KB) for `%d %i %u
   %x %X %o %p %c %s %%`, the flags `- 0 + space #`, a width and a precision
-  (also `*`) and the modifiers `h hh l z t`, with the text `vsnprintf()` gives.
+  (also `*`) and the modifiers `h hh l z t`, with the text `vsnprintf()` gives,
+  except that `+` and a blank put no sign before an unsigned number, as C says.
   A conversion it does not do - `%e %f %g %a`, `%lld %llu %jd`, `%n` - is
   written as it stands in the format, its argument is taken so the later ones
   are read right, and nothing is stored for `%n`; before, it was converted.
