@@ -355,8 +355,7 @@ or any other reference to #cmd("stdout"), #cmd("stderr") or
 ] <std-stdio-std-tab>
 
 If #cmd("stdout") or #cmd("stderr") cannot be opened, a console message
-names it, #cmd("libc370: stdout (SYSPRINT) could not be opened, output
-discarded"), and the stream is opened on #cmd("'NULLFILE'"), so the
+names it, #cmd("libc370: stdout (SYSPRINT) could not be opened, output discarded"), and the stream is opened on #cmd("'NULLFILE'"), so the
 program runs and loses that output. Each stream is opened once: one that
 the program has closed is not opened again. Up to LIBC/370 2.14.0 the
 start-up opened all three before #cmd("main()") and ended the program
