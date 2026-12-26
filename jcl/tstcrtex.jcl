@@ -10,6 +10,10 @@
 //* Expected: GREEN CC 0000; RED ABEND S328.  A green run counts only
 //* together with the red one: it shows the storage really was dirty.
 //*
+//* Run:     MVS/CE JOB00057, 2026-12-26: GREEN CC 0000, stack area at
+//*          000F7040 with the TCB word X'FEFEFEFE'; RED (LIBC/370
+//*          2.30.0) ABEND S328 on the same area.
+//*
 //GREEN    EXEC PGM=TSTCRTEX,REGION=6M,PARM='TSTCRTEI'
 //STEPLIB  DD  DISP=SHR,DSN=IBMUSER.LIBC370.CRSSCR
 //SYSPRINT DD  SYSOUT=*
