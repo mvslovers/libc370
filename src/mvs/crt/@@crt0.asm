@@ -146,7 +146,7 @@ CRTOK    DS    0H
          DROP  R2                (IEZJSCB)
 *
 PPASETUP DS    0H
-         EXTRACT WORKAREA,FIELDS=(TIOT,TSO,PSB),MF=(E,EXTRLIST)
+         EXTRACT WORKAREA,'S',FIELDS=(TIOT,TSO,PSB),MF=(E,EXTRLIST)
          LM    R1,R3,WORKAREA    R1   R2  R3
          ST    R1,PPATIOT        SAVE POINTER TO TIOT
          TM    0(R2),X'80'       Is this TSO forground?
