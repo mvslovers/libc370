@@ -665,6 +665,12 @@ What later 2.x releases ask of a program or a build:
       [Nothing for a message with the conversions above. A message that
       prints a floating-point or a 64-bit value: format it with
       #cmd("sprintf()") into a buffer and write the buffer with #cmd("%s")
-      (the program then links the printf engine itself, as before).]
+      (the program then links the printf engine itself, as before).],
+    [2.30.1], [A program no longer ends with abend #cmd("S328") at start-up
+      when its stack storage is not zero (@pg-startup-sequence). Up to
+      2.30.0 the start-up routine #cmd("@@CRT0") left one word of a parameter
+      list unset.],
+      [Link the program again with 2.30.1: #cmd("@@CRT0") is part of every
+      load module.]
   )
 ] <pg-migrate-since-tab>
