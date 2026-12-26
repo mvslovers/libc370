@@ -159,7 +159,7 @@ comes from:
 
 Both are described in the _LIBC/370 Library Reference_, Chapter “Program
 Management and Storage”. A problem-state program may use the subpools 1 to
-127.
+127\.
 
 == Static Data <pg-storage-static>
 

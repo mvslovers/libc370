@@ -215,7 +215,7 @@ Where no C program runs on the task at all -- under a COBOL main program,
 for example -- #cmd("@@CCALL") builds the C environment on the first call
 (@pg-asm-ccall-main). Code can also call a C _program_ -- a load module with
 the usual C start-up, #cmd("@@CRT0") -- with #cmd("LINK"), #cmd("ATTACH")
-or #cmd("CALL"); the C start-up then builds the environment, and releases it
+or #cmd("CALL")\; the C start-up then builds the environment, and releases it
 when #cmd("main()") returns. @pg-startup describes the start-up, and how
 a C module called by a C program is linked.
 

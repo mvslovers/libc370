@@ -538,7 +538,7 @@ What later 2.x releases ask of a program or a build:
       key-0 window (#cmd("__super(PSWKEY0, ...)"), #cmd("__loadhi()"))
       gets the library's state in its own key; 2.15.0 to 2.24.0 ended
       S0C4 or S30A at the next such call. A failed #cmd("select()") sets
-      #cmd("ENOTSOCK"); a failed #cmd("socket()") reports only errors
+      #cmd("ENOTSOCK")\; a failed #cmd("socket()") reports only errors
       #cmd("socket()") can have, #cmd("ENOBUFS") for any other.],
       [Nothing. A workaround that opened a file before the first key-0
       window can go. Treat any #cmd("select()") failure as a socket that
@@ -577,7 +577,7 @@ What later 2.x releases ask of a program or a build:
       both read the fields as UTC, and on a system whose zone is not UTC
       that result was #var("t") plus the offset. #cmd("on_exit()") is
       declared in #cmd("<stdlib.h>") and #cmd("ikjct441()") in
-      #cmd("<mvs/tso.h>"); both were in the library before, and no
+      #cmd("<mvs/tso.h>")\; both were in the library before, and no
       signature changes. #cmd("cthread_create()") no longer fails, or frees
       a running thread, when the new thread ends at once on a machine with
       two or more CPUs.],

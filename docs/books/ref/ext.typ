@@ -211,7 +211,7 @@ The value at which #var("fn") stopped, or 0.
 
 The #var("index") passed to #var("fn") counts from 0, unlike the
 #var("index") of #cmd("arrayget()") and #cmd("arraydel()"), which counts from
-1.
+1\.
 
 == arrayfree <ext-arrayfree>
 

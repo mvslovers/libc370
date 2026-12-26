@@ -224,8 +224,7 @@ The attributes apply only when the data set is created. An existing data
 set keeps its own, whatever the mode string says -- with one exception:
 for a #cmd("DD:") name, #cmd("recfm="), #cmd("lrecl=") and #cmd("blksize=")
 in the mode take precedence over the DD statement and the data set, as
-the DCB of an assembler program does. #cmd("fopen(\"DD:OUT\",
-\"wb,record,recfm=fb,lrecl=80,blksize=800\")") writes FB 80 with blocks of
+the DCB of an assembler program does. #cmd("fopen(\"DD:OUT\", \"wb,record,recfm=fb,lrecl=80,blksize=800\")") writes FB 80 with blocks of
 800 whatever the DD statement says.
 
 To create a data set:

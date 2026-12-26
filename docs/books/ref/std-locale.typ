@@ -111,7 +111,7 @@ amounts of money are formatted in the current locale.
 === Returns
 
 A pointer to a structure of the library, filled in for the C locale:
-#cmd("decimal_point") is #cmd("\".\""); every other string member is the
+#cmd("decimal_point") is #cmd("\".\"")\; every other string member is the
 empty string #cmd("\"\""), meaning the information is not available; every
 #cmd("char") member is #cmd("CHAR_MAX") (255), meaning the same. The
 structure must not be modified.
