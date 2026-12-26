@@ -107,7 +107,7 @@ int ecb_wait(ECB *ecb);
 Waits until #var("ecb") is posted, by issuing #cmd("WAIT ECB=").
 
 === Returns
-0.
+0\.
 
 === Notes
 The ECB is not cleared. Read the post code from it with
@@ -141,7 +141,7 @@ marker. It copies the non-null entries, at most 256, into an ECB list, marks
 the last one and waits on that list.
 
 === Returns
-0.
+0\.
 
 === Notes
 - Both functions wait for _one_ ECB to be posted. They do not say which:
@@ -253,7 +253,7 @@ Posts #var("ecb") with the post code #var("postcode"), by issuing POST. A
 task waiting on the ECB becomes ready.
 
 === Returns
-0.
+0\.
 
 === Notes
 - The ECB must be in the address space of the caller. To post an ECB in
@@ -1519,7 +1519,7 @@ unsigned int __getclk(void *buf);
 === Description
 Stores the 8-byte value of the TOD clock, as STORE CLOCK gives it, into
 #var("buf"), and returns the time as whole seconds since 00:00 on 1 January
-1970.
+1970\.
 
 === Returns
 The seconds since 1970.
