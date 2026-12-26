@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.30.1] - 2026-12-26
+
 ### Fixed
 - **A program no longer ends with S328 at start-up when its stack storage is
   not zero (#933).** The start-up routine `@@CRT0` left one word of its
