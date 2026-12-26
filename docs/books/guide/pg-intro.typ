@@ -168,7 +168,7 @@ The sysroot tarball and the packages of a release are built that way
   #table(columns: (1.4in, 1fr), align: left,
     [*LIBC/370*], [*CC/370 that built the sysroot*],
     [2.8.0 to 2.29.2], [1.6.0],
-    [2.30.0], [1.6.5],
+    [2.30.0 and 2.30.1], [1.6.5],
   )
 ] <pg-intro-built-tab>
 
