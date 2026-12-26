@@ -420,7 +420,7 @@ void _Exit(int status);
 + It releases the storage of the C run-time environment, including the
   environment variables.
 + It returns to the caller of the program with #var("status") in register
-  15.
+  15\.
 
 #cmd("_Exit()") does the same without step 1.
 

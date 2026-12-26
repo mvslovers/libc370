@@ -180,7 +180,7 @@ it is placed at the end of the chain.
 
 === Returns
 
-0.
+0\.
 
 === Notes
 
@@ -459,7 +459,7 @@ function extension #var("ssobindv"). The caller then sets
 
 === Returns
 
-0.
+0\.
 
 === Notes
 
@@ -767,7 +767,7 @@ recovery of the caller, #cmd("jesclose()") frees what it had built.
 
 === Returns
 
-0.
+0\.
 
 === Notes
 
@@ -859,7 +859,7 @@ are ignored.
 
 === Returns
 
-0.
+0\.
 
 === Notes
 

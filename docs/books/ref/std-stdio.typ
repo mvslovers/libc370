@@ -828,7 +828,7 @@ on its length and replaces the #cmd("'\\n'") with a null character.
 
 #var("s"), or #cmd("NULL") if no character was read because the end of the
 data set was reached, if an error occurred, or if #var("n") is less than
-1.
+1\.
 
 === Errors
 
