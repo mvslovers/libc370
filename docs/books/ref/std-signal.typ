@@ -144,7 +144,7 @@ returns when the handler returns. The handler runs on the task that called
 
 === Returns
 
-0. #cmd("raise()") also returns 0 for a #var("sig") outside 1 to 6, for which
+0\. #cmd("raise()") also returns 0 for a #var("sig") outside 1 to 6, for which
 it does nothing; the standard asks for a nonzero value in that case.
 
 === Notes

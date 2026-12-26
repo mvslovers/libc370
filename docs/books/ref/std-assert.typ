@@ -64,8 +64,7 @@ checks from a production build.
   first inclusion, preferably on the command line.
 - The expansion is a conditional expression with #cmd("void") on one side
   only, which ISO C does not allow; compiled with #cmd("-pedantic"), every
-  use of #cmd("assert()") draws the warning #cmd("ISO C forbids conditional
-  expr with only one void side"). It is harmless, but it fails a build with
+  use of #cmd("assert()") draws the warning #cmd("ISO C forbids conditional expr with only one void side"). It is harmless, but it fails a build with
   #cmd("-pedantic-errors").
 - The function #cmd("__assert"), which the macro calls, is declared in the
   header. It belongs to the library; programs should not call it directly.

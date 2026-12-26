@@ -34,7 +34,7 @@ copy the return, component and reason codes of the RPL feedback word,
 which VSAM has set when it takes the exit, into the handle's #cmd("rc"),
 #cmd("component") and #cmd("rsn") fields and set the error flag\; EODAD
 only sets the end-of-file flag. After a failed request #cmd("rc") is 8 or
-12. Up to release 2.23.0 #cmd("rc") and #cmd("component") stayed 0
+12\. Up to release 2.23.0 #cmd("rc") and #cmd("component") stayed 0
 (@mvs-vsam-vsfile-tab).
 The request returns 8 (logical error), 12 (physical error) or 4 (end of
 data). *The flags stay set* until

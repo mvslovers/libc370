@@ -123,8 +123,7 @@ blank DD name.
 #cmd("next_dsab()") returns the DSAB after #var("dsab"):
 
 - With #var("ddname") #cmd("NULL"), an empty string or a string that begins
-  with a blank, the next DSAB on the chain, whatever its DD name. A loop from #cmd("get_dsab(NULL,
-  NULL)") through #cmd("next_dsab()") visits every DSAB of the step.
+  with a blank, the next DSAB on the chain, whatever its DD name. A loop from #cmd("get_dsab(NULL, NULL)") through #cmd("next_dsab()") visits every DSAB of the step.
 - Otherwise the next data set of the same concatenation: the next DSAB if
   its DD name is blank, and #cmd("NULL") when the next DD has a name of its
   own. A loop from #cmd("get_dsab(NULL, ddname)") visits the data sets of
