@@ -148,8 +148,9 @@ changes nothing in them:
 )
 
 #cmd("cc370 -mcms") takes its headers and its library from these directories and
-those of MVS are not looked at. #cmd("python3 sdk/mklibc.py stage DIR --target
-cms") writes the same two directories as #cmd("DIR/include") and
+those of MVS are not looked at.
+#cmd("python3 sdk/mklibc.py stage DIR --target cms") writes the same two
+directories as #cmd("DIR/include") and
 #cmd("DIR/lib") for someone who packs the library; #cmd("DIR/lib") then holds
 all five files.
 
@@ -167,8 +168,8 @@ deck leaves open against the libraries named by #cmd("GLOBAL TXTLIB"). A C progr
 compiled with #cmd("cc370 -mcms -c") is such a deck. It leaves open #cmd("@@CRT0"),
 the start-up routine, and every function of the library that it calls.
 #cmd("libc.txtlib") is the library that closes them, so that a program loaded on
-CMS carries no copy of the library in its deck. The same holds for #cmd("RESLIB
-LOAD"), which makes a routine of the resident library of a deck.
+CMS carries no copy of the library in its deck. The same holds for
+#cmd("RESLIB LOAD"), which makes a routine of the resident library of a deck.
 
 Two files are needed besides the TEXT deck:
 
@@ -204,9 +205,9 @@ guest and reads it with #cmd("READCARD")\; the _CC/370 User's Guide_, chapter
 @pg-cms-txdemo-out starts with the TEXT deck and #cmd("LIBC TXTLIB") on the disk A.
 With no library in #cmd("GLOBAL TXTLIB") #cmd("LOAD") names the three names that
 the deck leaves open and ends with return code 4: #cmd("GLOBAL TXTLIB") must name
-#cmd("LIBC") before #cmd("LOAD") or #cmd("RESLIB LOAD") runs. #cmd("GLOBAL TXTLIB LIBC
-CC370RT") names the two libraries, #cmd("LOAD") finds all three, and
-#cmd("GENMOD") writes the #cmd("MODULE") #cmd("TXDEMO"), which runs with its
+#cmd("LIBC") before #cmd("LOAD") or #cmd("RESLIB LOAD") runs.
+#cmd("GLOBAL TXTLIB LIBC CC370RT") names the two libraries, #cmd("LOAD") finds
+all three, and #cmd("GENMOD") writes the #cmd("MODULE") #cmd("TXDEMO"), which runs with its
 arguments. #cmd("RESLIB LOAD") resolves against the same libraries and makes the
 deck a routine of the resident library, called #cmd("TXDRES") here, which runs as
 a command too.
@@ -1557,9 +1558,9 @@ fputs("Done 3 Long 4\n", fp);                /* record 3: Done 3,
 ```
 
 A write by byte position does the same. In a file of #cmd("F 6"), whose text
-stream counts 7 bytes to a record (the line and its newline), #cmd("fseek(fp, 13L,
-SEEK_SET)") is the end of record 2, and a #cmd("fwrite()") of #cmd("Done 3") there
-is record 3. A line of more than two records goes on through as many as it needs,
+stream counts 7 bytes to a record (the line and its newline),
+#cmd("fseek(fp, 13L, SEEK_SET)") is the end of record 2, and a #cmd("fwrite()")
+of #cmd("Done 3") there is record 3. A line of more than two records goes on through as many as it needs,
 the newline ends the last, and what follows in that record is filled with blanks.
 
 A #cmd("V") record is not affected: it takes a line of its own length and no

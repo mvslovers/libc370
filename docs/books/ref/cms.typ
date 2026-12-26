@@ -265,7 +265,7 @@ address 0 of the virtual machine.
 ] <cms-nucon-const-tab>
 
 The nucleus is in storage of key 0, and a program for CMS runs with the PSW key
-14. Reading is a load. A function that writes opens a short window: the PSW
+14\. Reading is a load. A function that writes opens a short window: the PSW
 key becomes 0 and the system mask disables the interruptions, for the store
 only. For a flag the window holds the read of the byte and the change as well,
 so that a bit that an immediate command sets at that moment is not lost. The key
