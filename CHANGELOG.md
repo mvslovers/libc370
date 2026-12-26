@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+- **A program no longer ends with S328 at start-up when its stack storage is
+  not zero (#933).** The start-up routine `@@CRT0` left one word of its
+  `EXTRACT` parameter list unset, the TCB address. The list lies in the stack
+  area, which `GETMAIN` does not clear, so the word held whatever the storage
+  held before. In tests on MVS only a stack area below 8 KB, which needs a
+  small `__stklen`, came back with old contents; larger areas got new, zeroed
+  pages. That is a measurement, not a guarantee. `@@CRT0` is linked into every
+  load module: relink a program with 2.30.1 to get the fix.
+
 ## [2.30.0] - 2026-12-25
 
 ### Changed
