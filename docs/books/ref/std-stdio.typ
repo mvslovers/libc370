@@ -115,7 +115,7 @@ that depends on the mode:
 - For writing (#cmd("\"w\""), #cmd("\"a\"") and the three
   #cmd("+") modes), the library tries, in this order, until one of them
   succeeds: a temporary data set (#cmd("&&") names only) with
-  #cmd("DISP=(NEW,CATLG)") and #cmd("UNIT=VIO"); #cmd("DISP=SHR") when a member is named;
+  #cmd("DISP=(NEW,CATLG)") and #cmd("UNIT=VIO")\; #cmd("DISP=SHR") when a member is named;
   #cmd("DISP=OLD")\; and finally #cmd("DISP=(NEW,CATLG)"), which creates
   the data set. #cmd("\"r+\"") never creates a data set.
 
@@ -355,8 +355,7 @@ or any other reference to #cmd("stdout"), #cmd("stderr") or
 ] <std-stdio-std-tab>
 
 If #cmd("stdout") or #cmd("stderr") cannot be opened, a console message
-names it, #cmd("libc370: stdout (SYSPRINT) could not be opened, output
-discarded"), and the stream is opened on #cmd("'NULLFILE'"), so the
+names it, #cmd("libc370: stdout (SYSPRINT) could not be opened, output discarded"), and the stream is opened on #cmd("'NULLFILE'"), so the
 program runs and loses that output. Each stream is opened once: one that
 the program has closed is not opened again. Up to LIBC/370 2.14.0 the
 start-up opened all three before #cmd("main()") and ended the program
@@ -829,7 +828,7 @@ on its length and replaces the #cmd("'\\n'") with a null character.
 
 #var("s"), or #cmd("NULL") if no character was read because the end of the
 data set was reached, if an error occurred, or if #var("n") is less than
-1.
+1\.
 
 === Errors
 

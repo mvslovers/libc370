@@ -53,7 +53,7 @@ checks from a production build.
   value of #cmd("EXIT_FAILURE") on MVS. No dump is taken. In batch the
   return code is the condition code of the job step. See @std-signal for
   how a program can catch #cmd("SIGABRT").
-- The message goes to #cmd("stderr"); the _LIBC/370 Programmer's Guide_
+- The message goes to #cmd("stderr")\; the _LIBC/370 Programmer's Guide_
   describes where #cmd("stderr") is written in batch and under TSO.
 - The message does not contain the name of the function in which the
   assertion failed, which the C99 standard asks for.
@@ -64,8 +64,7 @@ checks from a production build.
   first inclusion, preferably on the command line.
 - The expansion is a conditional expression with #cmd("void") on one side
   only, which ISO C does not allow; compiled with #cmd("-pedantic"), every
-  use of #cmd("assert()") draws the warning #cmd("ISO C forbids conditional
-  expr with only one void side"). It is harmless, but it fails a build with
+  use of #cmd("assert()") draws the warning #cmd("ISO C forbids conditional expr with only one void side"). It is harmless, but it fails a build with
   #cmd("-pedantic-errors").
 - The function #cmd("__assert"), which the macro calls, is declared in the
   header. It belongs to the library; programs should not call it directly.

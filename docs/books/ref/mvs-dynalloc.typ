@@ -465,7 +465,7 @@ afterwards. Call it before each new request, also when the structure is
 used again.
 
 === Returns
-0.
+0\.
 
 === Notes
 #cmd("dyninit()") is a macro that calls #cmd("memset()")\; it evaluates

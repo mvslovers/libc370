@@ -678,7 +678,7 @@ frees the block with #cmd("free()").
 
 === Returns
 
-When the callee ran, its return code: register 15 of a #cmd("MODULE"); for an EXEC
+When the callee ran, its return code: register 15 of a #cmd("MODULE")\; for an EXEC
 the return code of the interpreter, which is 0 when the EXEC ran. This is not the
 value of the callee. -3 when the name is neither a #cmd("MODULE") nor an EXEC,
 and then #cmd("*value") is #cmd("NULL"). -1 when the call did not take place,
