@@ -192,7 +192,7 @@ python3 test/cms/drive.py txtlib cc370rt.txtlib $PREFIX/cc370/cms/lib/libcc370rt
 
 Both files, and the TEXT deck, have 80-byte records. The session below starts with
 them on the disk A. The test of the library sends each one to the reader of the
-guest and reads it with #cmd("READCARD"); the _CC/370 User's Guide_, chapter
+guest and reads it with #cmd("READCARD")\; the _CC/370 User's Guide_, chapter
 "Building Programs for CMS", shows another way to carry a file to a CMS system.
 @pg-cms-txdemo is the program, compiled with #cmd("cc370 -mcms -c") into
 #cmd("TXDEMO TEXT"). Its division of a 64-bit number needs the run-time library.
@@ -838,7 +838,7 @@ and as a subroutine.
 
 The first run is typed at the terminal: call type 11, and the text keeps the case.
 The EXEC then calls #cmd("TCALL") five times. A command in the EXEC is a call
-type 11 as well, with the text #cmd("from the exec"); the command after
+type 11 as well, with the text #cmd("from the exec")\; the command after
 #cmd("address command") is call type 1. The first function call has three
 arguments, of one byte, of nine bytes with a blank in it, and of none, so the
 value is 10. In the second one the omitted argument is not in the array: the
@@ -2299,7 +2299,7 @@ Two rules hold for a program that switches:
 #cmd("getenv()"), #cmd("setenv()"), #cmd("putenv()") and #cmd("unsetenv()") work as
 on MVS on an array in the storage of the program. The array is empty at the start:
 CMS has no #cmd("SYSENV"), and nothing is loaded from a file in 3.0.0. A program
-that sets a variable sees it, and so does #cmd("tzset()") for #cmd("TZ");
+that sets a variable sees it, and so does #cmd("tzset()") for #cmd("TZ")\;
 the variable does not leave the program. #cmd("loadenv()"), #cmd("setenvi()")
 and #cmd("getenvi()") are not in the library for CMS.
 
