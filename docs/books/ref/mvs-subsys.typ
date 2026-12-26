@@ -1121,7 +1121,7 @@ int     __cpclos(HASPCP *cp);
 #cmd("__cpopen()") opens the checkpoint data set and reads the job queue
 into storage. #var("dataset") is either #cmd("DD:")#var("ddname"), for a
 data set allocated by a DD statement, or a data set name, which is then
-allocated dynamically with #cmd("DISP=SHR"); the data set must be
+allocated dynamically with #cmd("DISP=SHR")\; the data set must be
 cataloged.
 
 After the open, the handle holds the checkpoint control table of JES2
@@ -1474,7 +1474,7 @@ external writer does. #cmd("jesxwrtr()") clears the SYSOUT extension
 #var("form"), and asks JES2 for the next data set that matches. Any of the
 three may be #cmd("NULL") or empty, but not all of them. On return the
 #cmd("SSSO") contains JES2's answer, among it the name of the selected data
-set in #cmd("SSSODSN"); the SSSO is mapped by
+set in #cmd("SSSODSN")\; the SSSO is mapped by
 #cmd("<ibm/mvs/iefssso.h>").
 
 #cmd("jesxdone()") tells JES2, with the same #var("ssso"), that the program
@@ -1635,7 +1635,7 @@ int jesircl2(VSFILE *vsfile, unsigned char jobid[8]);
 
 === Returns
 
-The return code of the #cmd("ENDREQ"); 0 when #var("vsfile") is
+The return code of the #cmd("ENDREQ")\; 0 when #var("vsfile") is
 #cmd("NULL").
 
 === Notes
@@ -1685,7 +1685,7 @@ operand that takes its default value. #cmd("ISP_LAST(a)") sets the
 high-order bit of the pointer #var("a"), to mark the last parameter.
 
 #note[#cmd("ISP_LMMDEL") is defined as #cmd("\"LMDDEL  \""). The ISPF
-service that deletes a member is #cmd("LMMDEL"); write the name as a string
+service that deletes a member is #cmd("LMMDEL")\; write the name as a string
 instead of using the macro.]
 
 == ispf\_available <mvs-subsys-ispf-available>

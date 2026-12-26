@@ -115,7 +115,7 @@ that depends on the mode:
 - For writing (#cmd("\"w\""), #cmd("\"a\"") and the three
   #cmd("+") modes), the library tries, in this order, until one of them
   succeeds: a temporary data set (#cmd("&&") names only) with
-  #cmd("DISP=(NEW,CATLG)") and #cmd("UNIT=VIO"); #cmd("DISP=SHR") when a member is named;
+  #cmd("DISP=(NEW,CATLG)") and #cmd("UNIT=VIO")\; #cmd("DISP=SHR") when a member is named;
   #cmd("DISP=OLD")\; and finally #cmd("DISP=(NEW,CATLG)"), which creates
   the data set. #cmd("\"r+\"") never creates a data set.
 

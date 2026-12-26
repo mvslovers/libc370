@@ -48,7 +48,7 @@ not begin with it.
 *Threads need nothing at link time.* A thread is attached with
 #cmd("ATTACH EP=CTHREAD"). The thread driver #cmd("CTHREAD") is a member of
 #cmd("libc.a") that #cmd("cthread_create()") links, and the C start-up makes
-the name known to MVS with #cmd("IDENTIFY"); a program without threads
+the name known to MVS with #cmd("IDENTIFY")\; a program without threads
 carries no driver and identifies nothing. The same holds for the timer
 service and the worker pool. The start-up is described in the _LIBC/370
 Programmer's Guide_.

@@ -92,7 +92,7 @@ error, and changes none of them.
       as a string when it is eight characters long.],
     [#cmd("flags")], [X'11'], [#cmd("VSFILE_FLAG_OPEN") (X'80') open;
       #cmd("VSFILE_FLAG_WRITE") (X'20') a #cmd("vswrite()") since the
-      last #cmd("vsread()");
+      last #cmd("vsread()")\;
       #cmd("VSFILE_FLAG_ERROR") (X'02') an error occurred;
       #cmd("VSFILE_FLAG_EOF") (X'01') end of data was reached.
       #cmd("VSFILE_FLAG_STARTGE") (X'40') is defined and never set.],
