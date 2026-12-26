@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-## [2.30.1] - 2026-12-26
+## [2.30.1] - 2026-12-27
 
 ### Fixed
 - **A program no longer ends with S328 at start-up when its stack storage is
