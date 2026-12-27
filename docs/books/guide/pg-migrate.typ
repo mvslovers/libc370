@@ -680,6 +680,22 @@ What later 2.x releases ask of a program or a build:
       #cmd("S213") (#cmd("IEC143I 213-04")).],
       [Link every program that runs in the address space again. A program
       that looks for #cmd("TMP") in the name has to change.],
+    [2.30.3], [#cmd("remove()"), #cmd("rename()"), #cmd("__listc()") and
+      #cmd("__listds()") check what they are given before they call IDCAMS,
+      and #cmd("idcams()") and #cmd("idcams_sysprint()") refuse a command of
+      more than 255 characters, which they cut up to 2.30.2. What is refused
+      gives -1 (#cmd("__listds()"): #cmd("NULL")) with #cmd("errno")
+      #cmd("EINVAL").],
+      [Link the program again. Nothing for valid names. A program that passed
+      IDCAMS keywords behind a name, such as
+      #cmd("remove(\"A.B PURGE\")"), calls #cmd("idcams()") itself.],
+    [2.30.3], [#cmd("__patmat()") matches without recursion and in bounded
+      time. When the string ended where the pattern had a #cmd("*") with more
+      characters behind it, it could report a match found in the storage
+      behind the string\; that is no match now. #cmd("__listds()"),
+      #cmd("__listpd()"), #cmd("__walkpd()"), #cmd("__listvl()") and
+      #cmd("jesjob()") filter with it.],
+      [Link the program again.],
     [3.0.0], [The build and the packages need maclib370 2.0.0 or later,
       below 3, where they needed 1.x. maclib370 2.x keeps each system in a
       directory of its own: the MVS system macros are in

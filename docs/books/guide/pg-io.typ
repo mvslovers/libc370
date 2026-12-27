@@ -300,7 +300,12 @@ written.
 data sets. Their names are written differently from those of
 #cmd("fopen()"): there is no #cmd("DD:") form, no prefix is added, and a
 name without apostrophes is taken as fully qualified.
-#cmd("remove(\"MYUSER.REPORTS(JAN)\")") deletes the member. They return 0
+#cmd("remove(\"MYUSER.REPORTS(JAN)\")") deletes the member. Both take data
+set names and nothing else: for any other string they return -1 with
+#cmd("errno") #cmd("EINVAL"). A name with #cmd("*") is a generic name that
+can stand for several data sets, so a program that takes names from its
+users refuses #cmd("*") itself (see #cmd("remove") in the _LIBC/370 Library
+Reference_). Both return 0
 on success; otherwise the return code of the service they used -- #cmd("STOW")
 for a member, IDCAMS for a data set -- or a negative value when the data set
 could not be allocated or opened.
