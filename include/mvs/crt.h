@@ -53,7 +53,7 @@ struct clibgrt {
 #define GRTFLAG2_ENVDONE    0x20    /* ... SYSENV load has finished         */
 #define GRTFLAG2_SOESTAE    0x10    /* ... the socket layer's ESTAE is      */
                                     /*     established (#601)               */
-    unsigned    grttmpnm;           /* 0C tmpnam() counter                  */
+    unsigned    grttmpnm;           /* 0C tmpnam() counter up to 2.30.1        */
     void        **grtexit;          /* 10 atexit() array of functions       */
     void        **grtexita;         /* 14 on_exit() array of args           */
     void        **grtfile;          /* 18 open FILE handle array            */

@@ -671,6 +671,14 @@ What later 2.x releases ask of a program or a build:
       2.30.0 the start-up routine #cmd("@@CRT0") left one word of a parameter
       list unset.],
       [Link the program again with 2.30.1: #cmd("@@CRT0") is part of every
-      load module.]
+      load module.],
+    [2.30.2], [#cmd("tmpnam()") returns #cmd("&&") and eight characters
+      made from the TOD clock, a name unique in the address space. Up to
+      2.30.1 it was #cmd("&&TMP")#var("nnnnn"), counted from 00001 by every C
+      run-time environment: two C programs in one address space could get the
+      same data set name, and #cmd("tmpfile()") could end with abend
+      #cmd("S213") (#cmd("IEC143I 213-04")).],
+      [Link every program that runs in the address space again. A program
+      that looks for #cmd("TMP") in the name has to change.]
   )
 ] <pg-migrate-since-tab>
