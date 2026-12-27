@@ -44,7 +44,7 @@
 @@stdlz	replace	#792	opens the DDs SYSIN, SYSPRINT and SYSTERM (dd:, *) as the standard streams; semantic
 remove	replace	#792	PDS member delete (@@DELMEM) and IDCAMS DELETE
 rename	replace	#792	PDS member rename (@@RENMEM) and IDCAMS ALTER
-tmpnam	replace	#792	names a temporary data set, &&TMPnnnnn; semantic
+tmpnam	replace	#792	names a temporary data set, && and eight characters; semantic
 tmpfile	replace	#804	opens the temporary data set tmpnam() names, which MVS deletes at CLOSE; a CMS file must be erased at fclose(); semantic
 fopen	replace	#792	calls __fpopn() with the handlers of MVS names: TSO streams, allocation of a data set
 @@flock	replace	#792	reads the TCB tree (PSATOLD) to see whether another task can reach the stream

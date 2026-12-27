@@ -605,7 +605,8 @@ input ended before the first conversion.
     [#cmd("FILENAME_MAX")], [260], [Size of an array for a file name.],
     [#cmd("L_tmpnam")], [260], [Size of an array for #cmd("tmpnam()").],
     [#cmd("TMP_MAX")], [25], [Number of names #cmd("tmpnam()") is
-      guaranteed to make; it makes 99999 before it repeats.],
+      guaranteed to make\; on MVS a name does not come again for more
+      than six days.],
     [#cmd("_IOFBF"), #cmd("_IOLBF"), #cmd("_IONBF")], [1, 2, 3], [Buffering
       modes for #cmd("setvbuf()"), which ignores them.],
     [#cmd("SEEK_SET"), #cmd("SEEK_CUR"), #cmd("SEEK_END")], [0, 1, 2],
@@ -1681,9 +1682,12 @@ char *tmpnam(char *s);
 
 === Description
 
-#cmd("tmpnam()") makes a name for a temporary data set,
-#cmd("&&TMP")#var("nnnnn"), where #var("nnnnn") is a number counted from
-00001 for the whole program. If #var("s") is not a null pointer, the name
+On MVS #cmd("tmpnam()") makes a name for a temporary data set: #cmd("&&")
+and eight characters, a letter from #cmd("A") to #cmd("P") and seven of
+#cmd("A") to #cmd("Z") and #cmd("0") to #cmd("5"), for example
+#cmd("&&ERSJNKSY"). The name is unique in the address space, also when
+several C programs run in it at the same time, each with a C run-time
+environment of its own. If #var("s") is not a null pointer, the name
 is stored there; #var("s") must have room for 11 characters. Otherwise it
 is stored in an area of the calling task, which the next call
 overwrites.
@@ -1695,7 +1699,15 @@ not set up.
 
 === Notes
 
-After 99999 names the numbers start again at 1.
+On MVS the name is made from the TOD clock, under an ENQ with the scope of the
+step (major name #cmd("CLIBLOCK"), minor name #cmd("TMPNAM")). It does not
+come again for more than six days.
+
+#idx("S213 abend", "tmpnam")
+Up to LIBC/370 2.30.1 the name was #cmd("&&TMP")#var("nnnnn"), with a number
+that every C run-time environment counted from 00001. Two C programs in one
+address space that allocated in the same second got the same data set name,
+and one of them could end with abend #cmd("S213") (#cmd("IEC143I 213-04")).
 
 === On CMS
 
