@@ -10,16 +10,26 @@
 
 static int link_idcams(const char *cmds, IDCAMS_SYSPRINT fn, void *arg);
 
+/* a command cut at the end of the buffer can still be a valid one, for
+   something else: it is refused, as a record past column 72 is (#590) */
+__asm__("\n&FUNC    SETC 'too_long'");
+static int too_long(void)
+{
+    errno = EINVAL;
+    return -1;
+}
+
 __asm__("\n&FUNC    SETC 'idcams'");
 int idcams(const char *fmt, ...)
 {
     va_list     args;
     char        cmds[256];
+    int         len;
 
     va_start(args, fmt);
-    vsnprintf(cmds, sizeof(cmds), fmt, args);
+    len = vsnprintf(cmds, sizeof(cmds), fmt, args);
     va_end(args);
-    cmds[sizeof(cmds)-1] = 0;
+    if (len < 0 || len >= (int)sizeof(cmds)) return too_long();
 
     return link_idcams(cmds, 0, 0);
 }
@@ -30,11 +40,12 @@ int idcams_sysprint(IDCAMS_SYSPRINT fn, void *arg, const char *fmt, ...)
 {
     va_list     args;
     char        cmds[256];
+    int         len;
 
     va_start(args, fmt);
-    vsnprintf(cmds, sizeof(cmds), fmt, args);
+    len = vsnprintf(cmds, sizeof(cmds), fmt, args);
     va_end(args);
-    cmds[sizeof(cmds)-1] = 0;
+    if (len < 0 || len >= (int)sizeof(cmds)) return too_long();
 
     return link_idcams(cmds, fn, arg);
 }

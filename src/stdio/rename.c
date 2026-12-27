@@ -4,13 +4,14 @@
 #include <string.h>
 #include <ctype.h>
 #include <stddef.h>
+#include <errno.h>
 #include <mvs/idcams.h>
 #include "mvs/lock.h"
+#include "src/internal/idcnam.h"
 #include "stdio.h"
 
 /* Split a name of exactly the form dsn(member) into its upper-cased parts.
-   Returns 1 and fills dsn[45]/mem[9] on a match; 0 for anything else,
-   including the // filename forms fopen() accepts.
+   Returns 1 and fills dsn[45]/mem[9] on a match; 0 for anything else.
 
    The parenthesised part must be a PDS MEMBER name: first character
    alphabetic or national, the rest alphanumeric or national.  That is not
@@ -26,7 +27,6 @@ split_member(const char *name, char *dsn, char *mem)
     const char  *rp;
     int         i;
 
-    if (!name || name[0] == '/') return 0;
     lp = strchr(name, '(');
     if (!lp || lp == name || lp - name > 44) return 0;
     rp = strchr(lp + 1, ')');
@@ -54,6 +54,13 @@ rename(const char *old, const char *newnam)
     char mem_old[9];
     char dsn_new[45];
     char mem_new[9];
+
+    /* one data set name each and nothing else; it also bounds what goes
+       into buf */
+    if (__idcnam(old) != 0 || __idcnam(newnam) != 0) {
+        errno = EINVAL;
+        return -1;
+    }
 
     /* Renaming a member must not go through IDCAMS ALTER: its dynamic
        allocation demands the data set exclusively, and when this address
@@ -85,7 +92,7 @@ rename(const char *old, const char *newnam)
     unlock(__idcams,0);
 #else
     lock(idcams,0);
-    ret = idcams(buf);
+    ret = idcams("%s", buf);
     unlock(idcams,0);
 #endif
     return (ret);

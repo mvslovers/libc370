@@ -4,17 +4,19 @@
 #include <stdio.h>
 #include <ctype.h>
 #include <stddef.h>
+#include <errno.h>
 #include <mvs/idcams.h>
 #include "mvs/dslist.h"
 #include "mvs/lock.h"
+#include "mvs/xmem.h"         /* __ascb() */
+#include "src/internal/idcnam.h"
 
 int
 __listc(const char *level, const char *option,
         int (*prt)(void *udata, const char *fmt, ...),
         void *udata)
 {
-    unsigned    *psa    	= (unsigned *)0;
-    void        *ascb   	= (void *)psa[0x224/4];
+    void        *ascb;
     int     	ret         = -1;
     int     	rc          = 0;    /* the IDCAMS return code (#410) */
     FILE    	*fp         = 0;
@@ -22,6 +24,15 @@ __listc(const char *level, const char *option,
     char    	ddname[12]  = {0};
     char    	dataset[45] = {0};
     char    	buf[256]    = {0};
+
+    if (!option) option = "";
+
+    /* what cannot be a level or a list of keywords does not go into the
+       command: no temp dataset, no IDCAMS, no call of prt */
+    if (__idclvl(level) != 0 || __idcopt(option) != 0) {
+        errno = EINVAL;
+        return -1;
+    }
 
     /* allocate a temp dataset */
     tmpnam(dataset);
@@ -43,7 +54,7 @@ __listc(const char *level, const char *option,
     fp = 0;
 
     /* envoke IDCAMS LISTC LEVEL with output sent to the temp dataset */
-    if (!option) option = "";
+    ascb = __ascb(0);
 
     lock(ascb,LOCK_EXC);
     rc = idcams(" LISTC LEVEL('%s') OUTFILE(%s) %s", level, ddname, option);

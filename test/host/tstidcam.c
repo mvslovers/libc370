@@ -19,7 +19,9 @@
  *      exit exactly those values;
  *   3. without one (plain idcams()), OP_PUT does nothing and returns 0;
  *   4. idcams() and idcams_sysprint() return what __linkds() reports: the
- *      condition code, or a negative value when the LINK failed.
+ *      condition code, or a negative value when the LINK failed;
+ *   5. both refuse a command that does not fit their buffer: -1 with
+ *      EINVAL, and IDCAMS is not called.
  *
  * What the host cannot show: link_idcams() passes the exit's data to IDCAMS
  * through 31-bit words in its parameter list, which a 64-bit host truncates,
@@ -36,6 +38,7 @@
 #define STRING_H
 size_t strlen(const char *s);
 void *memcpy(void *d, const void *s, size_t n);
+void *memset(void *d, int c, size_t n);
 
 #include "../../src/mvs/idcams/idcams.c"
 #include "../../src/mvs/idcams/@@idcrec.c"
@@ -45,9 +48,9 @@ int *__errno(void) { static int e; return &e; }
 /* the assembler glue and the LINK, which only exist on MVS */
 int __idcex(UDATA *udata, IOFLAGS *ioflags, IOINFO *ioinfo)
 { return __idcexc(udata, ioflags, ioinfo); }
-static int link_rc, link_prc;
+static int link_rc, link_prc, links;
 int __linkds(const char *pgm, void *dcb, void *r1, int *prc)
-{ (void) pgm; (void) dcb; (void) r1; *prc = link_prc; return link_rc; }
+{ (void) pgm; (void) dcb; (void) r1; links++; *prc = link_prc; return link_rc; }
 
 static int fails, checks;
 #define CHECK(cond, msg)                                                    \
@@ -89,6 +92,8 @@ int main(void)
     UDATA   u       = { 0, " DELETE 'IBMUSER.NOSUCHDS'", capture, &token };
     UDATA   plain   = { 0, " LISTCAT", 0, 0 };
     IOINFO  info;
+    char    words[300];
+    int     i;
 
     /* the input cursor link_idcams() sets up (#590) */
     u.in.next = u.cmds;
@@ -140,6 +145,21 @@ int main(void)
     link_rc = 806;
     CHECK_EQ(idcams_sysprint(capture, &token, " LISTCAT"), -806,
              "a failed LINK is negative");
+
+    /* 5. a command of 255 characters fits, one more does not */
+    link_rc = 0; link_prc = 0;
+    memset(words, 'A', sizeof words);
+    for (i = 0; i < (int) sizeof words; i += 50) words[i] = ' ';
+    for (i = 255; i <= 256; i++) {
+        words[i] = 0;
+        links = 0; *__errno() = 0;
+        CHECK_EQ(idcams("%s", words), i == 255 ? 0 : -1, "idcams() rc at the limit");
+        CHECK_EQ(idcams_sysprint(capture, &token, "%s", words), i == 255 ? 0 : -1,
+                 "idcams_sysprint() rc at the limit");
+        CHECK_EQ(links, i == 255 ? 2 : 0, "LINKs at the limit");
+        CHECK_EQ(*__errno(), i == 255 ? 0 : EINVAL, "errno at the limit");
+        words[i] = 'A';
+    }
 
     printf("tstidcam: %d of %d checks passed\n", checks - fails, checks);
     return fails ? 1 : 0;
