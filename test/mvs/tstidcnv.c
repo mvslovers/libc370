@@ -11,8 +11,9 @@
  *           judged: the lines of the two steps must be the same.
  *   DSN     create, rename and remove data sets and members in the forms
  *           dsn, 'dsn', dsn(member), 'dsn(member)' and lower case
- *   NO      (not with PARM 'BASE') a character outside the set and a name
- *           of 45 characters: -1, EINVAL, no call of prt
+ *   NO      (not with PARM 'BASE') a character outside the set, a name of
+ *           45 characters and an option that makes the LISTCAT command
+ *           longer than 255: -1, EINVAL, no call of prt
  *
  * TSTIDCNV is linked against this tree's libc.a, TSTIDCNB against the one
  * before the change; it runs with PARM 'BASE', which leaves NO out.
@@ -146,6 +147,7 @@ static void refused(void)
 {
     static const char   n45[] =
         "AAAAAAAA.BBBBBBBB.CCCCCCCC.DDDDDDDD.EEEEEEEEF";
+    char    opt[301];
     SUM s = {0, 0};
 
     errno = 0;
@@ -160,6 +162,21 @@ static void refused(void)
     errno = 0;
     want(__listds("SYS1!", "NONVSAM VOLUME", NULL) == NULL && errno == EINVAL,
          "__listds() is NULL with EINVAL then");
+
+    /* level and option are valid, the command is too long: idcams() refuses
+       it after the temporary data set is there, and errno has to survive
+       the open and close of that one */
+    memset(opt, ' ', sizeof(opt) - 1);
+    opt[sizeof(opt) - 1] = 0;
+    memcpy(opt, "NONVSAM", 7);
+    memcpy(opt + sizeof(opt) - 7, "VOLUME", 6);
+    errno = 0;
+    want(__listc("SYS1", opt, sumup, &s) == -1 && errno == EINVAL &&
+         s.lines == 0, "__listc() refuses a command that is too long");
+    errno = 0;
+    want(__listds("SYS1", opt, NULL) == NULL && errno == EINVAL,
+         "__listds() is NULL with EINVAL then, too");
+
     errno = 0;
     want(remove(PFX ".X!") == -1 && errno == EINVAL, "remove() refuses '!'");
     errno = 0;
