@@ -708,6 +708,19 @@ What later 2.x releases ask of a program or a build:
       are unchanged.], [Install maclib370 2.0.0 or later with LIBC/370. A
       build that names #cmd("<sysroot>/maclib370/macros") with #cmd("-I") or
       #cmd("AS370_MACLIB") names #cmd("<sysroot>/maclib370/mvs/macros")\; the
-      assembler's default search needs nothing.]
+      assembler's default search needs nothing.],
+    [3.0.0], [#cmd("remove()") and #cmd("rename()") refuse a generic data set
+      name: with #cmd("*") in the name, for #cmd("rename()") in the old or
+      the new one, they return -1 with #cmd("errno") #cmd("EINVAL"), and
+      IDCAMS is not called. Up to 2.x #cmd("remove()") deletes every data set
+      the name stands for, and #cmd("rename()") with #cmd("*") in both names
+      renames them. CMS does not change.],
+      [Link the program again. Nothing for a program that names one data set.
+      A program that means several calls #cmd("idcams()") of
+      #cmd("<mvs/idcams.h>"), for example
+      #cmd("idcams(\" DELETE %s\", \"HLQ.G1.*\")") or
+      #cmd("idcams(\" ALTER %s NEWNAME(%s)\", \"HLQ.*.OLD\", \"HLQ.*.NEW\")").
+      #cmd("idcams()") does not fold to upper case, does not check the name
+      and takes at most 255 characters.]
   )
 ] <pg-migrate-since-tab>

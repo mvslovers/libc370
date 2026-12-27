@@ -1510,7 +1510,7 @@ int remove(const char *filename);
 
 === Description
 
-#cmd("remove()") deletes the data set or member that #var("filename")
+#cmd("remove()") deletes the one data set or member that #var("filename")
 names. A name of the form #var("dsname")#cmd("(")#var("member")#cmd(")"),
 without quotes, deletes the member from its directory, with the data set
 allocated #cmd("DISP=SHR"). Any other name is deleted by the IDCAMS command
@@ -1528,7 +1528,7 @@ case letters are accepted.
 
 #deflist(width: 0.8in,
   [#var("dsname")], [1 to 44 characters: letters, digits and
-    #cmd("$ # @ - . * {"). #cmd("{") is X'C0'.],
+    #cmd("$ # @ - . {"). #cmd("{") is X'C0'.],
   [#var("member")], [1 to 8 characters: letters, digits and
     #cmd("$ # @ + - {"). A relative generation, such as #cmd("0") or
     #cmd("-1"), has this form too.],
@@ -1541,6 +1541,11 @@ name, is refused, and IDCAMS is not called. The library checks only these
 characters and lengths\; the rules for the qualifiers of a name are those
 of IDCAMS. Up to LIBC/370 2.30.2 the name went into the command unchecked.
 
+The name stands for one data set. A name with #cmd("*"), which IDCAMS reads
+as a generic name for all the data sets that match it, is refused with
+#cmd("EINVAL"). LIBC/370 2.x passes such a name to IDCAMS, which deletes
+every one of them.
+
 === Returns
 
 0 on success. For a member, the return code of #cmd("STOW") -- 8 when the
@@ -1548,18 +1553,19 @@ member does not exist -- or a negative value when the data set could not
 be allocated or opened. For anything else, the highest condition code of
 IDCAMS -- 8 when the entry does not exist -- or a negative value when
 IDCAMS could not be called. -1 with #cmd("errno") #cmd("EINVAL") when
-#var("filename") is #cmd("NULL") or not one of the forms above\; nothing is
-deleted then.
+#var("filename") is #cmd("NULL"), holds a #cmd("*") or is not one of the
+forms above\; IDCAMS is not called, and nothing is deleted.
 
 === Notes
 
 - The name is a data set name as IDCAMS reads it, not a file name of
   #cmd("fopen()"): there is no #cmd("DD:") form, and no TSO prefix is
   added. A name without quotes is taken as fully qualified.
-- A name with #cmd("*") is a generic name, and IDCAMS deletes every data
-  set it stands for: #cmd("remove(\"MYUSER.WORK.*\")") deletes all data
-  sets #cmd("MYUSER.WORK.")#var("x"). A program that takes names from
-  others has to refuse #cmd("*") itself.
+- A program that means several data sets calls #cmd("idcams()"):
+  #cmd("idcams(\" DELETE %s\", \"MYUSER.WORK.*\")") deletes all data sets
+  #cmd("MYUSER.WORK.")#var("x"), where #var("x") is one qualifier.
+  #cmd("idcams()") does not fold to upper case, does not check the name and
+  takes at most 255 characters (@mvs-dynalloc-idcams).
 - A relative generation, such as #cmd("GDG.BASE(0)"), is passed to IDCAMS.
   In tests on MVS/CE IDCAMS did not delete a generation named this way:
   #cmd("remove()") returned 12, and the generation stayed. Its absolute
@@ -1581,7 +1587,7 @@ See chapter 14, "Programs for CMS", of the _LIBC/370 Programmer's Guide_, sectio
 
 === Related
 
-@std-stdio-rename, @mvs-datasets-scratch, @mvs-dynalloc.
+@std-stdio-rename, @mvs-dynalloc-idcams, @mvs-datasets-scratch, @mvs-dynalloc.
 
 == rename <std-stdio-rename>
 
@@ -1597,7 +1603,7 @@ int rename(const char *old, const char *newnam);
 
 === Description
 
-#cmd("rename()") gives the data set or member #var("old") the name
+#cmd("rename()") gives the one data set or member #var("old") the name
 #var("newnam"). When both are of the form
 #var("dsname")#cmd("(")#var("member")#cmd(")") with the same
 #var("dsname"), the member is renamed in its directory, with the data set
@@ -1613,18 +1619,25 @@ both changed to uppercase.
 negative value when the data set could not be allocated or opened. For
 anything else, the highest condition code of IDCAMS, or a negative value
 when IDCAMS could not be called. -1 with #cmd("errno") #cmd("EINVAL") when
-#var("old") or #var("newnam") is #cmd("NULL") or not a name that
-#cmd("remove()") accepts\; nothing is renamed then.
+#var("old") or #var("newnam") is #cmd("NULL"), holds a #cmd("*") or is not
+a name that #cmd("remove()") accepts\; IDCAMS is not called, and nothing is
+renamed.
 
 === Notes
 
-The names are read and checked as for #cmd("remove()"). Generic names are
-accepted here too:
-#cmd("rename(\"MYUSER.OLD.*\", \"MYUSER.NEW.*\")") renames every data set
-#cmd("MYUSER.OLD.")#var("x") to #cmd("MYUSER.NEW.")#var("x"). A program that
-takes names from others has to refuse #cmd("*") itself. A data set that is
-not cataloged is renamed with #cmd("__renamev()"), a member of it with
-#cmd("__renmemv()").
+- The names are read and checked as for #cmd("remove()"): each stands for
+  one data set, and a #cmd("*") in the old or the new name is refused.
+  LIBC/370 2.x accepts generic names here and renames every data set that
+  matches.
+- A program that means several data sets calls #cmd("idcams()"):
+  #cmd("idcams(\" ALTER %s NEWNAME(%s)\", \"MYUSER.*.OLD\", \"MYUSER.*.NEW\")")
+  renames #cmd("MYUSER.")#var("x")#cmd(".OLD") to
+  #cmd("MYUSER.")#var("x")#cmd(".NEW") for every #var("x")
+  (@mvs-dynalloc-idcams). When one of the new names exists already, IDCAMS
+  leaves that data set as it is, renames the others and ends with condition
+  code 8.
+- A data set that is not cataloged is renamed with #cmd("__renamev()"), a
+  member of it with #cmd("__renmemv()").
 
 === On CMS
 
@@ -1637,7 +1650,7 @@ record length in it. See chapter 14, "Programs for CMS", of the _LIBC/370 Progra
 
 === Related
 
-@std-stdio-remove, @mvs-datasets-scratch.
+@std-stdio-remove, @mvs-dynalloc-idcams, @mvs-datasets-scratch.
 
 == setbuf, setvbuf <std-stdio-setbuf>
 
