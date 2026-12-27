@@ -24,6 +24,21 @@ part(const char *s, const char *set, size_t max)
     return n <= max ? n : 0;
 }
 
+/* the text from s up to end, when there is nothing but blanks behind it:
+   copied to out.  A blank anywhere else is not in a set of part(), so
+   whatever stands behind one is refused here. */
+static int
+ends(char *out, const char *s, const char *end)
+{
+    size_t  n = end - s;
+
+    if (end[strspn(end, " ")]) return -1;
+
+    memcpy(out, s, n);
+    out[n] = 0;
+    return 0;
+}
+
 /* a data set name as DELETE and ALTER take it:
 
        dsname  dsname(member)  dsname(+1)  'dsname'  'dsname(member)'
@@ -31,7 +46,7 @@ part(const char *s, const char *set, size_t max)
    each of them with /password behind it.  '*' is the generic qualifier of
    DELETE, '{' the 12-0 punch (X'C0') that IDCAMS allows in a name. */
 int
-__idcnam(const char *name)
+__idcnam(const char *name, char out[IDCNAM_SIZE])
 {
     static const char   dsn[] = LETTERS DIGITS NATIONAL "-.*{";
     static const char   mem[] = LETTERS DIGITS NATIONAL "+-{";
@@ -66,13 +81,14 @@ __idcnam(const char *name)
         s += n + 1;
     }
 
-    return *s ? -1 : 0;
+    return ends(out, name, s);
 }
 
 /* the level of LISTCAT LEVEL('...'), with the characters of a pattern.
-   An empty one is left to IDCAMS, which refuses it. */
+   An empty one is left to IDCAMS, which refuses it; one of blanks only is
+   refused here. */
 int
-__idclvl(const char *level)
+__idclvl(const char *level, char out[IDCLVL_SIZE])
 {
     static const char   set[] = LETTERS DIGITS NATIONAL "-.*?%";
     size_t              n;
@@ -80,7 +96,8 @@ __idclvl(const char *level)
     if (!level) return -1;
 
     n = strspn(level, set);
-    return (level[n] || n > 44) ? -1 : 0;
+    if (n > 44 || (!n && *level)) return -1;
+    return ends(out, level, level + n);
 }
 
 /* further keywords of a command, with their values: "NONVSAM VOLUME",

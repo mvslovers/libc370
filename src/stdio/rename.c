@@ -54,10 +54,13 @@ rename(const char *old, const char *newnam)
     char mem_old[9];
     char dsn_new[45];
     char mem_new[9];
+    char from[IDCNAM_SIZE];
+    char to[IDCNAM_SIZE];
 
-    /* one data set name each and nothing else; it also bounds what goes
-       into buf */
-    if (__idcnam(old) != 0 || __idcnam(newnam) != 0) {
+    /* one data set name each and nothing else; from and to are the names
+       without the blanks behind them (#967), and their size bounds what
+       goes into buf */
+    if (__idcnam(old, from) != 0 || __idcnam(newnam, to) != 0) {
         errno = EINVAL;
         return -1;
     }
@@ -73,13 +76,13 @@ rename(const char *old, const char *newnam)
        and __renmem() preserves the member's TTR and user data.  Only a
        rename WITHIN one PDS is a directory update; everything else -
        whole data sets, cross-data-set forms - keeps IDCAMS ALTER. */
-    if (split_member(old, dsn_old, mem_old) &&
-        split_member(newnam, dsn_new, mem_new) &&
+    if (split_member(from, dsn_old, mem_old) &&
+        split_member(to, dsn_new, mem_new) &&
         strcmp(dsn_old, dsn_new) == 0) {
         return __renmem(dsn_old, mem_old, mem_new);
     }
 
-    sprintf(buf, " ALTER %s NEWNAME(%s)", old, newnam);
+    sprintf(buf, " ALTER %s NEWNAME(%s)", from, to);
     p = buf;
     while (*p != '\0') {
        *p = toupper((unsigned char)*p);
