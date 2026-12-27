@@ -540,6 +540,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   table can be made. `test/cms/sigfull` runs the storage out before the first
   `signal()`; the MVS `libc.a` differs in the members `@@sigdfl.o`, `raise.o`
   and `signal.o` (`@@ver.o` excepted).
+- **`tmpnam()` returns names that are unique in the address space, and
+  `tmpfile()` no longer ends with S213 when several C programs run in one
+  address space (#942).** The name was `&&TMPnnnnn` with a counter that every
+  C run-time environment started at 1. MVS completes it with the date, the
+  time to the second and the job name, so two C programs on different tasks,
+  for example two requests in a multitasking server, got the same data set
+  name when they allocated in the same second. When one of them closed its
+  file, the next open of the other failed with `IEC143I 213-04`, abend S213.
+  The name is now `&&` and eight characters made from the TOD clock, a letter
+  `A`-`P` followed by seven of `A`-`Z` and `0`-`5`, for example `&&ERSJNKSY`.
+  It has the length it had before, and it does not come again for more than
+  six days. A program that looks for `TMP` in these names has to change.
+  Relink every program of the address space with 2.30.2: programs linked with
+  an earlier release can still collide with each other, but not with one that
+  is relinked.
+  The MVS `libc.a` differs in the member `tmpnam.o` (`@@ver.o` excepted). CMS
+  keeps a `tmpnam()` of its own, with names of the form `TMPnnnn TMP`; the
+  CMS archive does not change.
 
 ## [2.30.1] - 2026-12-27
 

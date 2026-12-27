@@ -672,6 +672,14 @@ What later 2.x releases ask of a program or a build:
       list unset.],
       [Link the program again with 2.30.1: #cmd("@@CRT0") is part of every
       load module.],
+    [2.30.2], [#cmd("tmpnam()") returns #cmd("&&") and eight characters
+      made from the TOD clock, a name unique in the address space. Up to
+      2.30.1 it was #cmd("&&TMP")#var("nnnnn"), counted from 00001 by every C
+      run-time environment: two C programs in one address space could get the
+      same data set name, and #cmd("tmpfile()") could end with abend
+      #cmd("S213") (#cmd("IEC143I 213-04")).],
+      [Link every program that runs in the address space again. A program
+      that looks for #cmd("TMP") in the name has to change.],
     [3.0.0], [The build and the packages need maclib370 2.0.0 or later,
       below 3, where they needed 1.x. maclib370 2.x keeps each system in a
       directory of its own: the MVS system macros are in

@@ -98,7 +98,7 @@ themselves, or are MVS's by definition. Three ways of reaching MVS:
    services in them. #793 found one more, in C: `tzset()` reads `CVTTZ` through
    the PSA (`*(int**)16`). It has no row; the block is `#ifndef __CMS__`.
 3. **MVS by definition,** with no external to show for it: `tmpnam()` names a
-   temporary data set (`&&TMPnnnnn`), `__stdlz()` opens the DDs `SYSIN`,
+   temporary data set (`&&` and eight characters), `__stdlz()` opens the DDs `SYSIN`,
    `SYSPRINT` and `SYSTERM` as the standard streams (and `__gtin`/`__gtout`/
    `__gterr`, which only call it, go with it as the inventory of #790 lists
    them), `__fpswt()` turns a DCB round. (`setenv()`, `unsetenv()` and
