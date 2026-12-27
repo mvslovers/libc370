@@ -122,6 +122,16 @@ output is lost. A missing DD is not a reason: a missing #cmd("SYSPRINT")
 or #cmd("SYSTERM") is replaced by a SYSOUT data set, or by the terminal in
 a TSO session, a missing #cmd("SYSIN") by an empty input.
 
+#idx("S328 abend")#idx("stack", "small, abend S328")
+*LIBC/370 2.30.0 and earlier.* A program linked with one of these releases
+can also end with abend #cmd("S328") before #cmd("main()"). The start-up
+leaves one word of a parameter list in the stack area unset, and
+#cmd("GETMAIN") does not promise to clear that area. In tests on MVS only a
+stack area below 8 KB, which needs a small #cmd("__stklen")
+(@pg-startup-stack), came back with old contents\; larger areas got new,
+zeroed pages. That is a measurement, not a guarantee. LIBC/370 2.30.1 sets
+the word. Link the program again to get the fix.
+
 == The Start-Up Routine <pg-startup-variants>
 
 #idx("@@CRT0", "in libc.a")#idx("start-up module")
