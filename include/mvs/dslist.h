@@ -299,8 +299,8 @@ struct loads04 {                /* START OF APF SECTION                 */
 **             allowed by the IDCAMS LISTC command.
 **
 **             level is at most 44 characters of A-Z a-z 0-9 $ # @ - .
-**             and * ? %; option has letters, digits, blanks and
-**             $ # @ - . + { ( ) ' / , only.
+**             and * ? %, blanks at the end are cut off first; option has
+**             letters, digits, blanks and $ # @ - . + { ( ) ' / , only.
 **
 ** returns the IDCAMS return code; -1 with errno EINVAL, without calling
 ** IDCAMS or prt, when level or option has anything else.

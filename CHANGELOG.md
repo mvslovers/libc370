@@ -8,8 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 - **`remove()`, `rename()` and `__listc()` check what they are given before they
-  call IDCAMS (#952).** They wrote it into the IDCAMS command as it was. What is
-  not valid now returns -1 with `errno` `EINVAL`, and IDCAMS is not called:
+  call IDCAMS (#952, #967).** They wrote it into the IDCAMS command as it was.
+  What is not valid now returns -1 with `errno` `EINVAL`, and IDCAMS is not
+  called:
   - `__listc()`, and `__listds()` through it: a level of more than 44
     characters, or with a character other than `A`-`Z`, `a`-`z`, `0`-`9`,
     `$ # @ - . * ? %`; an option with a character other than letters, digits,
@@ -17,14 +18,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     `__listds()` returns `NULL`.
   - `remove()` and `rename()`: anything but a data set name of up to 44
     characters, with or without quotes, with a member or a relative generation
-    in parentheses and with `/password`. A name with a blank, a comma or
-    further IDCAMS keywords behind it is refused. A generic name with `*` is
-    still accepted and can stand for several data sets; a program that takes
-    names from others has to refuse `*` itself. A relative generation passes
+    in parentheses and with `/password`. A name with a blank or a comma in it,
+    or with further IDCAMS keywords behind it, is refused. A generic name with
+    `*` is still accepted and can stand for several data sets; a program that
+    takes names from others has to refuse `*` itself. A relative generation passes
     the check, but `remove()` did not delete one on MVS/CE: IDCAMS ended with
     12, as before.
   - `idcams()` and `idcams_sysprint()`: a command of more than 255 characters.
     It was cut there and run.
+
+  Blanks at the end of a name or a level are not part of it: the four functions
+  cut them off before they check it, and the limit of 44 characters is for what
+  is left. `remove()` and `rename()` accept a name from a padded field as
+  before. `__listc()` and `__listds()` now list a padded level; IDCAMS ended
+  with 12 for it. A name or a level of blanks only is refused.
+  `remove("A.B(M) ")` and a `rename()` of such a member inside one library now
+  change the directory only, as they do without the blanks; they went to
+  IDCAMS, which allocates the library exclusively.
 
   Valid names, levels and patterns give the same result as before. Relink a
   program with 2.30.3 to get the checks.
