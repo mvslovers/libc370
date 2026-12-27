@@ -82,7 +82,7 @@ rename(const char *old, const char *newnam)
         return __renmem(dsn_old, mem_old, mem_new);
     }
 
-    sprintf(buf, " ALTER %s NEWNAME(%s)", from, to);
+    snprintf(buf, sizeof(buf), " ALTER %s NEWNAME(%s)", from, to);
     p = buf;
     while (*p != '\0') {
        *p = toupper((unsigned char)*p);

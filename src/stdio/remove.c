@@ -73,7 +73,7 @@ remove(const char *filename)
         }
     }
 
-    sprintf(buf, " DELETE %s", name);
+    snprintf(buf, sizeof(buf), " DELETE %s", name);
     p = buf;
     while (*p != '\0') {
        *p = toupper((unsigned char)*p);

@@ -7,7 +7,7 @@
 //* the change, valid names only.  Both CC 0000, and the LISTC and
 //* LISTDS lines of the two steps are the same.
 //*
-//* Run:     MVS/CE, JOB00037, 2026-12-27: both CC 0000, 93 and 48
+//* Run:     MVS/CE, JOB00035, 2026-12-27: both CC 0000, 93 and 48
 //*          checks, the 15 LISTC and LISTDS lines alike.  BASE is
 //*          2.30.2.  With the library before #967 and without PARM:
 //*          CC 0008, 25 checks of the names and levels with blanks.
