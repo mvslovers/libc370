@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-## [2.30.3] - 2026-12-27
+## [2.30.3] - 2026-12-28
 
 ### Fixed
 - **`remove()`, `rename()` and `__listc()` check what they are given before they
@@ -34,6 +34,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   is left. `remove()` and `rename()` accept a name from a padded field as
   before. `__listc()` and `__listds()` now list a padded level; IDCAMS ended
   with 12 for it. A name or a level of blanks only is refused.
+  A blank before the name is refused as well; `remove()` and `rename()`
+  accepted one up to 2.30.2.
   `remove("A.B(M) ")` and a `rename()` of such a member inside one library now
   change the directory only, as they do without the blanks; they went to
   IDCAMS, which allocates the library exclusively.
