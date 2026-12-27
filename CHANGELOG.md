@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.30.2] - 2026-12-27
+
 ### Fixed
 - **`tmpnam()` returns names that are unique in the address space, and
   `tmpfile()` no longer ends with S213 when several C programs run in one
