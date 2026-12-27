@@ -7,7 +7,7 @@
 //* the change, valid names only.  Both CC 0000, and the LISTC and
 //* LISTDS lines of the two steps are the same.
 //*
-//* Run:     MVS/CE, JOB00037, 2026-12-27: both CC 0000, 25 and 18
+//* Run:     MVS/CE, JOB00037, 2026-12-27: both CC 0000, 27 and 18
 //*          checks, the 15 LISTC and LISTDS lines alike.
 //*
 //NEW      EXEC PGM=TSTIDCNV,REGION=4M
