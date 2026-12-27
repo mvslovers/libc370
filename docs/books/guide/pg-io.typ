@@ -260,8 +260,8 @@ overwrites it, with its own attributes.
 
 #idx("temporary data set")#idx("tmpnam")
 A temporary data set, for data that lives only while the program runs, is
-opened with a name from #cmd("tmpnam()"), which returns names of the form
-#cmd("&&TMP")#var("nnnnn"). Open it #cmd("\"wb+\"") to write it and read
+opened with a name from #cmd("tmpnam()"), which returns #cmd("&&") and eight
+characters, a name unique in the address space. Open it #cmd("\"wb+\"") to write it and read
 it back. #cmd("tmpfile()") does both in one call and returns such a
 stream. MVS deletes a temporary data set at the end of the step at
 the latest.
