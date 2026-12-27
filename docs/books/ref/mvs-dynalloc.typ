@@ -978,8 +978,8 @@ them:
 === Returns
 The highest condition code of IDCAMS: 0, 4, 8, 12 or 16. A negative value
 when the LINK to IDCAMS failed, and -1 with #cmd("errno") #cmd("EINVAL")
-when a line of the command cannot be broken to fit column 72 (see below)\;
-IDCAMS is not called then.
+when the command is longer than 255 characters or a line of it cannot be
+broken to fit column 72 (see below)\; IDCAMS is not called then.
 
 === Notes
 - The condition code alone does not say why a command failed: 8 is
@@ -995,7 +995,8 @@ IDCAMS is not called then.
 - #var("fn") runs inside the output exit of IDCAMS, on a stack of 8000
   bytes that the library provides for the exit and everything it calls.
   Keep it short, and do not call #cmd("idcams()") from it.
-- The formatted command is limited to 255 characters. Begin it with a
+- The formatted command is limited to 255 characters. A longer one is
+  refused\; up to LIBC/370 2.30.2 it was cut there and run. Begin it with a
   blank, as the example below does: IDCAMS does not read column 1 of its
   input.
 - IDCAMS reads columns 2 to 72 of every input record, so the command is

@@ -300,7 +300,11 @@ written.
 data sets. Their names are written differently from those of
 #cmd("fopen()"): there is no #cmd("DD:") form, no prefix is added, and a
 name without apostrophes is taken as fully qualified.
-#cmd("remove(\"MYUSER.REPORTS(JAN)\")") deletes the member. They return 0
+#cmd("remove(\"MYUSER.REPORTS(JAN)\")") deletes the member. Each name
+stands for one data set or member: for any other string, and for a generic
+name with #cmd("*"), both return -1 with #cmd("errno") #cmd("EINVAL"). To
+delete or rename several data sets at once, call #cmd("idcams()")
+(@pg-services-idcams). Both return 0
 on success; otherwise the return code of the service they used -- #cmd("STOW")
 for a member, IDCAMS for a data set -- or a negative value when the data set
 could not be allocated or opened.
