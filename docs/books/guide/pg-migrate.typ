@@ -679,6 +679,15 @@ What later 2.x releases ask of a program or a build:
       same data set name, and #cmd("tmpfile()") could end with abend
       #cmd("S213") (#cmd("IEC143I 213-04")).],
       [Link every program that runs in the address space again. A program
-      that looks for #cmd("TMP") in the name has to change.]
+      that looks for #cmd("TMP") in the name has to change.],
+    [2.31.0], [After an abend, #cmd("try()"), and with it #cmd("__linkt()"),
+      #cmd("__linkds()") and #cmd("__linkdsx()"), closes the streams of a
+      load module linked with an earlier release correctly. Up to 2.30.3 a
+      module linked before 2.13.0 that abended with a stream open came back
+      with #cmd("SA0A"), #cmd("S30A") or #cmd("S0C4") instead of its own
+      abend code, and about 330 KB stayed allocated. A module linked with
+      2.13.0 or 2.14.0 now leaves 8 bytes allocated for each such stream.],
+      [Link the program that calls these functions again with 2.31.0, for
+      example a server. The modules it calls need no link-edit.]
   )
 ] <pg-migrate-since-tab>
