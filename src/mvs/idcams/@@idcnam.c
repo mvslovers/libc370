@@ -28,12 +28,14 @@ part(const char *s, const char *set, size_t max)
 
        dsname  dsname(member)  dsname(+1)  'dsname'  'dsname(member)'
 
-   each of them with /password behind it.  '*' is the generic qualifier of
-   DELETE, '{' the 12-0 punch (X'C0') that IDCAMS allows in a name. */
+   each of them with /password behind it.  '*' is not in the set: it is the
+   generic qualifier of DELETE and ALTER, which stands for every data set
+   that matches, and remove() and rename() are for one (#960).  '{' is the
+   12-0 punch (X'C0') that IDCAMS allows in a name. */
 int
 __idcnam(const char *name)
 {
-    static const char   dsn[] = LETTERS DIGITS NATIONAL "-.*{";
+    static const char   dsn[] = LETTERS DIGITS NATIONAL "-.{";
     static const char   mem[] = LETTERS DIGITS NATIONAL "+-{";
     static const char   alnum[] = LETTERS DIGITS NATIONAL;
     const char          *s    = name;

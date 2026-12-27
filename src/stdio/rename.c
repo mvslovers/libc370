@@ -55,8 +55,9 @@ rename(const char *old, const char *newnam)
     char dsn_new[45];
     char mem_new[9];
 
-    /* one data set name each and nothing else; it also bounds what goes
-       into buf */
+    /* one data set name each and nothing else, not a generic one either (a
+       '*' in both would rename every data set that matches, #960); it also
+       bounds what goes into buf */
     if (__idcnam(old) != 0 || __idcnam(newnam) != 0) {
         errno = EINVAL;
         return -1;

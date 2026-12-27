@@ -19,8 +19,9 @@ remove(const char *filename)
     const char *lp;
     const char *rp;
 
-    /* one data set name and nothing else; it also bounds what goes into
-       buf */
+    /* one data set name and nothing else, not a generic one either (a '*'
+       would delete every data set that matches, #960); it also bounds what
+       goes into buf */
     if (__idcnam(filename) != 0) {
         errno = EINVAL;
         return -1;

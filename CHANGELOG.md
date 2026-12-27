@@ -438,6 +438,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   (`@@ver.o` excepted).
 
 ### Changed
+- **`remove()` and `rename()` refuse a generic name (#960).** A name with `*`,
+  for `rename()` the old or the new one, returns -1 with `errno` `EINVAL`, and
+  IDCAMS is not called. 2.x accepts it: `remove()` deletes every data set that
+  matches, and `rename()` with `*` in both names renames every data set that
+  matches, or some of them when a new name exists already. A program that means
+  several data sets calls `idcams()`, for example
+  `idcams(" DELETE %s", "HLQ.G1.*")` or
+  `idcams(" ALTER %s NEWNAME(%s)", "HLQ.*.OLD", "HLQ.*.NEW")`; `idcams()` does
+  not fold to upper case, does not check the name and takes at most 255
+  characters. All other names, and the patterns of `__listc()` and
+  `__listds()`, give the same result as before. Relink a program to get the
+  check. On CMS nothing changes: `*` in a file name or type was refused there
+  already, and `*` as the file mode keeps its meaning.
+  The `libc.a` of MVS differs in the member `@@idcnam.o` (`@@ver.o` excepted);
+  the one of CMS is the same.
 - **CMS: `wtof()` and its relatives format with the formatter of their own
   (#902).** The formatter that 2.30.0 gave MVS, `@@WTOVSN`, is the one the CMS
   build uses.
