@@ -302,7 +302,9 @@ data sets. Their names are written differently from those of
 name without apostrophes is taken as fully qualified.
 #cmd("remove(\"MYUSER.REPORTS(JAN)\")") deletes the member. Both take data
 set names and nothing else: for any other string they return -1 with
-#cmd("errno") #cmd("EINVAL"). A name with #cmd("*") is a generic name that
+#cmd("errno") #cmd("EINVAL"). Blanks at the end of a name are cut off
+first, so a name from a padded field can be passed as it is\; a blank
+before or inside a name is refused. A name with #cmd("*") is a generic name that
 can stand for several data sets, so a program that takes names from its
 users refuses #cmd("*") itself (see #cmd("remove") in the _LIBC/370 Library
 Reference_). Both return 0

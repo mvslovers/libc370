@@ -6,7 +6,8 @@
  * command.  Since 2.30.3 they take one data set name, one level, a list of
  * keywords, and refuse anything else with -1 and errno EINVAL.
  *
- * This #includes the REAL @@listc.c, remove.c, rename.c and @@idcnam.c.
+ * This #includes the REAL @@listc.c, @@listds.c, remove.c, rename.c and
+ * @@idcnam.c.
  * idcams() is a stand-in that keeps the command and counts the calls, and so
  * are the temporary data set and the member services.  It checks:
  *
@@ -22,6 +23,13 @@
  *   (6) remove() and rename(), the forms of a name that were in use: the
  *       command is what it was, a member goes to STOW.
  *   (7) remove() and rename(), names that are too long or not one name.
+ *   (8) blanks at the end (#967), for all four functions: every name and
+ *       level the cases above accept gives the same command, or the same
+ *       call of STOW, with one blank behind it, padded to a field of 44 and
+ *       with 300 blanks; every one they refuse is refused with them, too.
+ *       A blank inside, text behind the blanks and blanks alone are refused.
+ *   (9) __listds(): the level it is given goes through the same check, and
+ *       the list is the same with and without the blanks.
  *
  * WHAT IT DOES NOT PIN: what IDCAMS makes of the commands; that is
  * test/mvs/tstidcnv.c.
@@ -46,8 +54,12 @@ char   *strchr(const char *, int);
 int     strcmp(const char *, const char *);
 size_t  strlen(const char *);
 size_t  strspn(const char *, const char *);
+size_t  strcspn(const char *, const char *);
+char   *strdup(const char *);
+int     strcasecmp(const char *, const char *);
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <stdarg.h>
 #include <errno.h>
 
@@ -57,9 +69,11 @@ size_t  strspn(const char *, const char *);
 static int the_errno;
 int *__errno(void) { return &the_errno; }
 
-/* ctype.h is table lookups: a table for the host's ASCII */
-static short  toup_[256];
-short        *__toup = toup_;
+/* ctype.h is table lookups: tables for the host's ASCII */
+static short            toup_[256];
+static unsigned short   isbuf_[256];
+short                   *__toup  = toup_;
+unsigned short          *__isbuf = isbuf_;
 
 static char   cmd[1200];        /* the last command */
 static int    ncmd;             /* calls of idcams() */
@@ -98,9 +112,13 @@ int   unlock(void *thing, int read) { (void)thing; (void)read; return 0; }
 void *__ascb(unsigned asid)         { (void)asid; return 0; }
 void  wtof(const char *fmt, ...)    { (void)fmt; }
 
-/* the temporary data set: one record, then the end */
-static FILE  tmp;
-static int   nread;
+/* the temporary data set: the records of recs, then the end */
+static const char   *line[]  = {"0LINE", 0};
+static const char   *entry[] = {"NONVSAM ------- SYS1.DATA",
+                                "       VOLSER------------WORK00", 0};
+static const char   **recs   = line;
+static FILE         tmp;
+static int          nread;
 
 static char *fx_tmpnam(char *s)    { return strcpy(s, "&&TMP"); }
 static FILE *fx_fopen(const char *n, const char *m)
@@ -116,9 +134,9 @@ static int   fx_fclose(FILE *fp)   { (void)fp; return 0; }
 static size_t fx_fread(void *p, size_t s, size_t n, FILE *fp)
 {
     (void)s; (void)n; (void)fp;
-    if (nread++) return 0;
-    memcpy(p, "0LINE", 5);
-    return 5;
+    if (!recs[nread]) return 0;
+    strcpy(p, recs[nread]);
+    return strlen(recs[nread++]);
 }
 
 int tst_remove(const char *filename);
@@ -138,8 +156,29 @@ int tst_rename(const char *old, const char *newnam);
 
 #include "../../src/mvs/idcams/@@idcnam.c"
 #include "../../src/mvs/dslist/@@listc.c"
+#include "../../src/mvs/dslist/@@listds.c"
 #include "../../src/stdio/remove.c"
 #include "../../src/stdio/rename.c"
+
+/* what @@listds.c calls: a list of one record is enough here, its parsing
+   is tstlstds.c */
+static DSLIST   *list[2];
+
+int __patmat(const char *s, const char *p)      { (void)s; (void)p; return 1; }
+int arrayadd(void *varray, void *item)
+{
+    list[0] = item;
+    *(DSLIST ***)varray = list;
+    return 0;
+}
+void __freeds(DSLIST ***l)                      { free((*l)[0]); *l = 0; }
+int __dscbdv(const char dsn[44], const char vol[6], DSCB *dscb)
+{
+    (void)dsn; (void)vol; (void)dscb;
+    return 1;
+}
+int __dscbv(const char vol[6], DSCB *dscb) { (void)vol; (void)dscb; return 1; }
+int __locate(const char dsn[44], LOCWORK *w) { (void)dsn; (void)w; return 1; }
 
 /* ------------------------------------------------------------------------ */
 static int run, failed;
@@ -175,36 +214,69 @@ static int refused(int rc)
            ncmd == 0 && nopen == 0 && nprt == 0 && nmem == 0;
 }
 
+/* s itself (i 0), with one blank behind it, padded to a field of 44, with
+   300 blanks; 0 behind the last one */
+static const char *padded(const char *s, int i)
+{
+    static char b[2][1400];
+    static int  k;
+    char        *p = b[k ^= 1];     /* two of them for rename() */
+    size_t      n = strlen(s), to;
+
+    if (i > 3) return 0;
+    to = i == 0 ? n : i == 1 ? n + 1 : i == 2 ? 44 : n + 300;
+    strcpy(p, s);
+    for (; n < to; n++) p[n] = ' ';
+    p[n] = 0;
+    return p;
+}
+
 static void level_ok(const char *level, const char *option, const char *want)
 {
-    int rc;
+    const char  *s;
+    int         i, rc;
 
-    reset();
-    rc = __listc(level, option, prt, 0);
-    check(rc == 0 && ncmd == 1 && nprt == 1 && strcmp(cmd, want) == 0,
-          "__listc() accepts", level);
+    /* the empty level is not a padded one */
+    for (i = 0; (s = padded(level, i)) != 0 && (i == 0 || *level); i++) {
+        reset();
+        rc = __listc(s, option, prt, 0);
+        check(rc == 0 && ncmd == 1 && nprt == 1 && strcmp(cmd, want) == 0,
+              "__listc() accepts", s);
+    }
 }
 
 static void level_no(const char *level, const char *option)
 {
-    int rc;
+    const char  *s;
+    int         i, rc;
 
-    reset();
-    rc = __listc(level, option, prt, 0);
-    check(refused(rc), "__listc() refuses", level ? level : "NULL");
+    if (!level) {
+        reset();
+        rc = __listc(level, option, prt, 0);
+        check(refused(rc), "__listc() refuses", "NULL");
+        return;
+    }
+    for (i = 0; (s = padded(level, i)) != 0; i++) {
+        reset();
+        rc = __listc(s, option, prt, 0);
+        check(refused(rc), "__listc() refuses", s);
+    }
 }
 
 static void remove_ok(const char *name, const char *want)
 {
-    int rc;
+    const char  *s;
+    int         i, rc;
 
-    reset();
-    rc = tst_remove(name);
-    check(rc == 0 && ncmd == 1 && nmem == 0 && strcmp(cmd, want) == 0,
-          "remove() accepts", name);
+    for (i = 0; (s = padded(name, i)) != 0; i++) {
+        reset();
+        rc = tst_remove(s);
+        check(rc == 0 && ncmd == 1 && nmem == 0 && strcmp(cmd, want) == 0,
+              "remove() accepts", s);
+    }
 }
 
-static void name_no(const char *name)
+static void name_no1(const char *name)
 {
     int rc;
 
@@ -219,14 +291,57 @@ static void name_no(const char *name)
     check(refused(rc), "rename() refuses the new name", name ? name : "NULL");
 }
 
+static void name_no(const char *name)
+{
+    const char  *s;
+    int         i;
+
+    if (!name) name_no1(name);
+    else for (i = 0; (s = padded(name, i)) != 0; i++) name_no1(s);
+}
+
 static void rename_ok(const char *old, const char *new, const char *want)
 {
-    int rc;
+    int i, k, rc;
 
-    reset();
-    rc = tst_rename(old, new);
-    check(rc == 0 && ncmd == 1 && nmem == 0 && strcmp(cmd, want) == 0,
-          "rename() accepts", old);
+    for (i = 0; i < 4; i++) {
+        for (k = 0; k < 4; k++) {
+            reset();
+            rc = tst_rename(padded(old, i), padded(new, k));
+            check(rc == 0 && ncmd == 1 && nmem == 0 && strcmp(cmd, want) == 0,
+                  "rename() accepts", padded(old, i));
+        }
+    }
+}
+
+/* __listds(): one record for each accepted form of the level */
+static void listds_ok(const char *level, const char *want)
+{
+    const char  *s;
+    DSLIST      **l;
+    int         i;
+
+    recs = entry;
+    for (i = 0; (s = padded(level, i)) != 0; i++) {
+        reset();
+        l = __listds(s, "VOLUME", NULL);
+        check(l && strcmp(l[0]->dsn, "SYS1.DATA") == 0 && the_errno == 0 &&
+              ncmd == 1 && strcmp(cmd, want) == 0, "__listds() accepts", s);
+        if (l) __freeds(&l);
+    }
+    recs = line;
+}
+
+static void listds_no(const char *level)
+{
+    const char  *s;
+    int         i;
+
+    for (i = 0; (s = padded(level, i)) != 0; i++) {
+        reset();
+        check(__listds(s, "VOLUME", NULL) == NULL && refused(-1),
+              "__listds() refuses", s);
+    }
 }
 
 #define ALNUM   "ABCDEFGHIJKLMNOPQRSTUVWXYZ" "abcdefghijklmnopqrstuvwxyz" \
@@ -241,10 +356,13 @@ int main(void)
     char                s[1000], w[1100];
     int                 c, i, ok, rc, npass;
 
-    for (c = 0; c < 256; c++)
+    for (c = 0; c < 256; c++) {
         toup_[c] = (short)((c >= 'a' && c <= 'z') ? c - ('a' - 'A') : c);
+        isbuf_[c] = (c >= '0' && c <= '9') ? 0x0008U : 0;       /* isdigit */
+    }
 
-    /* (1) every value of a character in the level; 0 ends the string */
+    /* (1) every value of a character in the level; 0 ends the string, and
+       a blank at the end is cut off */
     npass = 0;
     for (c = 1; c < 256; c++) {
         for (i = 0; i < 3; i++) {
@@ -253,6 +371,9 @@ int main(void)
             ok = strchr(lset, c) != NULL;
             sprintf(w, " LISTC LEVEL('%s') OUTFILE(SYS00001) VOLUME", s);
             if (ok) level_ok(s, "VOLUME", w);
+            else if (c == ' ' && i == 2)
+                level_ok("SYS1.A", "VOLUME",
+                         " LISTC LEVEL('SYS1.A') OUTFILE(SYS00001) VOLUME");
             else    level_no(s, "VOLUME");
             if (ok) npass++;
         }
@@ -358,6 +479,53 @@ int main(void)
     memset(s, 'A', 999);
     s[999] = 0;
     name_no(s);
+
+    /* (8) a member with blanks behind it goes to STOW as one without does;
+       a blank inside, text behind the blanks, blanks alone */
+    for (i = 0; i < 4; i++) {
+        reset();
+        rc = tst_remove(padded("HLQ.PDS(MEM)", i));
+        check(rc == 0 && ncmd == 0 && nmem == 1 &&
+              strcmp(mem, "HLQ.PDS MEM") == 0, "remove() of a member", mem);
+        reset();
+        rc = tst_rename(padded("HLQ.PDS(OLD)", i), padded("HLQ.PDS(NEW)", 3 - i));
+        check(rc == 0 && ncmd == 0 && nmem == 1 &&
+              strcmp(mem, "HLQ.PDS OLD NEW") == 0, "rename() of a member", mem);
+    }
+    name_no(" ");
+    name_no(" HLQ.DATA");
+    name_no("HLQ. DATA");
+    name_no("HLQ.DATA  PURGE");
+    name_no("HLQ.DATA X");
+    name_no("'HLQ.DATA '");
+    name_no("'HLQ.DATA' PURGE");
+    name_no("HLQ.PDS (MEM)");
+    name_no("HLQ.PDS(MEM )");
+    name_no("HLQ.PDS(MEM) PURGE");
+    name_no("HLQ.KSDS/SECRET PURGE");
+    name_no("HLQ.KSDS/ SECRET");
+    level_no(" ", "ALL");
+    level_no(" SYS1", "ALL");
+    level_no("SYS1 X", "ALL");
+    level_no("SYS1    ALL", "ALL");
+    /* text behind a field of 44, and behind the 44 characters of a name */
+    strcpy(s, padded("HLQ.DATA", 2));
+    strcat(s, "PURGE");
+    name_no(s);
+    level_no(s, "ALL");
+    strcpy(s, n44);
+    strcat(s, " F");
+    name_no(s);
+    level_no(s, "ALL");
+
+    /* (9) __listds() */
+    listds_ok("SYS1", " LISTC LEVEL('SYS1') OUTFILE(SYS00001) VOLUME");
+    sprintf(w, " LISTC LEVEL('%s') OUTFILE(SYS00001) VOLUME", n44);
+    listds_ok(n44, w);
+    listds_no(" ");
+    listds_no("SYS1 X");
+    listds_no("SYS1    ALL");
+    listds_no(s);
 
     printf("tstidcnm: %d checks, %d failed\n", run, failed);
     return failed ? 1 : 0;
