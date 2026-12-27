@@ -901,3 +901,5 @@ src/cms/nucon/@@nucbm.asm	src/cms/nucon/@@nucbm.asm	new in 3.1.0 (#846): __nucbm
 src/cms/nucon/cmsnucon.c	src/cms/nucon/cmsnucon.c	new in 3.1.0 (#846): cms_flag(), cms_flagset(), cms_nucon_get(), cms_nucon_set() of <cms/nucon.h>
 src/cms/call/cmsrexxvar.c	src/cms/call/cmsrexxvar.c	new in 3.1.0 (#845): cms_rexxvars(), cms_rexxget(), cms_rexxset(), cms_rexxdrop() of <cms/rexxvar.h>
 src/cms/stdio/@@fpupk.c	src/cms/stdio/@@fpupk.c	new in 3.1.0 (#858): __fpupk, the strong reference to the update-mode code of a "+" stream, read by fopen() and freopen()
+src/mvs/idcams/@@idcnam.c	src/mvs/idcams/@@idcnam.c	new after 2.30.2 (#952): the names, levels and options that go into an IDCAMS command
+src/internal/idcnam.h	src/internal/idcnam.h	shared private header, new after 2.30.2 (#952): check of what goes into an IDCAMS command
