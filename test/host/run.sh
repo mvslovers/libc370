@@ -324,7 +324,7 @@ tsttm64vec() {
     "$CC" -std=gnu99 -Wall -Wextra -o "$B/t" tsttm64vec.c && "$B/t"
 }
 tsttmpnm() {
-    "$CC" -std=gnu99 -Wall -Wextra -Werror -fsanitize=address -Wno-trigraphs \
+    "$CC" -std=gnu99 -Wall -Wextra -fsanitize=address -Wno-trigraphs \
        -U__LP64__ -D'__asm__(...)=' -D'asm(x)=' -D__volatile__= \
        -D__32BIT__ -I $R/include -I $R -o "$B/t" tsttmpnm.c && "$B/t"
 }

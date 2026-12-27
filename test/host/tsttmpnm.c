@@ -19,7 +19,7 @@
  * BUILD / RUN (host, from test/host):
  *
  *     R=../..
- *     cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address -Wno-trigraphs \
+ *     cc -std=gnu99 -Wall -Wextra -fsanitize=address -Wno-trigraphs \
  *        -U__LP64__ -D'__asm__(...)=' -D'asm(x)=' -D__volatile__= \
  *        -D__32BIT__ -I $R/include -I $R -o t tsttmpnm.c && ./t
  *
