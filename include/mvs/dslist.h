@@ -298,7 +298,12 @@ struct loads04 {                /* START OF APF SECTION                 */
 **             option may be NULL or a string of the option keywords
 **             allowed by the IDCAMS LISTC command.
 **
-** returns the IDCAMS return code.
+**             level is at most 44 characters of A-Z a-z 0-9 $ # @ - .
+**             and * ? %; option has letters, digits, blanks and
+**             $ # @ - . + { ( ) ' / , only.
+**
+** returns the IDCAMS return code; -1 with errno EINVAL, without calling
+** IDCAMS or prt, when level or option has anything else.
 */
 extern int      __listc(const char *level, const char *option,
                     int (*prt)(void *udata, const char *fmt, ...),

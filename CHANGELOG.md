@@ -7,6 +7,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Fixed
+- **`remove()`, `rename()` and `__listc()` check what they are given before they
+  call IDCAMS (#952).** They wrote it into the IDCAMS command as it was. What is
+  not valid now returns -1 with `errno` `EINVAL`, and IDCAMS is not called:
+  - `__listc()`, and `__listds()` through it: a level of more than 44
+    characters, or with a character other than `A`-`Z`, `a`-`z`, `0`-`9`,
+    `$ # @ - . * ? %`; an option with a character other than letters, digits,
+    blanks and `$ # @ - . + { ( ) ' / ,`. The callback is not called, and
+    `__listds()` returns `NULL`.
+  - `remove()` and `rename()`: anything but a data set name of up to 44
+    characters, with or without quotes, with a member or a relative generation
+    in parentheses and with `/password`. A name with a blank, a comma or
+    further IDCAMS keywords behind it is refused. A generic name with `*` is
+    still accepted and can stand for several data sets; a program that takes
+    names from others has to refuse `*` itself. A relative generation passes
+    the check, but `remove()` did not delete one on MVS/CE: IDCAMS ended with
+    12, as before.
+  - `idcams()` and `idcams_sysprint()`: a command of more than 255 characters.
+    It was cut there and run.
+
+  Valid names, levels and patterns give the same result as before. Relink a
+  program with 2.30.3 to get the checks.
 - **`__patmat()` matches without recursion and in bounded time, and no longer
   reads behind the end of the string (#949).** It called itself for each
   character it matched and again for each position a `*` can stand for, so a

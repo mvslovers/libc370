@@ -4,8 +4,10 @@
 #include <string.h>
 #include <ctype.h>
 #include <stddef.h>
+#include <errno.h>
 #include <mvs/idcams.h>
 #include "mvs/lock.h"
+#include "src/internal/idcnam.h"
 #include "stdio.h"
 
 int
@@ -17,6 +19,13 @@ remove(const char *filename)
     const char *lp;
     const char *rp;
 
+    /* one data set name and nothing else; it also bounds what goes into
+       buf */
+    if (__idcnam(filename) != 0) {
+        errno = EINVAL;
+        return -1;
+    }
+
     /* A member deletion must not go through IDCAMS DELETE: its dynamic
        allocation demands the data set exclusively, and when this address
        space already holds an allocation of that DSN (a STEPLIB, an httpd
@@ -25,10 +34,9 @@ remove(const char *filename)
        set stays blocked for every other address space until the step ends
        (#127, mvslovers/mvsmf#342).  A directory update needs no exclusive:
        STOW delete under DISP=SHR is what ISPF does.  Anything that is not
-       exactly dsn(member) - including the // filename forms fopen()
-       accepts - keeps the IDCAMS path unchanged. */
+       exactly dsn(member) keeps the IDCAMS path. */
     lp = strchr(filename, '(');
-    if (filename[0] != '/' && lp) {
+    if (lp) {
         rp = strchr(lp + 1, ')');
         if (rp && rp[1] == 0 && rp - lp > 1 && rp - lp <= 9 &&
             lp != filename && lp - filename <= 44) {
@@ -77,7 +85,7 @@ remove(const char *filename)
     unlock(__idcams,0);
 #else
     lock(idcams,0);
-    ret = idcams(buf);
+    ret = idcams("%s", buf);
     unlock(idcams,0);
 #endif
     return (ret);
