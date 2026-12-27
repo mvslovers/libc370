@@ -1062,8 +1062,9 @@ int __patmat(const char *str, const char *pat);
   matches as it would without the blanks.
 - Upper and lower case differ. There is no way to match a #cmd("*") or
   #cmd("?") itself.
-- #cmd("__patmat()") calls itself once for each character it matches, so the
-  stack it needs grows with the length of #var("str").
+- #cmd("__patmat()") makes at most (length of #var("str") + 1) times (length
+  of #var("pat") + 1) steps, however many #cmd("*") the pattern has, and does
+  not call itself.
 
 === Example
 

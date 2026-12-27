@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+- **`__patmat()` matches without recursion and in bounded time, and no longer
+  reads behind the end of the string (#949).** It called itself for each
+  character it matched and again for each position a `*` can stand for, so a
+  pattern with several `*` could take very long: ten times `*?` and a `B`
+  against 43 times `A` took 179,815,515 passes of its loops, now 110. The
+  limit is the length of the string plus one times the length of the pattern
+  plus one, and the stack it needs no longer grows with the string. What
+  matches is the same, with one exception: when the string ended where the
+  pattern had a `*` with more characters behind it, the search went on in the
+  storage behind the string and could report a match found there. That is no
+  match now. `__listds()`, `__listpd()`, `__walkpd()`, `__listvl()` and `jesjob()`
+  filter with this function: relink a program to get the fix.
+
 ## [2.30.2] - 2026-12-27
 
 ### Fixed
