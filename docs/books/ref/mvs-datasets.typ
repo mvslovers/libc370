@@ -639,7 +639,10 @@ Both strings go into the command, so only these characters are accepted:
 
 #deflist(width: 0.8in,
   [#var("level")], [at most 44 characters: letters, digits and
-    #cmd("$ # @ - . * ? %"). It must not be #cmd("NULL").],
+    #cmd("$ # @ - . * ? %"). It must not be #cmd("NULL"). Blanks at the
+    end are cut off first and do not count, so a level from a field padded
+    with blanks can be passed as it is. A blank anywhere else, and a level
+    of blanks only, are not accepted.],
   [#var("option")], [letters, digits, blanks and
     #cmd("$ # @ - . + { ( ) ' / ,").],
 )
@@ -670,7 +673,8 @@ is not accepted, or when the command built from them is one that
 - Only the characters of #var("option") are checked, not which keywords it
   holds. Build #var("option") in the program, not from what others enter.
 - Up to release 2.20.0 #cmd("__listc()") returned 0 whatever IDCAMS ended
-  with. Up to 2.30.2 it did not check #var("level") and #var("option").
+  with. Up to 2.30.2 it did not check #var("level") and #var("option"),
+  and for a #var("level") with blanks at its end IDCAMS ended with 12.
 - Calls of #cmd("__listc()") in one address space are serialized, so tasks
   that list at the same time wait for one another.
 - When the temporary data set cannot be allocated or read back, a message

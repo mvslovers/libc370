@@ -689,6 +689,15 @@ What later 2.x releases ask of a program or a build:
       [Link the program again. Nothing for valid names. A program that passed
       IDCAMS keywords behind a name, such as
       #cmd("remove(\"A.B PURGE\")"), calls #cmd("idcams()") itself.],
+    [2.30.3], [Blanks at the end of a name or a level are cut off before the
+      check: #cmd("remove()") and #cmd("rename()") still take a padded name,
+      and #cmd("__listc()") and #cmd("__listds()") now list a padded level,
+      for which IDCAMS ended with 12 up to 2.30.2. A blank before a name is
+      refused\; up to 2.30.2 #cmd("remove()") and #cmd("rename()") accepted
+      one before a data set name. #cmd("remove(\"A.B(M) \")"), and
+      #cmd("rename()") of such a member inside one library, now change the
+      directory only, without the exclusive allocation that IDCAMS needs.],
+      [Link the program again. Remove blanks in front of a name.],
     [2.30.3], [#cmd("__patmat()") matches without recursion and in bounded
       time. When the string ended where the pattern had a #cmd("*") with more
       characters behind it, it could report a match found in the storage

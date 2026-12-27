@@ -1487,6 +1487,11 @@ dsname     dsname(member)     'dsname'     'dsname(member)'
 Each form may have #cmd("/")#var("password") behind it. Upper and lower
 case letters are accepted.
 
+#idx("blanks", "behind a data set name")
+Blanks at the end of #var("filename") are not part of the name.
+#cmd("remove()") cuts them off before it checks the name, so a name from a
+field padded with blanks can be passed as it is.
+
 #deflist(width: 0.8in,
   [#var("dsname")], [1 to 44 characters: letters, digits and
     #cmd("$ # @ - . * {"). #cmd("{") is X'C0'.],
@@ -1497,10 +1502,13 @@ case letters are accepted.
     #cmd("$ # @").],
 )
 
-Anything else, such as a blank, a comma or an IDCAMS keyword behind the
-name, is refused, and IDCAMS is not called. The library checks only these
-characters and lengths\; the rules for the qualifiers of a name are those
-of IDCAMS. Up to LIBC/370 2.30.2 the name went into the command unchecked.
+Anything else is refused, and IDCAMS is not called: for example a blank
+before the name or inside it, a comma, an IDCAMS keyword behind the name,
+or a string of blanks only. A blank in front of the closing apostrophe is
+a blank inside the name. The library checks only these characters and
+lengths\; the rules for the qualifiers of a name are those of IDCAMS. Up to
+LIBC/370 2.30.2 the name was not checked, and a blank before a data set
+name was accepted.
 
 === Returns
 
@@ -1509,8 +1517,8 @@ member does not exist -- or a negative value when the data set could not
 be allocated or opened. For anything else, the highest condition code of
 IDCAMS -- 8 when the entry does not exist -- or a negative value when
 IDCAMS could not be called. -1 with #cmd("errno") #cmd("EINVAL") when
-#var("filename") is #cmd("NULL") or not one of the forms above\; nothing is
-deleted then.
+#var("filename") is #cmd("NULL") or, without the blanks at its end, not one
+of the forms above\; nothing is deleted then.
 
 === Notes
 
@@ -1571,8 +1579,8 @@ when IDCAMS could not be called. -1 with #cmd("errno") #cmd("EINVAL") when
 
 === Notes
 
-The names are read and checked as for #cmd("remove()"). Generic names are
-accepted here too:
+The names are read and checked as for #cmd("remove()"), so blanks at the
+end of either name are cut off first. Generic names are accepted here too:
 #cmd("rename(\"MYUSER.OLD.*\", \"MYUSER.NEW.*\")") renames every data set
 #cmd("MYUSER.OLD.")#var("x") to #cmd("MYUSER.NEW.")#var("x"). A program that
 takes names from others has to refuse #cmd("*") itself. A data set that is
