@@ -3,7 +3,8 @@
 //*
 //* libc370 #395 item 3 - tmpfile() reads back what was written.  See
 //* test/mvs/tsttmpf.c.  STEPLIB is the scratch PDS recvtmp.jcl
-//* restores into; tmpfile() allocates its own &&TMP data sets.
+//* restores into; tmpfile() allocates its own temporary data sets,
+//* named && and eight characters.
 //*
 //* GREEN is this tree's libc.a (CC 0000 expected), RED the installed
 //* one (CC 0001 expected: fread() after rewind() returns 0).

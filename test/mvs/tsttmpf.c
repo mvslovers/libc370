@@ -11,7 +11,8 @@
  *
  * Built twice from this source: TSTTMP against this tree's libc.a, TSTTMPR
  * against the installed one, the red control.  No DD is needed:
- * tmpfile() allocates a &&TMP data set itself.
+ * tmpfile() allocates a temporary data set itself, named && and eight
+ * characters.
  *
  * Build:   make build
  *          cc370 -O1 -Wall -Werror -Iinclude -L build/sdk \
