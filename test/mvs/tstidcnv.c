@@ -13,6 +13,9 @@
  *           dsn, 'dsn', dsn(member), 'dsn(member)' and lower case
  *   NO      (not with PARM 'BASE') a character outside the set and a name
  *           of 45 characters: -1, EINVAL, no call of prt
+ *   STAR    (not with PARM 'BASE') remove() and rename() with a generic name
+ *           (#960): -1, EINVAL, and the data sets it matches are all there
+ *           under their names, before and after
  *
  * TSTIDCNV is linked against this tree's libc.a, TSTIDCNB against the one
  * before the change; it runs with PARM 'BASE', which leaves NO out.
@@ -35,6 +38,7 @@
 #include <errno.h>
 #include <mvs/dslist.h>
 #include <mvs/dynalloc.h>
+#include <mvs/idcams.h>
 
 #define PFX "IBMUSER.LIBC370.ICN"
 
@@ -170,6 +174,44 @@ static void refused(void)
          "rename() refuses '!'");
 }
 
+/* a name with '*' stands for every data set that matches: refused, and
+   nothing is deleted or renamed.  The library before #960 deletes and
+   renames these. */
+static void star(void)
+{
+    static const char   *old[] = {PFX ".G.*.OLD", "'" PFX ".G.*.OLD'",
+                                  PFX ".G.A.*"};
+    int                 i;
+
+    remove(PFX ".G.A.OLD"); remove(PFX ".G.B.OLD");
+    remove(PFX ".G.A.NEW"); remove(PFX ".G.B.NEW");
+    want(make("'" PFX ".G.A.OLD'") && make("'" PFX ".G.B.OLD'"),
+         "create G.A.OLD and G.B.OLD");
+
+    errno = 0;
+    want(rename(PFX ".G.*.OLD", PFX ".G.*.NEW") == -1 && errno == EINVAL,
+         "rename() refuses '*' in both names");
+    want(there("'" PFX ".G.A.OLD'") && there("'" PFX ".G.B.OLD'"),
+         "both have their names");
+    errno = 0;
+    want(rename(PFX ".G.*.OLD", PFX ".G.A.NEW") == -1 && errno == EINVAL,
+         "rename() refuses '*' in the old name");
+    errno = 0;
+    want(rename(PFX ".G.A.OLD", PFX ".G.*.NEW") == -1 && errno == EINVAL,
+         "rename() refuses '*' in the new name");
+    for (i = 0; i < 3; i++) {
+        errno = 0;
+        want(remove(old[i]) == -1 && errno == EINVAL, old[i]);
+    }
+    want(there("'" PFX ".G.A.OLD'") && there("'" PFX ".G.B.OLD'"),
+         "both are still there");
+
+    /* what a program calls that means them all */
+    want(idcams(" DELETE %s", PFX ".G.*.OLD") == 0, "idcams() with '*' is 0");
+    want(!there("'" PFX ".G.A.OLD'") && !there("'" PFX ".G.B.OLD'"),
+         "both are gone");
+}
+
 int main(int argc, char **argv)
 {
     int base = argc > 1 && strcmp(argv[1], "BASE") == 0;
@@ -190,7 +232,10 @@ int main(int argc, char **argv)
     listds("SYS1", NULL);
     listds("SYS1", "SYS1.MAC*");
     names();
-    if (!base) refused();
+    if (!base) {
+        refused();
+        star();
+    }
 
     printf("TSTIDCNV failed=%d\n", bad);
     return bad ? 8 : 0;

@@ -5,7 +5,8 @@
 **
 ** Each returns 0 when the text can go into the command, -1 when not. */
 
-/* one data set name, as remove() and rename() take it; not NULL */
+/* one data set name, as remove() and rename() take it; not NULL and not a
+   generic name with '*' (#960) */
 extern int __idcnam(const char *name);
 
 /* the level of LISTCAT: at most 44 characters of a name or a pattern */

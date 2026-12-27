@@ -4,7 +4,9 @@
  *
  * The three write what the caller gives them into the text of an IDCAMS
  * command.  Since 2.30.3 they take one data set name, one level, a list of
- * keywords, and refuse anything else with -1 and errno EINVAL.
+ * keywords, and refuse anything else with -1 and errno EINVAL.  Since 3.0.0
+ * remove() and rename() refuse a generic name, one with '*', too (#960); a
+ * level of __listc() keeps it.
  *
  * This #includes the REAL @@listc.c, remove.c, rename.c and @@idcnam.c.
  * idcams() is a stand-in that keeps the command and counts the calls, and so
@@ -22,6 +24,7 @@
  *   (6) remove() and rename(), the forms of a name that were in use: the
  *       command is what it was, a member goes to STOW.
  *   (7) remove() and rename(), names that are too long or not one name.
+ *   (8) remove() and rename(), a '*' in each place of each form (#960).
  *
  * WHAT IT DOES NOT PIN: what IDCAMS makes of the commands; that is
  * test/mvs/tstidcnv.c.
@@ -236,7 +239,7 @@ int main(void)
 {
     static const char   lset[] = ALNUM "$#@-.*?%";
     static const char   oset[] = ALNUM "$#@-.+{()'/, ";
-    static const char   nset[] = ALNUM "$#@-.*{";
+    static const char   nset[] = ALNUM "$#@-.{";
     static const char   n44[]  = "AAAAAAAA.BBBBBBBB.CCCCCCCC.DDDDDDDD.EEEEEEEE";
     char                s[1000], w[1100];
     int                 c, i, ok, rc, npass;
@@ -311,7 +314,7 @@ int main(void)
         for (i = 0; w[i]; i++) w[i] = (char)toup_[(unsigned char)w[i]];
         remove_ok(s, w);
     }
-    check(npass == 69, "69 characters are in the set", nset);
+    check(npass == 68, "68 characters are in the set", nset);
 
     /* (6) the forms in use */
     remove_ok("HLQ.DATA", " DELETE HLQ.DATA");
@@ -320,7 +323,6 @@ int main(void)
     remove_ok("HLQ.GDG(0)", " DELETE HLQ.GDG(0)");
     remove_ok("HLQ.GDG(+1)", " DELETE HLQ.GDG(+1)");
     remove_ok("HLQ.GDG(-1)", " DELETE HLQ.GDG(-1)");
-    remove_ok("HLQ.*.DATA", " DELETE HLQ.*.DATA");
     remove_ok("HLQ.KSDS/SECRET", " DELETE HLQ.KSDS/SECRET");
     remove_ok("'HLQ.KSDS'/SECRET", " DELETE 'HLQ.KSDS'/SECRET");
     sprintf(w, " DELETE %s", n44);
@@ -358,6 +360,23 @@ int main(void)
     memset(s, 'A', 999);
     s[999] = 0;
     name_no(s);
+
+    /* (8) a generic name, alone and as both names of a rename() */
+    name_no("*");
+    name_no("HLQ.*");
+    name_no("*.DATA");
+    name_no("HLQ.*.DATA");
+    name_no("HLQ.D*");
+    name_no("'HLQ.*.DATA'");
+    name_no("HLQ.*/SECRET");
+    name_no("HLQ.DATA/*");
+    name_no("HLQ.*(MEM)");
+    name_no("HLQ.PDS(*)");
+    name_no("HLQ.PDS(M*)");
+    name_no("HLQ.*(+1)");
+    reset();
+    rc = tst_rename("HLQ.*.OLD", "HLQ.*.NEW");
+    check(refused(rc), "rename() refuses '*' in both names", "HLQ.*.OLD");
 
     printf("tstidcnm: %d checks, %d failed\n", run, failed);
     return failed ? 1 : 0;
