@@ -1458,7 +1458,8 @@ writes, for example, #cmd("DD:REPORT: No space left on device").
 
 == remove <std-stdio-remove>
 
-#idx("remove")
+#idx("remove")#idx("data set name", "accepted by remove and rename")
+#idx("generic name")#idx("generation data group", "remove")
 
 === Format
 
@@ -1477,21 +1478,53 @@ allocated #cmd("DISP=SHR"). Any other name is deleted by the IDCAMS command
 #cmd("DELETE") #var("filename"), with #var("filename") changed to
 uppercase.
 
+#var("filename") must be one data set name in one of these forms:
+
+```
+dsname     dsname(member)     'dsname'     'dsname(member)'
+```
+
+Each form may have #cmd("/")#var("password") behind it. Upper and lower
+case letters are accepted.
+
+#deflist(width: 0.8in,
+  [#var("dsname")], [1 to 44 characters: letters, digits and
+    #cmd("$ # @ - . * {"). #cmd("{") is X'C0'.],
+  [#var("member")], [1 to 8 characters: letters, digits and
+    #cmd("$ # @ + - {"). A relative generation, such as #cmd("0") or
+    #cmd("-1"), has this form too.],
+  [#var("password")], [1 to 8 characters: letters, digits and
+    #cmd("$ # @").],
+)
+
+Anything else, such as a blank, a comma or an IDCAMS keyword behind the
+name, is refused, and IDCAMS is not called. The library checks only these
+characters and lengths\; the rules for the qualifiers of a name are those
+of IDCAMS. Up to LIBC/370 2.30.2 the name went into the command unchecked.
+
 === Returns
 
 0 on success. For a member, the return code of #cmd("STOW") -- 8 when the
 member does not exist -- or a negative value when the data set could not
 be allocated or opened. For anything else, the highest condition code of
 IDCAMS -- 8 when the entry does not exist -- or a negative value when
-IDCAMS could not be called.
+IDCAMS could not be called. -1 with #cmd("errno") #cmd("EINVAL") when
+#var("filename") is #cmd("NULL") or not one of the forms above\; nothing is
+deleted then.
 
 === Notes
 
 - The name is a data set name as IDCAMS reads it, not a file name of
   #cmd("fopen()"): there is no #cmd("DD:") form, and no TSO prefix is
   added. A name without quotes is taken as fully qualified.
-- A name in parentheses that is not a member name, such as the relative
-  generation #cmd("GDG.BASE(0)"), is passed to IDCAMS.
+- A name with #cmd("*") is a generic name, and IDCAMS deletes every data
+  set it stands for: #cmd("remove(\"MYUSER.WORK.*\")") deletes all data
+  sets #cmd("MYUSER.WORK.")#var("x"). A program that takes names from
+  others has to refuse #cmd("*") itself.
+- A relative generation, such as #cmd("GDG.BASE(0)"), is passed to IDCAMS.
+  In tests on MVS/CE IDCAMS did not delete a generation named this way:
+  #cmd("remove()") returned 12, and the generation stayed. Its absolute
+  name, such as #cmd("GDG.BASE.G0001V00"), deletes it.
 - IDCAMS needs the data set exclusively. A member deleted in the
   #var("dsname")#cmd("(")#var("member")#cmd(")") form does not, so it can be
   deleted while other jobs use the library.
@@ -1505,7 +1538,7 @@ IDCAMS could not be called.
 
 == rename <std-stdio-rename>
 
-#idx("rename")
+#idx("rename")#idx("generic name")
 
 === Format
 
@@ -1532,12 +1565,18 @@ both changed to uppercase.
 #var("newnam") already exists, 8 when #var("old") does not -- or a
 negative value when the data set could not be allocated or opened. For
 anything else, the highest condition code of IDCAMS, or a negative value
-when IDCAMS could not be called.
+when IDCAMS could not be called. -1 with #cmd("errno") #cmd("EINVAL") when
+#var("old") or #var("newnam") is #cmd("NULL") or not a name that
+#cmd("remove()") accepts\; nothing is renamed then.
 
 === Notes
 
-The names are read as for #cmd("remove()"). A data set that is not
-cataloged is renamed with #cmd("__renamev()"), a member of it with
+The names are read and checked as for #cmd("remove()"). Generic names are
+accepted here too:
+#cmd("rename(\"MYUSER.OLD.*\", \"MYUSER.NEW.*\")") renames every data set
+#cmd("MYUSER.OLD.")#var("x") to #cmd("MYUSER.NEW.")#var("x"). A program that
+takes names from others has to refuse #cmd("*") itself. A data set that is
+not cataloged is renamed with #cmd("__renamev()"), a member of it with
 #cmd("__renmemv()").
 
 === Related
