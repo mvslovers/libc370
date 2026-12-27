@@ -177,14 +177,22 @@ TPUTWRIV STH   R5,0(,R4)          FILL RDW
          SPACE 1
 WRITEEX  TM    IOPFLAGS,IOFCURSE  RECURSION REQUESTED?
          BNZ   WRITMORE
-         TM    IOSFLAGS,IOFX37    Out of space on this data set?
+*  R8 -> the I/O error status.  fclose() of a dead module's stream
+*  writes its last record through here; an area opened by a library
+*  up to 2.11.0 has the status at another offset, and ends there
+*  (#944).
+         LA    R8,IOSFLAGS
+         CLI   SYNAD24+3,IOSFLAGS-SYNAD24  This layout?
+         BE    *+8                Yes
+         LA    R8,IOSFLAG0        No, the old one
+         TM    0(R8),IOFX37       Out of space on this data set?
          BNZ   WRITENOS           Yes; its own rc, see below (#176)
-         TM    IOSFLAGS,IOFSYNAD  I/O error during physical write?
+         TM    0(R8),IOFSYNAD     I/O error during physical write?
          BNZ   WRITEIOE           Yes; hand it to the caller (#147)
          FUNEXIT RC=0
          SPACE 1
-WRITEIOE NI    IOSFLAGS,255-IOFSYNAD  Reset; error goes to the caller
-         OI    IOSFLAGS,IOFWFAIL  ... and no STOW at CLOSE (#524)
+WRITEIOE NI    0(R8),255-IOFSYNAD  Reset; error goes to the caller
+         OI    0(R8),IOFWFAIL     ... and no STOW at CLOSE (#524)
          FUNEXIT RC=8
          SPACE 1
 *  The x37 exit ran and asked IFG0554T for RC=1, so SYNAD was driven
@@ -192,8 +200,8 @@ WRITEIOE NI    IOSFLAGS,255-IOFSYNAD  Reset; error goes to the caller
 *  separate return code because the C layer has to tell ENOSPC from
 *  EIO: out of space is the caller's problem to solve, a bad track is
 *  not, and #149 needs the difference (#176).
-WRITENOS NI    IOSFLAGS,255-IOFSYNAD-IOFX37  Reset both
-         OI    IOSFLAGS,IOFWFAIL  ... and no STOW at CLOSE (#524)
+WRITENOS NI    0(R8),255-IOFSYNAD-IOFX37  Reset both
+         OI    0(R8),IOFWFAIL     ... and no STOW at CLOSE (#524)
          FUNEXIT RC=12
 *
          LTORG ,
