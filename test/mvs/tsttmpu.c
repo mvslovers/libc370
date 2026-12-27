@@ -18,6 +18,11 @@
  * TSTTMPR the same source against the installed one (red).  The outer
  * program is the same in both steps.
  *
+ * The test needs at least 2 CPUs (MVS/CE: MVSCE_NUMCPU=2).  With 1 CPU
+ * the runs of the tasks need not overlap, the GRT check fails and GREEN
+ * ends with CC 0008 although names and files are right; RED shows no
+ * S213 then, only names that come twice.
+ *
  * Build:   make build
  *          cc370 -O1 -Wall -Werror -Iinclude -L build/sdk \
  *                test/mvs/tsttmpu.c -o TSTTMPU -flinker-output=iebcopy
@@ -128,8 +133,8 @@ int main(int argc, char **argv)
             files += run[t][l].files;
             wrong += run[t][l].wrong;
         }
-        /* the first runs of the tasks overlap, so none can have the
-           storage of another */
+        /* with 2 or more CPUs the first runs of the tasks overlap, so
+           none can have the storage of another */
         for (i = 0; i < t; i++)
             if (run[t][0].grt == run[i][0].grt) samegrt++;
     }

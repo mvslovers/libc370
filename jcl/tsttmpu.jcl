@@ -10,6 +10,10 @@
 //* Expected: GREEN CC 0000; RED CC 0008, with IEC143I 213-04 in the
 //* job log and names that come twice.
 //*
+//* Needs at least 2 CPUs.  With 1 CPU the GRT check fails and GREEN
+//* ends CC 0008 although names and files are right; RED shows no S213
+//* then, only names that come twice.
+//*
 //* Run:     MVS/CE with 2 CPUs, JOB00038, 2026-12-27: GREEN CC 0000,
 //*          256 of 256 streams, 512 names, none twice; RED (LIBC/370
 //*          2.30.0) CC 0008, 10 of 32 runs S213, 336 of 352 names
