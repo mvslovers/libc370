@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.30.3] - 2026-12-27
+
 ### Fixed
 - **`remove()`, `rename()` and `__listc()` check what they are given before they
   call IDCAMS (#952).** They wrote it into the IDCAMS command as it was. What is
