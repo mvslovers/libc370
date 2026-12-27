@@ -819,3 +819,4 @@ src/dynit/dynfree.c	src/dynit/dynfree.c	new after 2.23.0 (#52): dynfree() of <dy
 src/dynit/dynreq.h	src/dynit/dynreq.h	area-local private header, new after 2.23.0 (#52): the request of <dynit.h>
 src/internal/tskey.h	src/internal/tskey.h	shared private header, new after 2.24.0 (#693): the task's own PSW key for state the library creates on first use
 src/internal/vsopen.h	src/internal/vsopen.h	shared private header, new after 2.24.1 (#623): the body of __vsopen() with a call before OPEN, for __vsopenx()
+src/stdio/@@asetln.asm	src/stdio/@@asetln.asm	new after 2.30.2 (#944): record the length of a DCB work area that 2.13.0 to 2.30.2 obtained
