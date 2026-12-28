@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+- **An abend in `OPEN` no longer leaves the data set allocated (#945).**
+  `fopen()` allocates a data set name and opens it afterwards. When `OPEN`
+  abended -- 913 for a data set the user may not open -- and the caller caught
+  the abend with `try()`, the DD, the storage of the stream and its work areas
+  stayed until the end of the job step: another DD and about 1 KB with every
+  call, and no other job got the data set if it was allocated for writing.
+  `fopen()` now releases them while the abend is on its way to the caller. The
+  abend still reaches the caller with its code and PSW, and `fopen()` does not
+  return `NULL` for it. A DD named with `dd:` stays allocated. `freopen()`
+  opens through the same code. With all ten `__estae()` levels in use `fopen()`
+  opens as before, without this protection. A program with `fopen()` grows by
+  about 850 bytes, one that only uses the standard streams by about 150.
+  Relink a program to get the fix.
+
 ## [2.30.3] - 2026-12-28
 
 ### Fixed

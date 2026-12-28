@@ -1,6 +1,7 @@
 # Where every library source and private header goes in phase 3 (#278, D9).
 # today	target	why.  Maintained by hand; sdk/srcmap.py moves and checks.
 asm/@@aclose.asm	src/stdio/@@aclose.asm	BSAM, the I/O under stdio (src/internal/bsam.h)
+src/stdio/@@aodrop.asm	src/stdio/@@aodrop.asm	new after 2.30.3 (#945): frees the work areas of an __aopen() that abended
 asm/@@adisc.asm	src/stdio/@@adisc.asm	BSAM, the I/O under stdio (src/internal/bsam.h)
 asm/@@aline.asm	src/stdio/@@aline.asm	BSAM, the I/O under stdio (src/internal/bsam.h)
 asm/@@anote.asm	src/stdio/@@anote.asm	BSAM, the I/O under stdio (src/internal/bsam.h)
