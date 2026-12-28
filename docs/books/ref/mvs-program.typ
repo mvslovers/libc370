@@ -1133,7 +1133,7 @@ abend report.
 ESTAE is available to every program, in problem state as in supervisor
 state. Each task keeps its own stack of recovery routines in its task
 anchor, at most ten deep. #cmd("try()") uses one level for the duration of
-the call.
+the call, and so does #cmd("fopen()") (@std-stdio-fopen).
 
 The type #cmd("SDWA") and its fields are mapped by
 #cmd("<ibm/mvs/ihasdwa.h>"), which #cmd("<mvs/recovery.h>") includes.

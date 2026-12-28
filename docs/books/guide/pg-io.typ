@@ -456,6 +456,38 @@ a missing DD, a data set that is not cataloged, a refused allocation --
 Report the name that could not be opened rather than #cmd("errno"), as the
 examples in this chapter do.
 
+#idx("abend", "in OPEN")#idx("S913 abend", "fopen")#idx("try", "around fopen")
+Not every open that fails returns #cmd("NULL"). When MVS ends the OPEN with
+an abend -- 913 when the user may not open the data set, 213 when the data
+set is not on the volume it is cataloged on -- #cmd("fopen()") does not
+return, and the abend ends the program like any other. A program that has
+to go on calls #cmd("fopen()") in a function of its own, under
+#cmd("try()") (@pg-errors-try), and takes the stream back through an
+argument:
+
+```
+static void
+openit(const char *name, FILE **fp)
+{
+    *fp = fopen(name, "w");
+}
+
+    FILE *fp = NULL;
+    int   rc = try(openit, name, &fp);
+
+    if (rc > 0)         /* the OPEN abended */
+        printf("%s: abend S%03X\n", name, (rc >> 12) & 0xFFF);
+    else if (!fp)
+        printf("%s: not opened\n", name);
+```
+
+The program includes #cmd("<mvs/recovery.h>") for #cmd("try()"). It has
+nothing to clean up after such an abend: #cmd("fopen()") releases the DD it
+allocated and its storage while the abend is on its way to #cmd("try()"),
+and a DD that the JCL or the program allocated stays. This needs LIBC/370
+2.30.4 or later\; up to 2.30.3 both stayed until the step ended, and a data
+set allocated #cmd("DISP=OLD") for writing was held for that long.
+
 #idx("abend", "and open streams")
 When a program abends, no stream is closed. The records still in the
 buffers, among them the last block of every output data set, are lost,

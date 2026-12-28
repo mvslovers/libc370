@@ -704,6 +704,15 @@ What later 2.x releases ask of a program or a build:
       behind the string\; that is no match now. #cmd("__listds()"),
       #cmd("__listpd()"), #cmd("__walkpd()"), #cmd("__listvl()") and
       #cmd("jesjob()") filter with it.],
+      [Link the program again.],
+    [2.30.4], [An abend in #cmd("OPEN") inside #cmd("fopen()"), such as
+      #cmd("S913"), releases the DD that #cmd("fopen()") allocated and its
+      storage before it reaches the caller. Up to 2.30.3 a program that
+      recovered with #cmd("try()") kept both until the step ended, and a
+      data set allocated #cmd("DISP=OLD") for writing was held for that
+      long. The abend code is the same, and #cmd("fopen()") still does not
+      return. #cmd("fopen()") takes one of the ten #cmd("__estae()") levels
+      while it runs.],
       [Link the program again.]
   )
 ] <pg-migrate-since-tab>
