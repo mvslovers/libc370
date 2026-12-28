@@ -19,6 +19,10 @@ int __aclose(void *handle);
    that the next __aclose() writes nothing (#168).  Clears IOFLDATA, IOFLSDW,
    BUFFCURR and KEPTREC; issues no MVS service. */
 void __adisc(void *handle);
+/* __aodrop() - free the work areas of an __aopen() that abended (#945).
+   While the OPEN runs, *asmbuf holds the handle to give here.  0 freed,
+   4 the DCB is open and both areas stay. */
+int __aodrop(void *handle);
 
 #ifdef MUSIC
 int __system(int len, const char *command);

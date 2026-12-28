@@ -77,21 +77,21 @@ __stdlz(int which)
         st = tskey();               /* the FILE in the task's key (#693) */
         switch (which) {
         case 0:
-            *slot = __fpopn("dd:SYSIN", "r", 0, 0);
-            if (!*slot) *slot = __fpopn("'NULLFILE'", "r", 0, 0);
+            *slot = __fpopn("dd:SYSIN", "r", 0, 0, 0);
+            if (!*slot) *slot = __fpopn("'NULLFILE'", "r", 0, 0, 0);
             break;
         case 1:
-            *slot = __fpopn("*SYSPRINT", "w", 0, 0);
+            *slot = __fpopn("*SYSPRINT", "w", 0, 0, 0);
             if (!*slot) {
                 lost("stdout (SYSPRINT)");
-                *slot = __fpopn("'NULLFILE'", "w", 0, 0);
+                *slot = __fpopn("'NULLFILE'", "w", 0, 0, 0);
             }
             break;
         default:
-            *slot = __fpopn("*SYSTERM", "w", 0, 0);
+            *slot = __fpopn("*SYSTERM", "w", 0, 0, 0);
             if (!*slot) {
                 lost("stderr (SYSTERM)");
-                *slot = __fpopn("'NULLFILE'", "w", 0, 0);
+                *slot = __fpopn("'NULLFILE'", "w", 0, 0, 0);
             }
             break;
         }

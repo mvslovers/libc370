@@ -884,6 +884,15 @@ DD is allocated as @std-stdio-alloc describes.
 A pointer to the stream, or #cmd("NULL") if the stream could not be
 opened.
 
+#idx("abend", "in OPEN")#idx("S913 abend", "fopen")
+When MVS ends the OPEN with an abend -- 913 when the user may not open the
+data set, 213 when the data set is not on the volume it is cataloged on --
+#cmd("fopen()") does not return. The abend reaches the caller with its code
+and ends the program unless a recovery routine such as #cmd("try()") catches
+it. On the way #cmd("fopen()") releases what it had obtained: the DD it
+allocated for a data set name, and its storage. A DD named with
+#cmd("DD:") stays allocated.
+
 === Errors
 
 #deflist(width: 1.1in,
@@ -909,6 +918,10 @@ cataloged, a mode that is not valid, a refused allocation -- the value of
 
 - Each stream that #cmd("fopen()") allocates occupies a DD until
   #cmd("fclose()").
+- #cmd("fopen()") sets a recovery routine of its own for the time of the
+  call. A program that already holds all ten #cmd("__estae()") levels gets
+  none: the data set opens as usual, but an abend in OPEN leaves it
+  allocated until the step ends.
 - For a data set name, an existing data set is allocated
   #cmd("DISP=OLD") for writing, which holds it exclusively until the stream
   is closed. A member is allocated #cmd("DISP=SHR").
