@@ -887,11 +887,15 @@ opened.
 #idx("abend", "in OPEN")#idx("S913 abend", "fopen")
 When MVS ends the OPEN with an abend -- 913 when the user may not open the
 data set, 213 when the data set is not on the volume it is cataloged on --
-#cmd("fopen()") does not return. The abend reaches the caller with its code
-and ends the program unless a recovery routine such as #cmd("try()") catches
-it. On the way #cmd("fopen()") releases what it had obtained: the DD it
-allocated for a data set name, and its storage. A DD named with
-#cmd("DD:") stays allocated.
+#cmd("fopen()") does not return, and it does not give #cmd("NULL") for it.
+The abend reaches the caller with its code and ends the program unless a
+recovery routine such as #cmd("try()") catches it. On the way
+#cmd("fopen()") releases what it had obtained: the DD it allocated and its
+storage. A DD named with #cmd("DD:") stays allocated.
+
+Up to LIBC/370 2.30.3 nothing was released: the DD and the storage stayed
+until the step ended, and a data set allocated #cmd("DISP=OLD") for
+writing was held for that long.
 
 === Errors
 
@@ -919,9 +923,12 @@ cataloged, a mode that is not valid, a refused allocation -- the value of
 - Each stream that #cmd("fopen()") allocates occupies a DD until
   #cmd("fclose()").
 - #cmd("fopen()") sets a recovery routine of its own for the time of the
-  call. A program that already holds all ten #cmd("__estae()") levels gets
-  none: the data set opens as usual, but an abend in OPEN leaves it
+  call. It takes one of the ten #cmd("__estae()") levels and gives it back,
+  also after an abend. A program that already holds all ten gets no
+  routine: the data set opens as usual, but an abend in OPEN leaves it
   allocated until the step ends.
+- That routine releases nothing when the task is being terminated and MVS
+  enters it only to clean up (#cmd("SDWACLUP"), @mvs-program-estae).
 - For a data set name, an existing data set is allocated
   #cmd("DISP=OLD") for writing, which holds it exclusively until the stream
   is closed. A member is allocated #cmd("DISP=SHR").
@@ -1200,6 +1207,12 @@ Those of #cmd("fopen()"). See also the notes.
   fails, #var("stream") stays open on its old data set and can be used as
   before\; C99 requires it to be closed. Up to release 2.22.0 its error
   indicator was set as well, which refused every later read and write.
+- An abend in the open reaches the caller as it does for #cmd("fopen()"),
+  and #var("stream") stays open on its old data set.
+  #note[*A defect* (libc370\#972): when #cmd("try()") catches such an
+    abend, #cmd("freopen()") has not released the lock it took on
+    #var("stream"). The calling task can go on using the stream\; another
+    task that uses it waits.]
 - #var("filename") must not be a null pointer: a change of mode on the
   same data set is not supported, and #cmd("freopen()") returns
   #cmd("NULL").
