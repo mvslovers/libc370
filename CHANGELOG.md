@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.30.4] - 2026-12-29
+
 ### Fixed
 - **An abend in `OPEN` no longer leaves the data set allocated (#945).**
   `fopen()` allocates a data set name and opens it afterwards. When `OPEN`
