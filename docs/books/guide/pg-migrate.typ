@@ -726,6 +726,18 @@ What later 2.x releases ask of a program or a build:
       another catalog catalogs it there.],
       [Link the program again. Test the result for 0, and use #cmd("errno")
       for the reason. A program with several tasks has to allow for the
-      exceptions.]
+      exceptions.],
+    [2.31.0], [After an abend, #cmd("try()"), and with it #cmd("__linkt()"),
+      #cmd("__linkds()") and #cmd("__linkdsx()"), closes the streams of a
+      load module linked with an earlier release correctly. Up to 2.30.5 a
+      module linked before 2.13.0 that abended with a stream open came back
+      with #cmd("SA0A"), #cmd("S30A") or #cmd("S0C4") instead of its own
+      abend code, and about 330 KB stayed allocated each time. A module
+      linked with 2.13.0 or 2.14.0 now leaves 8 bytes allocated for each such
+      stream (up to 16 for a terminal or an EXCP tape), and so does one linked
+      with 2.15.0 to 2.30.5 that has a start-up of its own and does not call
+      #cmd("__rtinit()").],
+      [Link the program that calls these functions again with 2.31.0, for
+      example a server. The modules it calls need no link-edit.]
   )
 ] <pg-migrate-since-tab>
