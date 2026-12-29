@@ -31,15 +31,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     - `rename()` of or to a generation name (`GnnnnVnn`), of a data set that
       has aliases (`ALTER` keeps them), and by a caller who may not update the
       catalog of the new name. That last case also writes a security message
-      to the job log.
+      to the job log;
+    - on a system without a security product, a data set with the RACF
+      indicator in its DSCB.
   - A failure between the volume and the catalog step:
     - `remove()` deleted the data set but could not uncatalog it: it fails
       with `EIO` and the entry stays. A second `remove()` fails with `ENOENT`.
       Delete the entry with IDCAMS `DELETE name NOSCRATCH`.
     - `rename()` could not change the catalog: it renames the data set back.
-      If that fails too, the data set keeps the new name on the volume and the
-      old entry points at nothing: `DELETE oldname NOSCRATCH`, and if the new
-      name is not cataloged, `DEFINE NONVSAM` it.
+      If that fails too, `rename()` fails with `EIO`, the data set keeps the
+      new name on the volume and the old entry points at nothing:
+      `DELETE oldname NOSCRATCH`, and if the new name is not cataloged,
+      `DEFINE NONVSAM` it.
+    - `rename()` cataloged the new name, could not remove the old entry,
+      renamed the data set back and then could not remove the new entry
+      either: it fails with `EIO` and the new name points at nothing.
+      `DELETE newname NOSCRATCH`.
 
 - **An abend in `OPEN` no longer leaves the data set allocated (#945).**
   `fopen()` allocates a data set name and opens it afterwards. When `OPEN`

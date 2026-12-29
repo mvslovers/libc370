@@ -80,13 +80,16 @@ __asm__("\n&FUNC    SETC '__dsnams'");
 int
 __dsnams(const char *cmd)
 {
+    int     before = errno;
     int     err = 0;
     int     rc;
 
     errno = 0;
     rc = idcams_sysprint(reason, &err, "%s", cmd);
+    /* no library function leaves errno 0 behind (C99 7.5) */
+    if (rc == 0) errno = before;
     /* rc below 0: IDCAMS was not called, errno is what that left */
-    if (rc > 0) errno = err ? err : EIO;
+    else if (rc > 0) errno = err ? err : EIO;
     else if (rc < 0 && errno == 0) errno = EIO;
     return rc;
 }

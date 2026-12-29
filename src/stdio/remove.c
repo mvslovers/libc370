@@ -20,7 +20,7 @@ remove(const char *filename)
     const char *lp;
     const char *rp;
     char name[IDCNAM_SIZE];
-    char dsn[DSN_SIZE];
+    char whole[DSN_SIZE];
     DSNENT ent;
 
     /* one data set name and nothing else; name is filename without the
@@ -88,8 +88,8 @@ remove(const char *filename)
        SCRATCH, then UNCATALOG.  Everything __dsnfind() does not take goes the
        way it always did. */
     lock(idcams,0);
-    if (__dsnname(name, dsn) == 0 && __dsnfind(dsn, &ent) == 0) {
-        ret = __dsndel(dsn, &ent);
+    if (__dsnname(name, whole) == 0 && __dsnfind(whole, &ent) == 0) {
+        ret = __dsndel(whole, &ent);
     }
     else {
         ret = __dsnams(buf);

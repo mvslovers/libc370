@@ -20,6 +20,10 @@
 ** be a cataloged non-VSAM data set on one volume is left to IDCAMS.  So is
 ** every name the caller may not alter: that is asked with racf_auth() before
 ** the first change, and SCRATCH and RENAME are not relied on for it.
+**
+** Without a security product (CVTRAC zero) SVC 130 is the stub of MVS, which
+** abends SE82: nothing is asked then, and a data set whose DSCB has the RACF
+** indicator, for which SCRATCH and RENAME would ask, is left to IDCAMS.
 */
 #include <errno.h>
 #include <string.h>
@@ -38,6 +42,7 @@
 /* offsets in the format 1 DSCB as __dscbdv() returns it, without the key */
 #define DS1DSORG        38          /* data set organization            */
 #define DS1DSIND        49          /* indicators                       */
+#define DS1RACF         0x40        /* .. DS1DSIND: RACF protected      */
 #define DS1SECTY        0x10        /* .. DS1DSIND: password protected  */
 #define DS1WRSEC        0x04        /* .. DS1DSIND: ... for writing     */
 
@@ -76,11 +81,13 @@ scan(void *arg, int msgno, const char *rec, int len)
     if (strstr(line, "ALIAS----")) lc->aliased = 1;
 }
 
-/* 1 when RACF lets the caller alter dsn, or has no profile for it.  Asked
-   for the ACEE that SCRATCH and RENAME use themselves. */
+/* 1 when RACF lets the caller alter dsn, or has no profile for it, and when
+   there is no security product to ask.  Asked for the ACEE that SCRATCH and
+   RENAME use themselves. */
 static int
 mayalter(const char *dsn)
 {
+    if (!__dsnrac()) return 1;
     return racf_auth(NULL, "DATASET", dsn, RACF_ATTR_ALTER) <= 4;
 }
 
@@ -105,6 +112,7 @@ __dsnfind(const char *dsn, DSNENT *ent)
     memset(&dscb, 0, sizeof(dscb));
     if (__dscbdv(dsn, ent->vol, &dscb) != 0) return -1;
     if (ds1[DS1DSIND] & (DS1SECTY | DS1WRSEC)) return -1;
+    if ((ds1[DS1DSIND] & DS1RACF) && !__dsnrac()) return -1;
     /* physical sequential, partitioned, direct, or none yet; VSAM and ISAM
        are not */
     if (ds1[DS1DSORG] & 0x80) return -1;
@@ -120,49 +128,13 @@ __dsnfind(const char *dsn, DSNENT *ent)
     return 0;
 }
 
-/* CATALOG or UNCATALOG (SVC 26); vols is the volume list of a LOCATE, or
-   NULL.  Returns register 15; *why, when not NULL, is the catalog return
-   code in register 0. */
-static int
-catalog(unsigned flags, const char *dsn, const void *vols, int *why)
-{
-    struct {
-        unsigned    flags;
-        const char  *dsn;
-        const void  *cvol;
-        const void  *vols;
-    }       parms;
-    char    name[44];
-    int     rc;
-    int     r0;
-
-    memset(name, ' ', sizeof(name));
-    memcpy(name, dsn, strlen(dsn));
-    parms.flags = flags;
-    parms.dsn   = name;
-    parms.cvol  = NULL;
-    parms.vols  = vols;
-
-    __asm__ __volatile__(
-    "LR\t1,%2\n\t"
-    "SVC\t26\n\t"
-    "LR\t%0,15\n\t"
-    "LR\t%1,0"
-    : "=r" (rc), "=r" (r0)
-    : "r" (&parms)
-    : "0", "1", "14", "15", "memory");
-
-    if (why) *why = r0;
-    return rc;
-}
-
 __asm__("\n&FUNC    SETC '__dsndel'");
 int
 __dsndel(const char *dsn, const DSNENT *ent)
 {
     if (__scratch(dsn, ent->vol, 0) != 0) return 8;
 
-    if (catalog(CAMLST_UNCAT, dsn, NULL, NULL) != 0) {
+    if (__dsncam(CAMLST_UNCAT, dsn, NULL, NULL) != 0) {
         /* the data set is gone, its catalog entry is not */
         errno = EIO;
         return 8;
@@ -171,22 +143,22 @@ __dsndel(const char *dsn, const DSNENT *ent)
 }
 
 /* The volume step comes first, so that a RENAME that is refused (the data set
-** in use, a volume that does not take it) has changed nothing.  Then the new name is
-** cataloged before the old entry goes, so that the data set has an entry at
-** every point where the rename can be undone, and undoing it is one RENAME.
+** in use, a volume that does not take it) has changed nothing.  Then the new
+** name is cataloged before the old entry goes, so that the data set has an
+** entry at every point where the rename can be undone, and undoing it is one
+** RENAME.
 **
 ** CATALOG asks for update authority on the catalog, ALTER NEWNAME does not.
 ** For a caller without it the RENAME is undone and -1 sends the rename the
-** way it went before.  Should the RENAME back be refused, ALTER NEWNAME
-** finds no data set to rename and renames the catalog entry alone, which is
-** what is left to do. */
+** way it went before.  Should the RENAME back fail, that way is closed too:
+** ALTER NEWNAME finds no data set under the old name, ends with catalog
+** return code 98 and changes nothing.  The rename fails with EIO then. */
 __asm__("\n&FUNC    SETC '__dsnren'");
 int
 __dsnren(const char *dsn, const char *newdsn, const DSNENT *ent)
 {
     LOCWORK other;
     int     why;
-    int     e;
 
     if (!mayalter(newdsn)) return -1;
 
@@ -198,19 +170,23 @@ __dsnren(const char *dsn, const char *newdsn, const DSNENT *ent)
 
     if (__renamev(dsn, ent->vol, newdsn) != 0) return 8;
 
-    if (catalog(CAMLST_CAT, newdsn, &ent->cat, &why) != 0) {
-        e = (why == CAT_DUPLICATE) ? EEXIST : EIO;
-        __renamev(newdsn, ent->vol, dsn);
+    if (__dsncam(CAMLST_CAT, newdsn, &ent->cat, &why) != 0) {
+        if (__renamev(newdsn, ent->vol, dsn) != 0) {
+            /* the data set keeps the new name, the old entry points at
+               nothing: whatever CATALOG said */
+            errno = EIO;
+            return 8;
+        }
         if (why == CAT_SECURITY) return -1;
-        errno = e;
+        errno = (why == CAT_DUPLICATE) ? EEXIST : EIO;
         return 8;
     }
 
-    if (catalog(CAMLST_UNCAT, dsn, NULL, NULL) != 0) {
+    if (__dsncam(CAMLST_UNCAT, dsn, NULL, NULL) != 0) {
         /* should this RENAME fail, the data set keeps the new name, and
            the old entry points at nothing */
         if (__renamev(newdsn, ent->vol, dsn) == 0)
-            catalog(CAMLST_UNCAT, newdsn, NULL, NULL);
+            __dsncam(CAMLST_UNCAT, newdsn, NULL, NULL);
         errno = EIO;
         return 8;
     }

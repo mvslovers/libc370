@@ -36,7 +36,16 @@ extern int __dsndel(const char *dsn, const DSNENT *ent)         asm("@@DSNDEL");
 extern int __dsnren(const char *dsn, const char *newdsn,
                     const DSNENT *ent)                          asm("@@DSNREN");
 
-/* idcams(), and errno set from what IDCAMS printed when it failed */
+/* CATALOG or UNCATALOG (SVC 26): register 15, and in *why, when not NULL,
+   the catalog return code; see @@dsncam.c */
+extern int __dsncam(unsigned flags, const char *dsn, const void *vols,
+                    int *why)                                   asm("@@DSNCAM");
+
+/* CVTRAC: zero when no security product is active */
+extern const void *__dsnrac(void)                               asm("@@DSNRAC");
+
+/* idcams(); errno set from what IDCAMS printed when it failed, and left
+   as it was when it did not */
 extern int __dsnams(const char *cmd)                            asm("@@DSNAMS");
 
 #endif

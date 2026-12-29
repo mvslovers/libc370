@@ -34,7 +34,7 @@
  *  (10) remove() and rename() of a data set (#975): which names are offered
  *       to __dsnfind(), what goes past IDCAMS and what goes to it, and that
  *       lock(idcams) is released on every way.
- *  (11) errno for what IDCAMS printed.
+ *  (11) errno for what IDCAMS printed, and left alone when it worked.
  *
  * In (1) to (9) __dsnfind() answers -1, so every data set goes to IDCAMS.
  *
@@ -514,6 +514,16 @@ static void reasons(void)
     reason_of(8, 0, 0, 0, 0, EIO);
     reason_of(8, 3012, gone, 3009, denied, ENOENT);
     reason_of(-1, 0, 0, 0, 0, EIO);
+
+    /* a call that works leaves the errno of an earlier one (C99 7.5) */
+    reset();
+    the_errno = ERANGE;
+    check(tst_remove("A.B") == 0 && ncmd == 1 && the_errno == ERANGE,
+          "errno is left alone", "remove()");
+    reset();
+    the_errno = ERANGE;
+    check(tst_rename("A.B", "A.C") == 0 && ncmd == 1 && the_errno == ERANGE,
+          "errno is left alone", "rename()");
 }
 
 int main(void)
