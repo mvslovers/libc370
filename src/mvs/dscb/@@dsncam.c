@@ -48,8 +48,7 @@ __asm__("\n&FUNC    SETC '__dsnrac'");
 const void *
 __dsnrac(void)
 {
-    unsigned    *psa = (unsigned *)0;
-    CVT         *cvt = (CVT *)psa[16/4];
+    const CVT   *cvt = CVTPTR;
 
     return cvt->cvtrac;
 }
