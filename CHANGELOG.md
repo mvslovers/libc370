@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Fixed
+- **`racf_login()` clears its local work areas before it returns.** Behaviour
+  and interface are unchanged. Relink a program to get the change.
 - **`remove()` and `rename()` of a data set no longer fail or hang next to
   other tasks (#975).** Both went through IDCAMS `DELETE` and `ALTER NEWNAME`
   in the caller's address space. With another task allocating or opening data
