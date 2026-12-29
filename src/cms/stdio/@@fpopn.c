@@ -64,7 +64,8 @@ canon(char *out, const CMSID *id)
 
 FILE *
 __fpopn(const char *fn, const char *mode,
-        int (*tsoname)(FILE *fp, const char *fn), int (*dsalloc)(FILE *fp))
+        int (*tsoname)(FILE *fp, const char *fn), int (*dsalloc)(FILE *fp),
+        FILE **pending)
 {
     CLIBGRT *grt    = __grtget();
     int     err     = 1;
@@ -75,6 +76,7 @@ __fpopn(const char *fn, const char *mode,
 
     (void)tsoname;
     (void)dsalloc;
+    (void)pending;          /* no allocation here that an abend could leave */
 
     if (!fn || !mode) {
         errno = EINVAL;
