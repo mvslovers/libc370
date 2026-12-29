@@ -1,0 +1,59 @@
+//TSTRCVAB JOB (SYS),'RECV TSTFOPAB',CLASS=A,MSGCLASS=H,
+//             MSGLEVEL=(1,1)
+//*
+//* RECEIVE the #945 probe into a scratch PDS and allocate the data
+//* sets it opens.  RECEIVE cannot merge and the data sets may be left
+//* from a run before, so the old ones go first.  Staging:
+//* IBMUSER.LIBC370.FABXMIT, this probe's own.  Build and pack as
+//* test/mvs/tstfopab.c says.
+//*
+//DEL      EXEC PGM=IEFBR14
+//D1       DD  DSN=IBMUSER.LIBC370.FABSCR,DISP=(MOD,DELETE),
+//             UNIT=SYSDA,SPACE=(TRK,(1,1,1))
+//D2       DD  DSN=IBMUSER.LIBC370.NOWRITE,DISP=(MOD,DELETE),
+//             UNIT=SYSDA,SPACE=(TRK,(1,1))
+//D3       DD  DSN=IBMUSER.LIBC370.NOWRDD,DISP=(MOD,DELETE),
+//             UNIT=SYSDA,SPACE=(TRK,(1,1))
+//D4       DD  DSN=IBMUSER.LIBC370.NOWRPDS,DISP=(MOD,DELETE),
+//             UNIT=SYSDA,SPACE=(TRK,(1,1,1))
+//*
+//UNCAT    EXEC PGM=IDCAMS
+//SYSPRINT DD  SYSOUT=*
+//SYSIN    DD  *
+  DELETE IBMUSER.LIBC370.NOWRGONE NONVSAM NOSCRATCH
+  SET MAXCC = 0
+/*
+//RECV     EXEC PGM=IKJEFT01,DYNAMNBR=20,REGION=6144K
+//SYSTSPRT DD  SYSOUT=*
+//SYSTSIN  DD  *
+  RECEIVE INDSN('IBMUSER.LIBC370.FABXMIT')
+/*
+//GEN      EXEC PGM=IEBGENER
+//SYSPRINT DD  SYSOUT=*
+//SYSIN    DD  DUMMY
+//SYSUT1   DD  *
+AS ALLOCATED
+/*
+//SYSUT2   DD  DSN=IBMUSER.LIBC370.NOWRITE,DISP=(NEW,CATLG),
+//             UNIT=SYSDA,SPACE=(TRK,(1,1)),
+//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=3120)
+//MORE     EXEC PGM=IEFBR14
+//M1       DD  DSN=IBMUSER.LIBC370.NOWRDD,DISP=(NEW,CATLG),
+//             UNIT=SYSDA,SPACE=(TRK,(1,1)),
+//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=3120,DSORG=PS)
+//M2       DD  DSN=IBMUSER.LIBC370.NOWRPDS,DISP=(NEW,CATLG),
+//             UNIT=SYSDA,SPACE=(TRK,(1,1,2)),
+//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=3120,DSORG=PO)
+//* a first member writes the directory
+//DIR      EXEC PGM=IEBGENER
+//SYSPRINT DD  SYSOUT=*
+//SYSIN    DD  DUMMY
+//SYSUT1   DD  *
+AS ALLOCATED
+/*
+//SYSUT2   DD  DISP=SHR,DSN=IBMUSER.LIBC370.NOWRPDS(OLDM)
+//* a catalog entry for a data set the volume does not hold (S213)
+//GONE     EXEC PGM=IEFBR14
+//G1       DD  DSN=IBMUSER.LIBC370.NOWRGONE,DISP=(OLD,CATLG),
+//             VOL=REF=IBMUSER.LIBC370.NOWRITE
+//

@@ -884,6 +884,19 @@ DD is allocated as @std-stdio-alloc describes.
 A pointer to the stream, or #cmd("NULL") if the stream could not be
 opened.
 
+#idx("abend", "in OPEN")#idx("S913 abend", "fopen")
+When MVS ends the OPEN with an abend -- 913 when the user may not open the
+data set, 213 when the data set is not on the volume it is cataloged on --
+#cmd("fopen()") does not return, and it does not give #cmd("NULL") for it.
+The abend reaches the caller with its code and ends the program unless a
+recovery routine such as #cmd("try()") catches it. On the way
+#cmd("fopen()") releases what it had obtained: the DD it allocated and its
+storage. A DD named with #cmd("DD:") stays allocated.
+
+Up to LIBC/370 2.30.3 nothing was released: the DD and the storage stayed
+until the step ended, and a data set allocated #cmd("DISP=OLD") for
+writing was held for that long.
+
 === Errors
 
 #deflist(width: 1.1in,
@@ -909,6 +922,13 @@ cataloged, a mode that is not valid, a refused allocation -- the value of
 
 - Each stream that #cmd("fopen()") allocates occupies a DD until
   #cmd("fclose()").
+- #cmd("fopen()") sets a recovery routine of its own for the time of the
+  call. It takes one of the ten #cmd("__estae()") levels and gives it back,
+  also after an abend. A program that already holds all ten gets no
+  routine: the data set opens as usual, but an abend in OPEN leaves it
+  allocated until the step ends.
+- That routine releases nothing when the task is being terminated and MVS
+  enters it only to clean up (#cmd("SDWACLUP"), @mvs-program-estae).
 - For a data set name, an existing data set is allocated
   #cmd("DISP=OLD") for writing, which holds it exclusively until the stream
   is closed. A member is allocated #cmd("DISP=SHR").
@@ -1187,6 +1207,12 @@ Those of #cmd("fopen()"). See also the notes.
   fails, #var("stream") stays open on its old data set and can be used as
   before\; C99 requires it to be closed. Up to release 2.22.0 its error
   indicator was set as well, which refused every later read and write.
+- An abend in the open reaches the caller as it does for #cmd("fopen()"),
+  and #var("stream") stays open on its old data set.
+  #note[*A defect* (libc370\#972): when #cmd("try()") catches such an
+    abend, #cmd("freopen()") has not released the lock it took on
+    #var("stream"). The calling task can go on using the stream\; another
+    task that uses it waits.]
 - #var("filename") must not be a null pointer: a change of mode on the
   same data set is not supported, and #cmd("freopen()") returns
   #cmd("NULL").
@@ -1458,7 +1484,8 @@ writes, for example, #cmd("DD:REPORT: No space left on device").
 
 == remove <std-stdio-remove>
 
-#idx("remove")
+#idx("remove")#idx("data set name", "accepted by remove and rename")
+#idx("generic name")#idx("generation data group", "remove")
 
 === Format
 
@@ -1473,28 +1500,176 @@ int remove(const char *filename);
 #cmd("remove()") deletes the data set or member that #var("filename")
 names. A name of the form #var("dsname")#cmd("(")#var("member")#cmd(")"),
 without quotes, deletes the member from its directory, with the data set
-allocated #cmd("DISP=SHR"). Any other name is deleted by the IDCAMS command
+allocated #cmd("DISP=SHR").
+
+#idx("SCRATCH macro", "by remove")#idx("UNCATALOG")
+A whole data set that is cataloged, is not a VSAM data set and is on one
+volume is deleted with the SCRATCH macro and then taken out of the catalog
+with UNCATALOG (SVC 26). Any other name, and a data set in one of the cases
+of @std-stdio-remove-idcams, is deleted by the IDCAMS command
 #cmd("DELETE") #var("filename"), with #var("filename") changed to
-uppercase.
+uppercase. Up to LIBC/370 2.30.4 IDCAMS deleted every whole data set.
+
+#var("filename") must be one data set name in one of these forms:
+
+```
+dsname     dsname(member)     'dsname'     'dsname(member)'
+```
+
+Each form may have #cmd("/")#var("password") behind it. Upper and lower
+case letters are accepted.
+
+#idx("blanks", "behind a data set name")
+Blanks at the end of #var("filename") are not part of the name.
+#cmd("remove()") cuts them off before it checks the name, so a name from a
+field padded with blanks can be passed as it is.
+
+#deflist(width: 0.8in,
+  [#var("dsname")], [1 to 44 characters: letters, digits and
+    #cmd("$ # @ - . * {"). #cmd("{") is X'C0'.],
+  [#var("member")], [1 to 8 characters: letters, digits and
+    #cmd("$ # @ + - {"). A relative generation, such as #cmd("0") or
+    #cmd("-1"), has this form too.],
+  [#var("password")], [1 to 8 characters: letters, digits and
+    #cmd("$ # @").],
+)
+
+Anything else is refused, and IDCAMS is not called: for example a blank
+before the name or inside it, a comma, an IDCAMS keyword behind the name,
+or a string of blanks only. A blank in front of the closing apostrophe is
+a blank inside the name. The library checks only these characters and
+lengths\; the rules for the qualifiers of a name are those of IDCAMS. Up to
+LIBC/370 2.30.2 the name was not checked, and a blank before a data set
+name was accepted.
 
 === Returns
 
-0 on success. For a member, the return code of #cmd("STOW") -- 8 when the
-member does not exist -- or a negative value when the data set could not
-be allocated or opened. For anything else, the highest condition code of
-IDCAMS -- 8 when the entry does not exist -- or a negative value when
-IDCAMS could not be called.
+0 on success. Otherwise:
+
+- For a member, the return code of #cmd("STOW") -- 8 when the member does
+  not exist -- or a negative value when the data set could not be allocated
+  or opened.
+- For a data set that the function deletes itself, 8.
+- For a data set that it leaves to IDCAMS, the highest condition code of
+  IDCAMS -- 8 when the entry does not exist -- or a negative value when
+  IDCAMS could not be called.
+- -1 with #cmd("errno") #cmd("EINVAL") when #var("filename") is
+  #cmd("NULL") or, without the blanks at its end, not one of the forms
+  above\; nothing is deleted then.
+
+#idx("errno", "of remove and rename")
+For a whole data set, a call that succeeds leaves #cmd("errno") unchanged,
+and a call that fails sets it (@std-stdio-remove-errno). Up to LIBC/370
+2.30.4 these failures did not set #cmd("errno").
+
+#tab(caption: [errno after remove() and rename() of a whole data set])[
+  #table(columns: (0.75in, 1fr),
+    [errno], [Meaning],
+    [#cmd("ENOENT")], [The data set does not exist.],
+    [#cmd("EEXIST")], [#cmd("rename()"): the new name exists already.],
+    [#cmd("EACCES")], [The request was refused.],
+    [#cmd("EBUSY")], [The data set is in use.],
+    [#cmd("EPERM")], [#cmd("remove()"): the expiration date has not
+      passed. On MVS 3.8j this date does not protect a data set today
+      (@mvs-datasets-scratch).],
+    [#cmd("EIO")], [An I/O error, or another failure.],
+  )
+] <std-stdio-remove-errno>
+
+#cmd("EBUSY") and #cmd("EPERM") are set only for a data set that the
+function handles itself. After IDCAMS the value is #cmd("ENOENT"),
+#cmd("EEXIST"), #cmd("EACCES") or #cmd("EIO"). The function's own way can
+also set the other values that #cmd("__scratch()") and #cmd("__renamev()")
+set (@mvs-datasets-scratch-tab). A request that is refused can also end with
+#cmd("EIO").
+
+=== Data Sets Left to IDCAMS <std-stdio-remove-idcams>
+
+#idx("IDCAMS", "used by remove and rename")#idx("hang", "remove and rename")
+#idx("SYSIGGV2")
+IDCAMS changes the volume out of catalog management, inside the address
+space of the program. Next to other tasks of the program that allocate,
+open or close data sets, #cmd("DELETE") can then fail, and
+#cmd("ALTER NEWNAME") can hang the job step. #cmd("CANCEL") has no effect
+on such a job, and the catalog resource #cmd("SYSIGGV2") stays held for the
+whole system. From LIBC/370 2.30.5 a cataloged data set on one volume that
+is not a VSAM data set no longer takes this way. The functions still run the
+IDCAMS command #cmd("LISTCAT") for it, which only reads the catalog entry.
+These cases still take the way of #cmd("DELETE") and #cmd("ALTER"), for
+#cmd("remove()") and #cmd("rename()"):
+
+- generic names, and names with a password\;
+- VSAM and ISAM data sets\;
+- data sets on more than one volume\;
+- password-protected data sets\;
+- a name that is not cataloged, whose volume is not online, or whose data
+  set is not on that volume\;
+- a name that the caller may not alter, for #cmd("rename()") the old or the
+  new one\;
+- on a system without a security product, a data set with the RACF
+  indicator in its DSCB.
+
+For #cmd("rename()") also:
+
+- a generation name (#cmd("G")#var("nnnn")#cmd("V")#var("nn")) as the old or
+  the new name\;
+- a data set that has aliases, which #cmd("ALTER") keeps\;
+- a caller who may not update the catalog of the new name. In this case the
+  system also writes a security message to the job log.
+
+A program that has several tasks and works on such data sets has to allow
+for this.
+
+=== When a Call Fails Halfway <std-stdio-remove-partial>
+
+#idx("catalog", "left behind by remove or rename")#idx("CANCEL", "during remove or rename")
+A data set that #cmd("remove()") or #cmd("rename()") handles itself is
+changed on the volume first and in the catalog afterwards. When the catalog
+step fails and the function cannot undo what it did before, the call returns
+8 with #cmd("errno") #cmd("EIO") and leaves one of these states. The entries
+are repaired with IDCAMS.
+
+- #cmd("remove()") deleted the data set but could not take it out of the
+  catalog: the entry stays. A second #cmd("remove()") fails with
+  #cmd("ENOENT"). Delete the entry with
+  #cmd("DELETE") #var("name") #cmd("NOSCRATCH").
+- #cmd("rename()") could not change the catalog: it renames the data set
+  back. When that fails too, the data set keeps the new name on the volume,
+  and the old entry points at nothing. Delete that entry with
+  #cmd("DELETE") #var("oldname") #cmd("NOSCRATCH"), and if the new name is
+  not cataloged, catalog it with #cmd("DEFINE NONVSAM").
+- #cmd("rename()") cataloged the new name, could not remove the old entry,
+  renamed the data set back and then could not remove the new entry either:
+  the new name points at nothing. Delete the entry with
+  #cmd("DELETE") #var("newname") #cmd("NOSCRATCH").
+
+A job that is cancelled or abends between the two steps can leave the same
+states. The data set is also not locked between the two steps: a data set of
+the same name that another job creates on the same volume in that time can
+be left without a catalog entry.
 
 === Notes
 
 - The name is a data set name as IDCAMS reads it, not a file name of
   #cmd("fopen()"): there is no #cmd("DD:") form, and no TSO prefix is
   added. A name without quotes is taken as fully qualified.
-- A name in parentheses that is not a member name, such as the relative
-  generation #cmd("GDG.BASE(0)"), is passed to IDCAMS.
-- IDCAMS needs the data set exclusively. A member deleted in the
-  #var("dsname")#cmd("(")#var("member")#cmd(")") form does not, so it can be
-  deleted while other jobs use the library.
+- A name with #cmd("*") is a generic name, and IDCAMS deletes every data
+  set it stands for: #cmd("remove(\"MYUSER.WORK.*\")") deletes all data
+  sets #cmd("MYUSER.WORK.")#var("x"). A program that takes names from
+  others has to refuse #cmd("*") itself.
+- A relative generation, such as #cmd("GDG.BASE(0)"), is passed to IDCAMS.
+  In tests on MVS/CE IDCAMS did not delete a generation named this way:
+  #cmd("remove()") returned 12, and the generation stayed. Its absolute
+  name, such as #cmd("GDG.BASE.G0001V00"), deletes it.
+- A whole data set that another job has allocated, or that a task of the
+  program has open, is not deleted. A data set that the own job has only
+  allocated, with a DD statement or by dynamic allocation, is deleted.
+- A member deleted in the #var("dsname")#cmd("(")#var("member")#cmd(")")
+  form does not need the data set exclusively, so it can be deleted while
+  other jobs use the library.
+- A VSAM cluster is left to IDCAMS, and the return value is that of IDCAMS.
+  Return code 4, with #cmd("errno") #cmd("EIO"), can mean that the cluster
+  was deleted and IDCAMS only issued a warning.
 - A data set is found through the catalog. One that is not cataloged, or
   one of the same name on another volume, is deleted with
   #cmd("__scratch()"), a member of it with #cmd("__delmemv()").
@@ -1505,7 +1680,7 @@ IDCAMS could not be called.
 
 == rename <std-stdio-rename>
 
-#idx("rename")
+#idx("rename")#idx("generic name")
 
 === Format
 
@@ -1522,22 +1697,50 @@ int rename(const char *old, const char *newnam);
 #var("dsname")#cmd("(")#var("member")#cmd(")") with the same
 #var("dsname"), the member is renamed in its directory, with the data set
 allocated #cmd("DISP=SHR")\; the member keeps its location and its user
-data. Any other pair of names is renamed by the IDCAMS command
-#cmd("ALTER") #var("old") #cmd("NEWNAME(")#var("newnam")#cmd(")"), with
-both changed to uppercase.
+data.
+
+#idx("RENAME macro", "by rename")#idx("CATALOG")
+A whole data set that is cataloged, is not a VSAM data set and is on one
+volume is renamed with the RENAME macro. Then the new name is cataloged,
+with CATALOG, in the catalog that belongs to it, and the old entry is
+removed with UNCATALOG (SVC 26). Any other pair of names, and a data set in
+one of the cases of @std-stdio-remove-idcams, is renamed by the IDCAMS
+command #cmd("ALTER") #var("old")
+#cmd("NEWNAME(")#var("newnam")#cmd(")"), with both changed to uppercase.
+#cmd("ALTER") leaves the entry in the catalog of the old name: when the new
+name belongs to another catalog, it is not found under that name, or the
+call fails with "duplicate data set name". Up to LIBC/370 2.30.4
+#cmd("ALTER") renamed every whole data set.
 
 === Returns
 
-0 on success. For a member, the return code of #cmd("STOW") -- 4 when
-#var("newnam") already exists, 8 when #var("old") does not -- or a
-negative value when the data set could not be allocated or opened. For
-anything else, the highest condition code of IDCAMS, or a negative value
-when IDCAMS could not be called.
+0 on success. Otherwise:
+
+- For a member, the return code of #cmd("STOW") -- 4 when #var("newnam")
+  already exists, 8 when #var("old") does not -- or a negative value when the
+  data set could not be allocated or opened.
+- For a data set that the function renames itself, 8.
+- For a data set that it leaves to IDCAMS, the highest condition code of
+  IDCAMS, or a negative value when IDCAMS could not be called.
+- -1 with #cmd("errno") #cmd("EINVAL") when #var("old") or #var("newnam") is
+  #cmd("NULL") or not a name that #cmd("remove()") accepts\; nothing is
+  renamed then.
+
+For a whole data set #cmd("errno") is set as for #cmd("remove()")
+(@std-stdio-remove-errno). A request that is refused can end with
+#cmd("EACCES") or #cmd("EIO").
 
 === Notes
 
-The names are read as for #cmd("remove()"). A data set that is not
-cataloged is renamed with #cmd("__renamev()"), a member of it with
+The names are read and checked as for #cmd("remove()"), so blanks at the
+end of either name are cut off first. Generic names are accepted here too:
+#cmd("rename(\"MYUSER.OLD.*\", \"MYUSER.NEW.*\")") renames every data set
+#cmd("MYUSER.OLD.")#var("x") to #cmd("MYUSER.NEW.")#var("x"). A program that
+takes names from others has to refuse #cmd("*") itself. A whole data set
+that another job has allocated, or that a task of the program has open, is
+not renamed. A call that fails between the volume and the catalog can leave
+the states of @std-stdio-remove-partial. A data set that is
+not cataloged is renamed with #cmd("__renamev()"), a member of it with
 #cmd("__renmemv()").
 
 === Related

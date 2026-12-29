@@ -98,7 +98,7 @@ DOCLOSE  CLOSE MF=(E,OPENCLOS)
 *  measured: 334K per abend).
 *  An area without a recorded length gets the shortest length it can
 *  have: 8 bytes stay behind when 2.13.0 or 2.14.0 opened it, and up
-*  to 16 for a terminal or EXCP tape.  For 2.15.0 to 2.30.2
+*  to 16 for a terminal or EXCP tape.  For 2.15.0 to 2.30.5
 *  __ppahrv() has the length recorded first, by @@ASETLN.
 *
 NOPOOL   SR    R0,R0

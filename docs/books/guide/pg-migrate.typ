@@ -679,6 +679,53 @@ What later 2.x releases ask of a program or a build:
       same data set name, and #cmd("tmpfile()") could end with abend
       #cmd("S213") (#cmd("IEC143I 213-04")).],
       [Link every program that runs in the address space again. A program
-      that looks for #cmd("TMP") in the name has to change.]
+      that looks for #cmd("TMP") in the name has to change.],
+    [2.30.3], [#cmd("remove()"), #cmd("rename()"), #cmd("__listc()") and
+      #cmd("__listds()") check what they are given before they call IDCAMS,
+      and #cmd("idcams()") and #cmd("idcams_sysprint()") refuse a command of
+      more than 255 characters, which they cut up to 2.30.2. What is refused
+      gives -1 (#cmd("__listds()"): #cmd("NULL")) with #cmd("errno")
+      #cmd("EINVAL").],
+      [Link the program again. Nothing for valid names. A program that passed
+      IDCAMS keywords behind a name, such as
+      #cmd("remove(\"A.B PURGE\")"), calls #cmd("idcams()") itself.],
+    [2.30.3], [Blanks at the end of a name or a level are cut off before the
+      check: #cmd("remove()") and #cmd("rename()") still take a padded name,
+      and #cmd("__listc()") and #cmd("__listds()") now list a padded level,
+      for which IDCAMS ended with 12 up to 2.30.2. A blank before a name is
+      refused\; up to 2.30.2 #cmd("remove()") and #cmd("rename()") accepted
+      one before a data set name. #cmd("remove(\"A.B(M) \")"), and
+      #cmd("rename()") of such a member inside one library, now change the
+      directory only, without the exclusive allocation that IDCAMS needs.],
+      [Link the program again. Remove blanks in front of a name.],
+    [2.30.3], [#cmd("__patmat()") matches without recursion and in bounded
+      time. When the string ended where the pattern had a #cmd("*") with more
+      characters behind it, it could report a match found in the storage
+      behind the string\; that is no match now. #cmd("__listds()"),
+      #cmd("__listpd()"), #cmd("__walkpd()"), #cmd("__listvl()") and
+      #cmd("jesjob()") filter with it.],
+      [Link the program again.],
+    [2.30.4], [An abend in #cmd("OPEN") inside #cmd("fopen()"), such as
+      #cmd("S913"), releases the DD that #cmd("fopen()") allocated and its
+      storage before it reaches the caller. Up to 2.30.3 a program that
+      recovered with #cmd("try()") kept both until the step ended, and a
+      data set allocated #cmd("DISP=OLD") for writing was held for that
+      long. The abend code is the same, and #cmd("fopen()") still does not
+      return. #cmd("fopen()") takes one of the ten #cmd("__estae()") levels
+      while it runs.],
+      [Link the program again.],
+    [2.30.5], [#cmd("remove()") and #cmd("rename()") of a cataloged data
+      set on one volume that is not a VSAM data set no longer delete or
+      rename with IDCAMS, with the exceptions listed under #cmd("remove") in
+      the _Library Reference_. Up to 2.30.4, next to other tasks that
+      allocate or open data sets, #cmd("rename()") could hang the job step,
+      with #cmd("CANCEL") without effect, and #cmd("remove()") could fail. A
+      failure of a data set handled this way returns 8, not the condition
+      code of IDCAMS. #cmd("remove()") and #cmd("rename()") of a whole data
+      set set #cmd("errno") when they fail. #cmd("rename()") to a name of
+      another catalog catalogs it there.],
+      [Link the program again. Test the result for 0, and use #cmd("errno")
+      for the reason. A program with several tasks has to allow for the
+      exceptions.]
   )
 ] <pg-migrate-since-tab>

@@ -60,7 +60,7 @@ static FILE *new_r(void) { return fopen("'IBMUSER.LIBC370.F5NEW'", "r"); }
 #if CASE == 4
 extern FILE *__fpopn(const char *fn, const char *mode,
                      int (*tsoname)(FILE *fp, const char *fn),
-                     int (*dsalloc)(FILE *fp));
+                     int (*dsalloc)(FILE *fp), FILE **pending);
 #endif
 
 int main(void)
@@ -103,11 +103,11 @@ int main(void)
     if (fp) fclose(fp);
 #elif CASE == 4
     char    line[80];
-    FILE    *fp = __fpopn("'NULLFILE'", "w", 0, 0);
+    FILE    *fp = __fpopn("'NULLFILE'", "w", 0, 0, 0);
 
     want(fp != NULL && fputs("x\n", fp) >= 0, "__fpopn('NULLFILE', w)");
     if (fp) fclose(fp);
-    fp = __fpopn("'NULLFILE'", "r", 0, 0);
+    fp = __fpopn("'NULLFILE'", "r", 0, 0, 0);
     want(fp != NULL && fgets(line, sizeof(line), fp) == NULL,
          "__fpopn('NULLFILE', r) is EOF");
     if (fp) fclose(fp);

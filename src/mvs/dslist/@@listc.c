@@ -24,12 +24,13 @@ __listc(const char *level, const char *option,
     char    	ddname[12]  = {0};
     char    	dataset[45] = {0};
     char    	buf[256]    = {0};
+    char    	lvl[IDCLVL_SIZE];       /* level without blanks behind it */
 
     if (!option) option = "";
 
     /* what cannot be a level or a list of keywords does not go into the
        command: no temp dataset, no IDCAMS, no call of prt */
-    if (__idclvl(level) != 0 || __idcopt(option) != 0) {
+    if (__idclvl(level, lvl) != 0 || __idcopt(option) != 0) {
         errno = EINVAL;
         return -1;
     }
@@ -57,7 +58,7 @@ __listc(const char *level, const char *option,
     ascb = __ascb(0);
 
     lock(ascb,LOCK_EXC);
-    rc = idcams(" LISTC LEVEL('%s') OUTFILE(%s) %s", level, ddname, option);
+    rc = idcams(" LISTC LEVEL('%s') OUTFILE(%s) %s", lvl, ddname, option);
     unlock(ascb,LOCK_EXC);
 
     /* reopen the temp dataset by the saved DD name */

@@ -11,7 +11,7 @@ SUBPOOL  EQU   0                                                      *
 ***********************************************************************
 *                                                                     *
 *  ASETLN - Record the length of a DCB work area that a library from  *
-*           2.13.0 to 2.30.2 obtained (#944).                         *
+*           2.13.0 to 2.30.5 obtained (#944).                         *
 *                                                                     *
 *  Those did not record it, and the area alone does not tell them     *
 *  from 2.12.x, whose area is 8 bytes shorter.  __ppahrv() can tell   *

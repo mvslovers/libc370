@@ -73,7 +73,7 @@ __ppahrv(CLIBPPA *ppa)
                 if (fp && (unsigned)fp <= 0x00FFFFFF && fclose) {
                     /* the program may be linked with another release than
                        this one, and its work areas shorter: __aclose()
-                       finds the length in the area.  2.13.0 to 2.30.2
+                       finds the length in the area.  2.13.0 to 2.30.5
                        did not record it; GRTFLAG1_STDLAZY, set by the
                        startup since 2.15.0, says it is not older (#944) */
                     if ((grt->grtflag1 & GRTFLAG1_STDLAZY)

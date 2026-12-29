@@ -8,6 +8,7 @@
 #include <mvs/idcams.h>
 #include "mvs/lock.h"
 #include "src/internal/idcnam.h"
+#include "src/internal/dsncat.h"
 #include "stdio.h"
 
 /* Split a name of exactly the form dsn(member) into its upper-cased parts.
@@ -54,10 +55,16 @@ rename(const char *old, const char *newnam)
     char mem_old[9];
     char dsn_new[45];
     char mem_new[9];
+    char from[IDCNAM_SIZE];
+    char to[IDCNAM_SIZE];
+    char dsn_from[DSN_SIZE];
+    char dsn_to[DSN_SIZE];
+    DSNENT ent;
 
-    /* one data set name each and nothing else; it also bounds what goes
-       into buf */
-    if (__idcnam(old) != 0 || __idcnam(newnam) != 0) {
+    /* one data set name each and nothing else; from and to are the names
+       without the blanks behind them (#967), and their size bounds what
+       goes into buf */
+    if (__idcnam(old, from) != 0 || __idcnam(newnam, to) != 0) {
         errno = EINVAL;
         return -1;
     }
@@ -73,27 +80,34 @@ rename(const char *old, const char *newnam)
        and __renmem() preserves the member's TTR and user data.  Only a
        rename WITHIN one PDS is a directory update; everything else -
        whole data sets, cross-data-set forms - keeps IDCAMS ALTER. */
-    if (split_member(old, dsn_old, mem_old) &&
-        split_member(newnam, dsn_new, mem_new) &&
+    if (split_member(from, dsn_old, mem_old) &&
+        split_member(to, dsn_new, mem_new) &&
         strcmp(dsn_old, dsn_new) == 0) {
         return __renmem(dsn_old, mem_old, mem_new);
     }
 
-    sprintf(buf, " ALTER %s NEWNAME(%s)", old, newnam);
+    snprintf(buf, sizeof(buf), " ALTER %s NEWNAME(%s)", from, to);
     p = buf;
     while (*p != '\0') {
        *p = toupper((unsigned char)*p);
        p++;
     }
 
-#if 0
-    lock(__idcams,0);
-    ret = __idcams(strlen(buf), buf);
-    unlock(__idcams,0);
-#else
+    /* A cataloged data set on one volume is not left to IDCAMS ALTER, which
+       can hang the job step next to other tasks (#975): RENAME, then
+       CATALOG and UNCATALOG.  Everything else goes the way it always did: a
+       generation keeps its name's meaning only in IDCAMS, and an entry with
+       aliases would lose them here. */
     lock(idcams,0);
-    ret = idcams("%s", buf);
+    ret = -1;
+    if (__dsnname(from, dsn_from) == 0 && !__dsngen(dsn_from) &&
+        __dsnname(to, dsn_to) == 0 && !__dsngen(dsn_to) &&
+        __dsnfind(dsn_from, &ent) == 0 && !ent.aliased) {
+        ret = __dsnren(dsn_from, dsn_to, &ent);
+    }
+    /* not the simple case, no authority to alter both names, or a catalog
+       the caller may not update */
+    if (ret < 0) ret = __dsnams(buf);
     unlock(idcams,0);
-#endif
     return (ret);
 }
