@@ -8,6 +8,7 @@
 #include <mvs/idcams.h>
 #include "mvs/lock.h"
 #include "src/internal/idcnam.h"
+#include "src/internal/dsncat.h"
 #include "stdio.h"
 
 int
@@ -19,6 +20,8 @@ remove(const char *filename)
     const char *lp;
     const char *rp;
     char name[IDCNAM_SIZE];
+    char whole[DSN_SIZE];
+    DSNENT ent;
 
     /* one data set name and nothing else; name is filename without the
        blanks behind it (#967), and its size bounds what goes into buf */
@@ -80,14 +83,17 @@ remove(const char *filename)
        p++;
     }
 
-#if 0
-    lock(__idcams,0);
-    ret = __idcams(strlen(buf), buf);
-    unlock(__idcams,0);
-#else
+    /* A cataloged data set on one volume that the caller may alter is not
+       left to IDCAMS DELETE, which fails or hangs next to other tasks (#975):
+       SCRATCH, then UNCATALOG.  Everything __dsnfind() does not take goes the
+       way it always did. */
     lock(idcams,0);
-    ret = idcams("%s", buf);
+    if (__dsnname(name, whole) == 0 && __dsnfind(whole, &ent) == 0) {
+        ret = __dsndel(whole, &ent);
+    }
+    else {
+        ret = __dsnams(buf);
+    }
     unlock(idcams,0);
-#endif
     return (ret);
 }
