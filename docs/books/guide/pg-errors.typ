@@ -41,7 +41,7 @@ To use #cmd("errno") correctly:
 + Check that the function you called sets #cmd("errno") at all. After a
   failed #cmd("fopen()"), for example, it is meaningful only for a few
   reasons (@pg-io-errors). Functions that call an MVS service often return
-  the service's own code instead, as #cmd("remove()") returns the condition
+  the service's own code instead, as #cmd("idcams()") returns the condition
   code of IDCAMS.
 
 #idx("strerror")#idx("perror")
