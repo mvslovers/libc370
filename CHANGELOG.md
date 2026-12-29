@@ -7,6 +7,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Fixed
+- **`rename()` of a data set no longer leaves volume and catalog on different
+  names when the new name has no RAKF profile (#986).** Since 2.30.5, a caller
+  who may not update the catalog got return value 8 and `EIO`, with the data set
+  under the new name on the volume and under the old one in the catalog, when the
+  DSCB has the RACF indicator and no profile covers the new name. The new name
+  is now cataloged before `RENAME`: a refused `CATALOG` has changed nothing, and
+  the rename goes on with IDCAMS `ALTER` as up to 2.30.4. Relink a program to
+  get the fix.
+  - Where the system refuses to rename a data set with the RACF indicator to a
+    name without a profile, as measured on TK5, the call still fails and changes
+    nothing, as it did in 2.30.4.
+  - The states in between are different ones. A program cancelled between
+    `CATALOG` and `RENAME` leaves an entry for the new name that points at
+    nothing, or at an uncataloged data set of that name on the same volume; the
+    data set is still found under the old name. The same entry stays when
+    `RENAME` is refused and removing it fails as well.
 - **An abend in a module linked with LIBC/370 before 2.13.0 no longer ends as
   SA0A and no longer loses storage (#944).** After an abend `try()`, and
   `__linkt()` and `__linkds()`, which use it, close the streams the module left
