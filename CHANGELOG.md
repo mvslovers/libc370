@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-## [2.30.5] - 2026-12-31
+## [2.30.5] - 2026-12-29
 
 ### Fixed
 - **`racf_login()` clears its local work areas before it returns.** Behaviour
