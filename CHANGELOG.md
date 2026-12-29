@@ -6,8 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-## [2.30.4] - 2026-12-29
-
 ### Fixed
 - **`remove()` and `rename()` of a data set no longer fail or hang next to
   other tasks (#975).** Both went through IDCAMS `DELETE` and `ALTER NEWNAME`
@@ -49,7 +47,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
       renamed the data set back and then could not remove the new entry
       either: it fails with `EIO` and the new name points at nothing.
       `DELETE newname NOSCRATCH`.
+    - A job that is cancelled or abends between the two steps can leave the
+      same states.
+    - The data set is not locked between the two steps: a data set of the
+      same name that another job creates on the same volume in that time can
+      be left without a catalog entry.
 
+## [2.30.4] - 2026-12-29
+
+### Fixed
 - **An abend in `OPEN` no longer leaves the data set allocated (#945).**
   `fopen()` allocates a data set name and opens it afterwards. When `OPEN`
   abended -- 913 for a data set the user may not open -- and the caller caught
