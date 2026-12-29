@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.30.4] - 2026-12-29
+
 ### Fixed
 - **`remove()` and `rename()` of a data set no longer fail or hang next to
   other tasks (#975).** Both went through IDCAMS `DELETE` and `ALTER NEWNAME`
