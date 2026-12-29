@@ -12,8 +12,11 @@
  *   (2) __dsndel(): return value, errno, volume and catalog, with each step
  *       failing.
  *   (3) __dsnren(): the same, also when the RENAME that undoes the first one
- *       fails.  It returns -1, "go on with IDCAMS ALTER", only when the data
- *       set has its old name again.
+ *       or the UNCATALOG that removes the new entry again fails.  It returns
+ *       -1, "go on with IDCAMS ALTER", only when nothing was changed.
+ *   (4) libc370 #986: a new name without a profile and a CATALOG that is
+ *       refused.  SVC 30 does not rename such a data set back, when its DSCB
+ *       has the RACF indicator.
  *
  * WHAT IT DOES NOT PIN: what MVS answers; that is test/mvs/tstrmrn.c.
  *
@@ -58,6 +61,7 @@ static int  cat_old, cat_new;           /* the names that are cataloged     */
 static int  product;                    /* CVTRAC is not zero               */
 static int  dsind;                      /* DS1DSIND                         */
 static int  nauth, auth_rc;             /* racf_auth() calls, its answer    */
+static int  new_rc;                     /* its answer for the new name      */
 static int  no_scratch, no_rename, no_back;
 static int  no_cat, why_cat;            /* CATALOG fails with this code     */
 static int  no_uncat_old, no_uncat_new;
@@ -72,9 +76,9 @@ const void *__dsnrac(void)
 int racf_auth(ACEE *acee, const char *classname, const char *resource,
               int attr)
 {
-    (void)acee; (void)classname; (void)resource; (void)attr;
+    (void)acee; (void)classname; (void)attr;
     nauth++;
-    return auth_rc;
+    return strcmp(resource, NEW) == 0 ? new_rc : auth_rc;
 }
 
 int __locate(const char dsn[44], LOCWORK *w)
@@ -167,7 +171,7 @@ static void reset(void)
     cat_new = 0;
     product = 1;
     dsind = 0;
-    nauth = auth_rc = 0;
+    nauth = auth_rc = new_rc = 0;
     no_scratch = no_rename = no_back = 0;
     no_cat = why_cat = 0;
     no_uncat_old = no_uncat_new = 0;
@@ -209,14 +213,14 @@ static void authority(void)
     rc = __dsnfind(OLD, &ent);
     check(rc == 0, "__dsnfind()", "for the rename");
     nauth = 0;
-    auth_rc = 8;
+    new_rc = 8;
     rc = __dsnren(OLD, NEW, &ent);
     check(rc == -1 && nauth == 1 && strcmp(vtoc, OLD) == 0 && !cat_new,
           "__dsnren()", "may not alter the new name");
 
     reset();
     product = 0;
-    auth_rc = 8;
+    auth_rc = new_rc = 8;
     rc = __dsnfind(OLD, &ent);
     check(rc == 0, "__dsnfind()", "no product, for the rename");
     rc = __dsnren(OLD, NEW, &ent);
@@ -276,19 +280,9 @@ static void renames(void)
     ren("the new name is cataloged", 8, EEXIST, OLD, 1, 1);
 
     found();
-    no_rename = 1;
-    ren("RENAME fails", 8, EBUSY, OLD, 1, 0);
-
-    found();
     no_cat = 1;
     why_cat = CAT_DUPLICATE;
     ren("CATALOG: duplicate", 8, EEXIST, OLD, 1, 0);
-
-    found();
-    no_cat = 1;
-    why_cat = CAT_DUPLICATE;
-    no_back = 1;
-    ren("CATALOG: duplicate, RENAME back fails", 8, EIO, NEW, 1, 0);
 
     found();
     no_cat = 1;
@@ -297,20 +291,18 @@ static void renames(void)
 
     found();
     no_cat = 1;
-    why_cat = 4;
-    no_back = 1;
-    ren("CATALOG fails, RENAME back fails", 8, EIO, NEW, 1, 0);
-
-    found();
-    no_cat = 1;
     why_cat = CAT_SECURITY;
     ren("CATALOG refused", -1, BEFORE, OLD, 1, 0);
 
     found();
-    no_cat = 1;
-    why_cat = CAT_SECURITY;
-    no_back = 1;
-    ren("CATALOG refused, RENAME back fails", 8, EIO, NEW, 1, 0);
+    no_rename = 1;
+    ren("RENAME fails", 8, EBUSY, OLD, 1, 0);
+
+    /* errno stays the one of RENAME */
+    found();
+    no_rename = 1;
+    no_uncat_new = 1;
+    ren("RENAME and the UNCATALOG of the new name fail", 8, EBUSY, OLD, 1, 1);
 
     found();
     no_uncat_old = 1;
@@ -327,11 +319,27 @@ static void renames(void)
     ren("... and the UNCATALOG of the new name", 8, EIO, OLD, 1, 1);
 }
 
+/* (4) #986 */
+static void unprotected(void)
+{
+    found();
+    new_rc = 4;
+    no_cat = 1;
+    why_cat = CAT_SECURITY;
+    no_back = 1;
+    ren("no profile for the new name, CATALOG refused", -1, BEFORE, OLD, 1, 0);
+
+    found();
+    new_rc = 4;
+    ren("no profile for the new name", 0, BEFORE, NEW, 0, 1);
+}
+
 int main(void)
 {
     authority();
     deletes();
     renames();
+    unprotected();
 
     printf("tstdsncat: %d checks, %d failed\n", run, failed);
     return failed ? 1 : 0;
