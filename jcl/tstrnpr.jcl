@@ -18,6 +18,9 @@
 //*
 //* PARM='<old> <new> [OK]': give OK on MVS/CE for an <old> the user may
 //* alter, leave it out on TK5 for a data set with the RACF indicator.
+//*
+//* Allocate <old> first, as a user who may update the catalog
+//* (IEFBR14, DISP=(,CATLG)): the user of this job cannot catalog it.
 //* <new> must not exist.  The job deletes nothing; restore the profiles
 //* and delete <old> or <new>.
 //*

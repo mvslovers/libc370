@@ -15,11 +15,12 @@
  * that case fails with 2.30.5.  Leave it out on TK5 for a DSCB with the
  * indicator, where the system refuses the rename and nothing may change.
  *
- * PARM='<old> <new> [OK]', full data set names, upper case.  <new> must not
- * exist and racf_auth() must answer 4, "no profile", for it.  <old> is used
- * when it is cataloged and created on UNIT=SYSDA when it is not.  Nothing is
- * deleted: a data set under a name without a profile may not be scratched
- * until a profile covers it again.  See jcl/tstrnpr.jcl for the profiles.
+ * PARM='<old> <new> [OK]', full data set names, upper case.  <old> is a
+ * cataloged data set, allocated beforehand: the caller this test is about
+ * cannot catalog one.  <new> must not exist and racf_auth() must answer 4,
+ * "no profile", for it.  Nothing is deleted: a data set under a name without
+ * a profile may not be scratched until a profile covers it again.  See
+ * jcl/tstrnpr.jcl for the profiles.
  *
  * BUILD (host):
  *     python3 sdk/mklibc.py build
@@ -48,20 +49,6 @@ look(const char *dsn, const char *vol, int *cataloged, int *onvolume)
     memset(&w, 0, sizeof(w));
     *cataloged = __locate(dsn, &w) == 0;
     *onvolume = __dscbdv(dsn, vol, &dscb) == 0;
-}
-
-static int
-create(const char *dsn)
-{
-    char    name[64];
-    FILE    *f;
-
-    sprintf(name, "'%s'", dsn);
-    f = fopen(name, "w,recfm=fb,lrecl=80,blksize=3120,unit=sysda,"
-                    "space=trk(1,1)");
-    if (!f) return 1;
-    fprintf(f, "x\n");
-    return fclose(f);
 }
 
 int
@@ -96,11 +83,8 @@ main(int argc, char **argv)
     }
     memset(&w, 0, sizeof(w));
     if (__locate(old, &w) != 0) {
-        if (create(old) || (memset(&w, 0, sizeof(w)),
-                            __locate(old, &w) != 0)) {
-            printf("SETUP: cannot create %s, errno=%d\n", old, errno);
-            return 12;
-        }
+        printf("SETUP: %s is not cataloged\n", old);
+        return 12;
     }
     memcpy(vol, w.volser, 6);
     vol[6] = 0;
