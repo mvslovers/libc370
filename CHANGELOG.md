@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.30.5] - 2026-12-29
+
 ### Fixed
 - **`racf_login()` clears its local work areas before it returns.** Behaviour
   and interface are unchanged. Relink a program to get the change.
@@ -27,8 +29,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - **Still done by IDCAMS, as before, and so still able to fail or hang next
     to other tasks:**
     - generic names; VSAM and ISAM data sets; data sets on more than one
-      volume; password-protected data sets; a name that is not cataloged or
-      whose volume is not online;
+      volume; password-protected data sets; a name that is not cataloged, whose
+      volume is not online, or whose data set is not on that volume;
     - a name the caller may not alter, for `rename()` the old or the new one;
     - `rename()` of or to a generation name (`GnnnnVnn`), of a data set that
       has aliases (`ALTER` keeps them), and by a caller who may not update the
