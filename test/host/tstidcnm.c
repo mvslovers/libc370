@@ -8,10 +8,11 @@
  * remove() and rename() refuse a generic name, one with '*', too (#960); a
  * level of __listc() keeps it.
  *
- * This #includes the REAL @@listc.c, @@listds.c, remove.c, rename.c and
- * @@idcnam.c.
- * idcams() is a stand-in that keeps the command and counts the calls, and so
- * are the temporary data set and the member services.  It checks:
+ * This #includes the REAL @@listc.c, @@listds.c, remove.c, rename.c,
+ * @@idcnam.c and @@dsnnam.c.
+ * idcams() and idcams_sysprint() are stand-ins that keep the command and
+ * count the calls, and so are the temporary data set, the member services
+ * and what @@dsncat.c does on a volume and a catalog.  It checks:
  *
  *   (1) __listc(), each of the 256 character values in the level: the ones
  *       of the set reach IDCAMS, the others return -1 with EINVAL, without
@@ -33,6 +34,13 @@
  *       A blank inside, text behind the blanks and blanks alone are refused.
  *   (10) __listds(): the level it is given goes through the same check, and
  *       the list is the same with and without the blanks.
+ *  (11) remove() and rename() of a data set (#975): which names are offered
+ *       to __dsnfind(), what goes past IDCAMS and what goes to it, that a
+ *       generic name is refused before either way (#960), and that
+ *       lock(idcams) is released on every way.
+ *  (12) errno for what IDCAMS printed, and left alone when it worked.
+ *
+ * In (1) to (10) __dsnfind() answers -1, so every data set goes to IDCAMS.
  *
  * WHAT IT DOES NOT PIN: what IDCAMS makes of the commands; that is
  * test/mvs/tstidcnv.c.
@@ -54,6 +62,9 @@ void   *memset(void *, int, size_t);
 char   *strcpy(char *, const char *);
 char   *strcat(char *, const char *);
 char   *strchr(const char *, int);
+char   *strrchr(const char *, int);
+char   *strstr(const char *, const char *);
+int     strncmp(const char *, const char *, size_t);
 int     strcmp(const char *, const char *);
 size_t  strlen(const char *);
 size_t  strspn(const char *, const char *);
@@ -96,6 +107,26 @@ int idcams(const char *fmt, ...)
     return 0;
 }
 
+/* what IDCAMS prints and returns to idcams_sysprint() */
+static const char   *ams_line[3];
+static int          ams_msg[3];
+static int          ams_rc;
+
+int idcams_sysprint(void (*fn)(void *, int, const char *, int), void *arg,
+                    const char *fmt, ...)
+{
+    va_list ap;
+    int     i;
+
+    va_start(ap, fmt);
+    vsnprintf(cmd, sizeof(cmd), fmt, ap);
+    va_end(ap);
+    ncmd++;
+    for (i = 0; i < 3 && ams_line[i]; i++)
+        fn(arg, ams_msg[i], ams_line[i], (int)strlen(ams_line[i]));
+    return ams_rc;
+}
+
 int __delmem(const char *dsn, const char *m)
 {
     nmem++;
@@ -110,8 +141,9 @@ int __renmem(const char *dsn, const char *o, const char *n)
     return 0;
 }
 
-int   lock(void *thing, int read)   { (void)thing; (void)read; return 0; }
-int   unlock(void *thing, int read) { (void)thing; (void)read; return 0; }
+static int    held;             /* lock() minus unlock() */
+int   lock(void *thing, int read)   { (void)thing; (void)read; held++; return 0; }
+int   unlock(void *thing, int read) { (void)thing; (void)read; held--; return 0; }
 void *__ascb(unsigned asid)         { (void)asid; return 0; }
 void  wtof(const char *fmt, ...)    { (void)fmt; }
 
@@ -158,10 +190,44 @@ int tst_rename(const char *old, const char *newnam);
 #define rename  tst_rename
 
 #include "../../src/mvs/idcams/@@idcnam.c"
+#include "../../src/mvs/dscb/@@dsnnam.c"
 #include "../../src/mvs/dslist/@@listc.c"
 #include "../../src/mvs/dslist/@@listds.c"
 #include "../../src/stdio/remove.c"
 #include "../../src/stdio/rename.c"
+
+/* stand-ins for @@dsncat.c: what they are called with, what they answer */
+static int    find_rc = -1;
+static int    find_aliased;
+static int    ren_rc;
+static int    nfind, ndel, nren;
+static char   found[DSN_SIZE], renamed[2 * DSN_SIZE];
+
+int __dsnfind(const char *dsn, DSNENT *ent)
+{
+    nfind++;
+    strcpy(found, dsn);
+    memset(ent, 0, sizeof(*ent));
+    ent->aliased = (char)find_aliased;
+    return find_rc;
+}
+
+int __dsndel(const char *dsn, const DSNENT *ent)
+{
+    (void)ent;
+    ndel++;
+    return strcmp(dsn, found) == 0 ? 0 : 99;
+}
+
+int __dsnren(const char *dsn, const char *newdsn, const DSNENT *ent)
+{
+    (void)ent;
+    nren++;
+    strcpy(renamed, dsn);
+    strcat(renamed, " ");
+    strcat(renamed, newdsn);
+    return ren_rc;
+}
 
 /* what @@listds.c calls: a list of one record is enough here, its parsing
    is tstlstds.c */
@@ -205,8 +271,8 @@ static int prt(void *udata, const char *fmt, ...)
 
 static void reset(void)
 {
-    cmd[0] = mem[0] = 0;
-    ncmd = nopen = nprt = nmem = 0;
+    cmd[0] = mem[0] = found[0] = renamed[0] = 0;
+    ncmd = nopen = nprt = nmem = nfind = ndel = nren = 0;
     the_errno = 0;
 }
 
@@ -349,6 +415,138 @@ static void listds_no(const char *level)
 
 #define ALNUM   "ABCDEFGHIJKLMNOPQRSTUVWXYZ" "abcdefghijklmnopqrstuvwxyz" \
                 "0123456789"
+
+/* (11) remove(): past IDCAMS when __dsnfind() takes the name */
+static void remove_way(const char *name, const char *dsn, int find, int past)
+{
+    int rc;
+
+    reset();
+    find_rc = find;
+    rc = tst_remove(name);
+    check(rc == 0 && held == 0 && nfind == (dsn != NULL) &&
+          (!dsn || strcmp(found, dsn) == 0) && ndel == past && ncmd == !past,
+          "remove() goes the right way", name);
+}
+
+/* rename(): want is what __dsnren() is called with, NULL when it is not */
+static void rename_way(const char *old, const char *new, const char *want,
+                       int past)
+{
+    int rc;
+
+    reset();
+    rc = tst_rename(old, new);
+    check(rc == 0 && held == 0 && nren == (want != NULL) &&
+          (!want || strcmp(renamed, want) == 0) && ncmd == !past,
+          "rename() goes the right way", old);
+}
+
+/* a generic name is refused before either way (#960): nothing is offered to
+   __dsnfind() and IDCAMS is not called, also when __dsnfind() would take
+   the name.  new is NULL for remove() */
+static void refused_way(const char *old, const char *new)
+{
+    int rc;
+
+    reset();
+    rc = new ? tst_rename(old, new) : tst_remove(old);
+    check(rc == -1 && the_errno == EINVAL && held == 0 && nfind == 0 &&
+          ndel == 0 && nren == 0 && ncmd == 0,
+          "a generic name is refused", new ? new : old);
+}
+
+static void ways(void)
+{
+    static const char *const generation[] = { "A.G0001V00", "a.g9999v99" };
+    int i;
+
+    remove_way("'hlq.data'  ", "HLQ.DATA", 0, 1);
+    remove_way("hlq.data", "HLQ.DATA", -1, 0);
+    remove_way("A.G0001V00", "A.G0001V00", 0, 1);
+    find_rc = 0;
+    refused_way("HLQ.*.DATA", NULL);
+    refused_way("'hlq.*'  ", NULL);
+    remove_way("HLQ.KSDS/SECRET", NULL, 0, 0);
+    remove_way("HLQ.GDG(0)", NULL, 0, 0);
+    remove_way("HLQ.TOOLONGQUAL", NULL, 0, 0);
+    remove_way("HLQ.1DATA", NULL, 0, 0);
+    remove_way("HLQ..DATA", NULL, 0, 0);
+
+    find_rc = 0;
+    ren_rc = 0;
+    rename_way("'hlq.old'", "Hlq.New", "HLQ.OLD HLQ.NEW", 1);
+    for (i = 0; i < 2; i++) {
+        rename_way(generation[i], "A.B", NULL, 0);
+        rename_way("A.B", generation[i], NULL, 0);
+    }
+    refused_way("A.B", "A.*");
+    refused_way("A.*", "A.B");
+    refused_way("A.*.OLD", "A.*.NEW  ");
+    rename_way("A.B", "A.TOOLONGQUAL", NULL, 0);
+    rename_way("A.P(X)", "B.P(X)", NULL, 0);
+    find_aliased = 1;
+    rename_way("A.B", "A.C", NULL, 0);
+    find_aliased = 0;
+    find_rc = -1;
+    rename_way("A.B", "A.C", NULL, 0);
+    /* __dsnren() gives the rename back to IDCAMS */
+    find_rc = 0;
+    ren_rc = -1;
+    rename_way("A.B", "A.C", "A.B A.C", 0);
+    find_rc = -1;
+    ren_rc = 0;
+}
+
+/* (12) rc and lines of IDCAMS, the errno that goes with them */
+static void reason_of(int rc, int m0, const char *l0, int m1, const char *l1,
+                      int want)
+{
+    int got;
+
+    reset();
+    ams_rc = rc;
+    ams_msg[0] = m0;
+    ams_line[0] = l0;
+    ams_msg[1] = m1;
+    ams_line[1] = l1;
+    got = tst_remove("A.B");
+    check(got == rc && held == 0 && the_errno == want,
+          "errno for what IDCAMS printed", l0 ? l0 : "nothing");
+    ams_rc = 0;
+    ams_line[0] = ams_line[1] = 0;
+}
+
+static void reasons(void)
+{
+    static const char gone[]   = "0IDC3012I ENTRY A.B NOT FOUND";
+    static const char twice[]  = "0IDC3013I DUPLICATE DATA SET NAME";
+    static const char volume[] = "0IKJ56232I DATA SET A.B NOT ON VOLUME";
+    static const char denied[] =
+        " IDC3009I ** VSAM CATALOG RETURN CODE IS 56 - REASON CODE IS X";
+    static const char other[]  =
+        " IDC3009I ** VSAM CATALOG RETURN CODE IS 136 - REASON CODE IS X";
+
+    reason_of(0, 3012, gone, 0, 0, 0);
+    reason_of(8, 3012, gone, 0, 0, ENOENT);
+    reason_of(8, 3013, twice, 0, 0, EEXIST);
+    reason_of(8, 0, volume, 0, 0, ENOENT);
+    reason_of(8, 3009, denied, 0, 0, EACCES);
+    reason_of(8, 3009, other, 0, 0, EIO);
+    reason_of(8, 0, 0, 0, 0, EIO);
+    reason_of(8, 3012, gone, 3009, denied, ENOENT);
+    reason_of(-1, 0, 0, 0, 0, EIO);
+
+    /* a call that works leaves the errno of an earlier one (C99 7.5) */
+    reset();
+    the_errno = ERANGE;
+    check(tst_remove("A.B") == 0 && ncmd == 1 && the_errno == ERANGE,
+          "errno is left alone", "remove()");
+    reset();
+    the_errno = ERANGE;
+    check(tst_rename("A.B", "A.C") == 0 && ncmd == 1 && the_errno == ERANGE,
+          "errno is left alone", "rename()");
+}
 
 int main(void)
 {
@@ -545,6 +743,9 @@ int main(void)
     listds_no("SYS1 X");
     listds_no("SYS1    ALL");
     listds_no(s);
+
+    ways();
+    reasons();
 
     printf("tstidcnm: %d checks, %d failed\n", run, failed);
     return failed ? 1 : 0;

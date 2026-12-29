@@ -31,7 +31,7 @@ __stdlz(int which)
     owned = (lock(grt, 0) == 0);
     if (!*slot && !(grt->grtflag1 & bit)) {
         grt->grtflag1 |= bit;
-        *slot = __fpopn("CONSOLE", which == 0 ? "r" : "w", 0, 0);
+        *slot = __fpopn("CONSOLE", which == 0 ? "r" : "w", 0, 0, 0);
     }
     if (owned) unlock(grt, 0);
 }

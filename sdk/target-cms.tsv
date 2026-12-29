@@ -23,6 +23,7 @@
 @@adisc	drop	-	asm: BSAM NOTE, POINT, DISCARD and ALINE; nothing of the core calls it on CMS (a file is read and written by record number)
 @@aline	drop	-	asm: BSAM NOTE, POINT, DISCARD and ALINE; nothing of the core calls it on CMS (a file is read and written by record number)
 @@anote	drop	-	asm: BSAM NOTE, POINT, DISCARD and ALINE; nothing of the core calls it on CMS (a file is read and written by record number)
+@@aodrop	drop	-	asm: FREEMAIN of the DCB and work areas an abended @@AOPEN left (#945); only the recovery routine of fopen() on MVS calls it
 @@aopen	replace	#792	asm: BSAM/QSAM OPEN, CLOSE, READ, WRITE, NOTE, POINT and GETMAIN on a DCB (the __aopen contract of src/internal/bsam.h)
 @@apoint	drop	-	asm: BSAM NOTE, POINT, DISCARD and ALINE; nothing of the core calls it on CMS (a file is read and written by record number)
 @@aread	replace	#792	asm: BSAM/QSAM OPEN, CLOSE, READ, WRITE, NOTE, POINT and GETMAIN on a DCB (the __aopen contract of src/internal/bsam.h)

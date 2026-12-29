@@ -1008,8 +1008,8 @@ broken to fit column 72 (see below)\; IDCAMS is not called then.
   reaches past column 72 - is refused. Up to LIBC/370 2.18.0 the whole
   command was one record, and what lay past column 72 was cut off: an
   #cmd("ALTER old NEWNAME(new)") with long names renamed the data set to
-  the new name cut short, with condition code 0. #cmd("rename()") of a
-  whole data set uses this command.
+  the new name cut short, with condition code 0. #cmd("rename()") uses this
+  command for the data sets that it leaves to IDCAMS (@std-stdio-rename).
 - Both functions are reentrant\; each call has its own exit data, so
   several tasks may run IDCAMS at the same time.
 

@@ -1,0 +1,338 @@
+/*
+ * tstdsncat.c - libc370 #975: what remove() and rename() of a data set do
+ * past IDCAMS, step by step.
+ *
+ * This #includes the REAL @@dsncat.c.  RACF, LOCATE, OBTAIN, LISTCAT,
+ * SCRATCH, RENAME, CATALOG, UNCATALOG and CVTRAC are stand-ins over one data
+ * set: the name its DSCB has and the names that are cataloged.  It checks:
+ *
+ *   (1) __dsnfind() and __dsnren() ask RACF only when CVTRAC is not zero:
+ *       without a security product SVC 130 is a stub that abends SE82.  A
+ *       data set with the RACF indicator is left to IDCAMS then.
+ *   (2) __dsndel(): return value, errno, volume and catalog, with each step
+ *       failing.
+ *   (3) __dsnren(): the same, also when the RENAME that undoes the first one
+ *       fails.  It returns -1, "go on with IDCAMS ALTER", only when the data
+ *       set has its old name again.
+ *
+ * WHAT IT DOES NOT PIN: what MVS answers; that is test/mvs/tstrmrn.c.
+ *
+ * BUILD / RUN: test/host/run.sh tstdsncat
+ */
+/* string.h suppressed and its functions declared here, see tstfprls.c
+ * note (a) */
+#define STRING_H
+#ifndef __SIZE_T_DEFINED
+#define __SIZE_T_DEFINED
+typedef unsigned long size_t;
+#endif
+#ifndef NULL
+#define NULL ((void *)0)
+#endif
+void   *memcpy(void *, const void *, size_t);
+void   *memset(void *, int, size_t);
+int     memcmp(const void *, const void *, size_t);
+char   *strcpy(char *, const char *);
+char   *strstr(const char *, const char *);
+int     strncmp(const char *, const char *, size_t);
+int     strcmp(const char *, const char *);
+size_t  strlen(const char *);
+
+#include <stdio.h>
+#include <errno.h>
+
+static int the_errno;
+int *__errno(void) { return &the_errno; }
+
+#include "../../src/mvs/dscb/@@dsncat.c"
+
+/* --------------------------------------------------------------------------
+ * One data set, and what is done to it.
+ * ------------------------------------------------------------------------ */
+#define OLD     "HLQ.OLD"
+#define NEW     "HLQ.NEW"
+
+static char vtoc[DSN_SIZE];             /* the name the DSCB has            */
+static int  cat_old, cat_new;           /* the names that are cataloged     */
+
+static int  product;                    /* CVTRAC is not zero               */
+static int  dsind;                      /* DS1DSIND                         */
+static int  nauth, auth_rc;             /* racf_auth() calls, its answer    */
+static int  no_scratch, no_rename, no_back;
+static int  no_cat, why_cat;            /* CATALOG fails with this code     */
+static int  no_uncat_old, no_uncat_new;
+
+const void *__dsnrac(void)
+{
+    static int  rcvt;
+
+    return product ? &rcvt : NULL;
+}
+
+int racf_auth(ACEE *acee, const char *classname, const char *resource,
+              int attr)
+{
+    (void)acee; (void)classname; (void)resource; (void)attr;
+    nauth++;
+    return auth_rc;
+}
+
+int __locate(const char dsn[44], LOCWORK *w)
+{
+    if (!(strcmp(dsn, OLD) == 0 ? cat_old : cat_new)) return 8;
+    w->unused1[1] = 1;
+    memcpy(w->volser, "WORK01", 6);
+    return 0;
+}
+
+int __dscbdv(const char dsn[44], const char vol[6], DSCB *dscb)
+{
+    (void)vol;
+    if (strcmp(dsn, vtoc) != 0) return 8;
+    ((unsigned char *)dscb)[DS1DSIND] = (unsigned char)dsind;
+    return 0;
+}
+
+int idcams_sysprint(IDCAMS_SYSPRINT fn, void *arg, const char *fmt, ...)
+{
+    static const char   line[] = " NONVSAM ------- " OLD;
+
+    (void)fmt;
+    fn(arg, 0, line, (int)strlen(line));
+    return 0;
+}
+
+int __scratch(const char dsn[44], const char vol[6], int flags)
+{
+    (void)vol; (void)flags;
+    if (no_scratch || strcmp(dsn, vtoc) != 0) {
+        errno = EBUSY;
+        return 8;
+    }
+    vtoc[0] = 0;
+    return 0;
+}
+
+int __renamev(const char dsn[44], const char vol[6], const char newdsn[44])
+{
+    (void)vol;
+    if (strcmp(dsn, vtoc) != 0 ||
+        (strcmp(dsn, OLD) == 0 ? no_rename : no_back)) {
+        errno = EBUSY;
+        return 8;
+    }
+    strcpy(vtoc, newdsn);
+    return 0;
+}
+
+int __dsncam(unsigned flags, const char *dsn, const void *vols, int *why)
+{
+    int old = strcmp(dsn, OLD) == 0;
+
+    (void)vols;
+    if (flags == CAMLST_CAT) {
+        if (no_cat) {
+            if (why) *why = why_cat;
+            return 4;
+        }
+        cat_new = 1;
+        return 0;
+    }
+    if (old ? no_uncat_old : no_uncat_new) return 4;
+    if (old) cat_old = 0;
+    else cat_new = 0;
+    return 0;
+}
+
+/* ------------------------------------------------------------------------ */
+static int run, failed;
+
+static void check(int cond, const char *what, const char *arg)
+{
+    run++;
+    if (!cond) {
+        failed++;
+        printf("FAIL: %s: %s (errno %d, vtoc \"%s\", catalog %d %d)\n", what,
+               arg, the_errno, vtoc, cat_old, cat_new);
+    }
+}
+
+/* errno of an earlier call: a call that works leaves it alone */
+#define BEFORE  ERANGE
+
+static void reset(void)
+{
+    strcpy(vtoc, OLD);
+    cat_old = 1;
+    cat_new = 0;
+    product = 1;
+    dsind = 0;
+    nauth = auth_rc = 0;
+    no_scratch = no_rename = no_back = 0;
+    no_cat = why_cat = 0;
+    no_uncat_old = no_uncat_new = 0;
+    the_errno = BEFORE;
+}
+
+/* (1) RACF, CVTRAC and the RACF indicator */
+static void authority(void)
+{
+    static const struct {
+        const char  *what;
+        int         product, dsind, auth_rc, find, asked;
+    } t[] = {
+        { "may alter",                  1, 0x00, 0, 0, 1 },
+        { "no profile",                 1, 0x00, 4, 0, 1 },
+        { "may not alter",              1, 0x00, 8, -1, 1 },
+        { "indicator, may alter",       1, 0x40, 0, 0, 1 },
+        { "indicator, may not",         1, 0x40, 8, -1, 1 },
+        { "no product",                 0, 0x00, 8, 0, 0 },
+        { "no product, last volume",    0, 0x80, 8, 0, 0 },
+        { "no product, indicator",      0, 0x40, 8, -1, 0 },
+        { "no product, both bits",      0, 0xC0, 8, -1, 0 },
+    };
+    DSNENT  ent;
+    int     i, rc;
+
+    for (i = 0; i < (int)(sizeof(t) / sizeof(t[0])); i++) {
+        reset();
+        product = t[i].product;
+        dsind = t[i].dsind;
+        auth_rc = t[i].auth_rc;
+        rc = __dsnfind(OLD, &ent);
+        check(rc == t[i].find && nauth == t[i].asked, "__dsnfind()",
+              t[i].what);
+    }
+
+    /* the new name is asked for only with a product */
+    reset();
+    rc = __dsnfind(OLD, &ent);
+    check(rc == 0, "__dsnfind()", "for the rename");
+    nauth = 0;
+    auth_rc = 8;
+    rc = __dsnren(OLD, NEW, &ent);
+    check(rc == -1 && nauth == 1 && strcmp(vtoc, OLD) == 0 && !cat_new,
+          "__dsnren()", "may not alter the new name");
+
+    reset();
+    product = 0;
+    auth_rc = 8;
+    rc = __dsnfind(OLD, &ent);
+    check(rc == 0, "__dsnfind()", "no product, for the rename");
+    rc = __dsnren(OLD, NEW, &ent);
+    check(rc == 0 && nauth == 0 && strcmp(vtoc, NEW) == 0, "__dsnren()",
+          "no product, no RACHECK");
+}
+
+static DSNENT the_ent;
+
+static void found(void)
+{
+    reset();
+    check(__dsnfind(OLD, &the_ent) == 0, "__dsnfind()", "set-up");
+    the_errno = BEFORE;
+}
+
+/* (2) __dsndel() */
+static void deletes(void)
+{
+    int rc;
+
+    found();
+    rc = __dsndel(OLD, &the_ent);
+    check(rc == 0 && the_errno == BEFORE && !vtoc[0] && !cat_old,
+          "__dsndel()", "all steps work");
+
+    found();
+    no_scratch = 1;
+    rc = __dsndel(OLD, &the_ent);
+    check(rc == 8 && the_errno == EBUSY && strcmp(vtoc, OLD) == 0 && cat_old,
+          "__dsndel()", "SCRATCH fails");
+
+    found();
+    no_uncat_old = 1;
+    rc = __dsndel(OLD, &the_ent);
+    check(rc == 8 && the_errno == EIO && !vtoc[0] && cat_old,
+          "__dsndel()", "UNCATALOG fails");
+}
+
+/* (3) __dsnren(): what it returns and leaves behind */
+static void ren(const char *what, int rc, int err, const char *name, int old,
+                int new)
+{
+    int got = __dsnren(OLD, NEW, &the_ent);
+
+    check(got == rc && the_errno == err && strcmp(vtoc, name) == 0 &&
+          cat_old == old && cat_new == new, "__dsnren()", what);
+}
+
+static void renames(void)
+{
+    found();
+    ren("all steps work", 0, BEFORE, NEW, 0, 1);
+
+    found();
+    cat_new = 1;
+    ren("the new name is cataloged", 8, EEXIST, OLD, 1, 1);
+
+    found();
+    no_rename = 1;
+    ren("RENAME fails", 8, EBUSY, OLD, 1, 0);
+
+    found();
+    no_cat = 1;
+    why_cat = CAT_DUPLICATE;
+    ren("CATALOG: duplicate", 8, EEXIST, OLD, 1, 0);
+
+    found();
+    no_cat = 1;
+    why_cat = CAT_DUPLICATE;
+    no_back = 1;
+    ren("CATALOG: duplicate, RENAME back fails", 8, EIO, NEW, 1, 0);
+
+    found();
+    no_cat = 1;
+    why_cat = 4;
+    ren("CATALOG fails", 8, EIO, OLD, 1, 0);
+
+    found();
+    no_cat = 1;
+    why_cat = 4;
+    no_back = 1;
+    ren("CATALOG fails, RENAME back fails", 8, EIO, NEW, 1, 0);
+
+    found();
+    no_cat = 1;
+    why_cat = CAT_SECURITY;
+    ren("CATALOG refused", -1, BEFORE, OLD, 1, 0);
+
+    found();
+    no_cat = 1;
+    why_cat = CAT_SECURITY;
+    no_back = 1;
+    ren("CATALOG refused, RENAME back fails", 8, EIO, NEW, 1, 0);
+
+    found();
+    no_uncat_old = 1;
+    ren("UNCATALOG of the old name fails", 8, EIO, OLD, 1, 0);
+
+    found();
+    no_uncat_old = 1;
+    no_back = 1;
+    ren("... and the RENAME back", 8, EIO, NEW, 1, 1);
+
+    found();
+    no_uncat_old = 1;
+    no_uncat_new = 1;
+    ren("... and the UNCATALOG of the new name", 8, EIO, OLD, 1, 1);
+}
+
+int main(void)
+{
+    authority();
+    deletes();
+    renames();
+
+    printf("tstdsncat: %d checks, %d failed\n", run, failed);
+    return failed ? 1 : 0;
+}

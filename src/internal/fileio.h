@@ -73,10 +73,13 @@ extern int __ddbusy(FILE *fp);
  * F5): "dd:" names, SYSOUT ("*dd") and existing data sets always; the
  * "*PUTLINE"/"*GETLINE" names through tsoname and the allocation of a data
  * set by name through dsalloc, when not NULL.  fopen() passes both, the
- * standard streams neither.  See src/stdio/@@fpopn.c. */
+ * standard streams neither.  pending, when not NULL, is two words that
+ * hold each FILE for as long as no list knows it: [0] the one being
+ * opened, [1] the one of the "a" probe on a member (#945).  See
+ * src/stdio/@@fpopn.c. */
 extern FILE *__fpopn(const char *fn, const char *mode,
                      int (*tsoname)(FILE *fp, const char *fn),
-                     int (*dsalloc)(FILE *fp));
+                     int (*dsalloc)(FILE *fp), FILE **pending);
 
 /* __dddum() - is DD ddname (8 characters, blank padded) a DUMMY, a JCL DD
  * DUMMY or 'NULLFILE'?  Known before the OPEN, from the JFCB in the SWA

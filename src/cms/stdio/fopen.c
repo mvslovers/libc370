@@ -10,5 +10,5 @@ FILE *
 fopen(const char *fn, const char *mode)
 {
     if (!__fpupk[0]) return NULL;       /* never: holds the update-mode code */
-    return __fpopn(fn, mode, 0, 0);
+    return __fpopn(fn, mode, 0, 0, 0);
 }
