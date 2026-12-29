@@ -148,7 +148,12 @@ OPBLKSI  ST    R14,BLKSIZE        PASS TO OPEN
 *   DO THE DEVICE TYPE NOW TO CHECK WHETHER EXCP IS POSSIBLE
 *     ALSO BYPASS STUFF IF USER REQUESTED TERMINAL I/O
 *---------------------------------------------------------------------*
-OPCURSE  STC   R4,WWORK           Save to storage
+*   The SYNAD stub goes into every area, also where no SYNAD exit is
+*   set, and next to it the length obtained: from these two @@ACLOSE
+*   knows what to free, also that of a later release (#944).
+OPCURSE  MVC   SYNAD24(SYNADLEN),SYNADCD  Put SYNAD stub in work area
+         MVI   ZDCBDWS,(ZDCBLEN+7)/8      and the length in doublewords
+         STC   R4,WWORK           Save to storage
          STC   R4,WWORK+1         Save to storage
          NI    WWORK+1,7          Retain only open mode bits
          TM    WWORK,IOFTERM      Terminal I/O ?
@@ -285,14 +290,13 @@ OPREPJFC LA    R14,JFCB
          STCM  R1,B'0111',DCBEODA
 *   Plant the SYNAD exit: an uncorrectable I/O error is recorded in
 *   IOSFLAGS and returned to the caller instead of ABEND S001 (#147
-*   item 3).  The stub is copied into the work area, like the EOF
+*   item 3).  The stub is in the work area (OPCURSE), like the EOF
 *   code above, and finds IOSFLAGS relative to its own entry address
 *   (R15) - no assumption about the other SYNAD entry registers.
 *   Not for EXCP tape - that DCB keeps its own error handling.
          TM    WWORK,IOFEXCP      EXCP mode ?
          BNZ   OPNOX37            Yes; no SYNAD, so no x37 exit either
-         MVC   SYNAD24(SYNADLEN),SYNADCD  Put SYNAD stub in work area
-         LA    R14,SYNAD24
+         LA    R14,SYNAD24        The stub, stored at OPCURSE
          STCM  R14,B'0111',DCBSYNA
 *   Plant the x37 exit: EXLST type 08, and the last entry in the list
 *   (#176).  IFG0554T scans the exit list for it before it abends, and
@@ -309,7 +313,14 @@ OPREPJFC LA    R14,JFCB
          ST    R14,DCBXLST+8
          B     OPNOSYN
 OPNOX37  MVI   DCBXLST+8,X'80'    Inactive, but still ends the list
-OPNOSYN  RDJFCB ((R10)),MF=(E,OPENCLOS)  Read JOB File Control Blk
+*   From here on an abend leaves the DCB area and this work area
+*   behind.  Note both for @@AODROP, which fopen()'s recovery calls:
+*   the handle in the caller's buffer word, this area in SAVEADCB,
+*   which nothing uses before the first PUT (#945).
+OPNOSYN  ST    R13,SAVEADCB
+         L     R15,PARM6
+         ST    R10,0(,R15)
+         RDJFCB ((R10)),MF=(E,OPENCLOS)  Read JOB File Control Blk
 *---------------------------------------------------------------------*
 *   If the caller did not request EXCP mode, but the user has BLKSIZE
 *   greater than 32760 on TAPE, then we set the EXCP bit in R4 and
@@ -594,6 +605,11 @@ TERMOPEN MVC   IOMFLAGS,WWORK     Save for duration
 *     U formats. We set the index byte to 0,4,8 to allow a single test
 *     with a three-way branch.
 DONEOPEN LR    R7,R10             Return DCB/file handle address
+         L     R15,PARM6          Still the handle noted at OPNOSYN?
+         C     R10,0(,R15)
+         BNE   NOTENONE           No, the buffer address is there
+         XC    0(4,R15),0(R15)    Yes: this open has no buffer
+NOTENONE DS    0H
          LA    R0,8
          TM    ZRECFM,DCBRECU     Undefined ?
          BO    SETINDEX           Yes

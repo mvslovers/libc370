@@ -8,6 +8,7 @@
 #include <mvs/idcams.h>
 #include "mvs/lock.h"
 #include "src/internal/idcnam.h"
+#include "src/internal/dsncat.h"
 #include "stdio.h"
 
 int
@@ -18,10 +19,13 @@ remove(const char *filename)
     char *p;
     const char *lp;
     const char *rp;
+    char name[IDCNAM_SIZE];
+    char whole[DSN_SIZE];
+    DSNENT ent;
 
-    /* one data set name and nothing else; it also bounds what goes into
-       buf */
-    if (__idcnam(filename) != 0) {
+    /* one data set name and nothing else; name is filename without the
+       blanks behind it (#967), and its size bounds what goes into buf */
+    if (__idcnam(filename, name) != 0) {
         errno = EINVAL;
         return -1;
     }
@@ -35,11 +39,11 @@ remove(const char *filename)
        (#127, mvslovers/mvsmf#342).  A directory update needs no exclusive:
        STOW delete under DISP=SHR is what ISPF does.  Anything that is not
        exactly dsn(member) keeps the IDCAMS path. */
-    lp = strchr(filename, '(');
+    lp = strchr(name, '(');
     if (lp) {
         rp = strchr(lp + 1, ')');
         if (rp && rp[1] == 0 && rp - lp > 1 && rp - lp <= 9 &&
-            lp != filename && lp - filename <= 44) {
+            lp != name && lp - name <= 44) {
             /* The parenthesised part must be a PDS MEMBER name: first
                character alphabetic or national, the rest alphanumeric or
                national.  Relative GDG generations are spelled dsn(0),
@@ -62,8 +66,8 @@ remove(const char *filename)
             }
             if (ok) {
                 mem[i] = 0;
-                for (i = 0; i < lp - filename; i++) {
-                    dsn[i] = (char)toupper((unsigned char)filename[i]);
+                for (i = 0; i < lp - name; i++) {
+                    dsn[i] = (char)toupper((unsigned char)name[i]);
                 }
                 dsn[i] = 0;
 
@@ -72,21 +76,24 @@ remove(const char *filename)
         }
     }
 
-    sprintf(buf, " DELETE %s", filename);
+    snprintf(buf, sizeof(buf), " DELETE %s", name);
     p = buf;
     while (*p != '\0') {
        *p = toupper((unsigned char)*p);
        p++;
     }
 
-#if 0
-    lock(__idcams,0);
-    ret = __idcams(strlen(buf), buf);
-    unlock(__idcams,0);
-#else
+    /* A cataloged data set on one volume that the caller may alter is not
+       left to IDCAMS DELETE, which fails or hangs next to other tasks (#975):
+       SCRATCH, then UNCATALOG.  Everything __dsnfind() does not take goes the
+       way it always did. */
     lock(idcams,0);
-    ret = idcams("%s", buf);
+    if (__dsnname(name, whole) == 0 && __dsnfind(whole, &ent) == 0) {
+        ret = __dsndel(whole, &ent);
+    }
+    else {
+        ret = __dsnams(buf);
+    }
     unlock(idcams,0);
-#endif
     return (ret);
 }

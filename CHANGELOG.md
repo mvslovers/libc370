@@ -7,9 +7,101 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Fixed
+- **An abend in a module linked with LIBC/370 before 2.13.0 no longer ends as
+  SA0A and no longer loses storage (#944).** After an abend `try()`, and
+  `__linkt()` and `__linkds()`, which use it, close the streams the module left
+  open. They did so with the length of the caller's own DCB work area, and
+  2.12.0 and 2.13.0 had made that area longer. The close of an older module's
+  stream therefore ended with SA0A, S30A or S0C4, which hid the module's own
+  abend code, and about 330 KB stayed allocated each time; or it freed storage
+  behind the area that belonged to something else. For a module linked before
+  2.12.0 the last write could also change a byte there. The work area now
+  records its length, and an older one is recognized. Measured on MVS with
+  modules linked with 2.6.1, 2.11.0 and 2.12.1: the caller gets the module's own
+  code, the data pending in its streams is written, and ten abends lose 0 bytes.
+  Relink the program that calls `try()`; the modules need no relink. An abend
+  in a module linked with 2.13.0 or 2.14.0 leaves 8 bytes for each open stream,
+  and so does one in a module linked with 2.15.0 to 2.30.5 that has a start-up
+  of its own and does not call `__rtinit()`.
+- **`__vsopenx()` and `dynalloc()` clear their local work areas before they
+  return.** Behaviour and interface are unchanged. Relink a program to get the
+  change.
+
+## [2.30.5] - 2026-12-29
+
+### Fixed
+- **`racf_login()` clears its local work areas before it returns.** Behaviour
+  and interface are unchanged. Relink a program to get the change.
+- **`remove()` and `rename()` of a data set no longer fail or hang next to
+  other tasks (#975).** Both went through IDCAMS `DELETE` and `ALTER NEWNAME`
+  in the caller's address space. With another task allocating or opening data
+  sets, `rename()` could hang the job step for good -- `CANCEL` without effect,
+  the catalog resource `SYSIGGV2` held for the whole system -- and `remove()`
+  failed with catalog return code 136. A cataloged non-VSAM data set on one
+  volume is now handled with `SCRATCH`, `RENAME` and `CATALOG`/`UNCATALOG`.
+  Relink a program to get the fix.
+  - Both set `errno` when they fail: `ENOENT`, `EEXIST` (`rename()`: the new
+    name exists), `EACCES`, `EBUSY` (in use), `EPERM` (`remove()`: not
+    expired), `EIO`. The return value stays 0 or non-zero.
+  - `rename()` to a name that belongs to another catalog now catalogs it
+    there. `ALTER` left the entry in the old catalog, where the new name is not
+    found, or ended with "duplicate data set name" -- which it still does in
+    the cases below.
+  - **Still done by IDCAMS, as before, and so still able to fail or hang next
+    to other tasks:**
+    - generic names; VSAM and ISAM data sets; data sets on more than one
+      volume; password-protected data sets; a name that is not cataloged, whose
+      volume is not online, or whose data set is not on that volume;
+    - a name the caller may not alter, for `rename()` the old or the new one;
+    - `rename()` of or to a generation name (`GnnnnVnn`), of a data set that
+      has aliases (`ALTER` keeps them), and by a caller who may not update the
+      catalog of the new name. That last case also writes a security message
+      to the job log;
+    - on a system without a security product, a data set with the RACF
+      indicator in its DSCB.
+  - A failure between the volume and the catalog step:
+    - `remove()` deleted the data set but could not uncatalog it: it fails
+      with `EIO` and the entry stays. A second `remove()` fails with `ENOENT`.
+      Delete the entry with IDCAMS `DELETE name NOSCRATCH`.
+    - `rename()` could not change the catalog: it renames the data set back.
+      If that fails too, `rename()` fails with `EIO`, the data set keeps the
+      new name on the volume and the old entry points at nothing:
+      `DELETE oldname NOSCRATCH`, and if the new name is not cataloged,
+      `DEFINE NONVSAM` it.
+    - `rename()` cataloged the new name, could not remove the old entry,
+      renamed the data set back and then could not remove the new entry
+      either: it fails with `EIO` and the new name points at nothing.
+      `DELETE newname NOSCRATCH`.
+    - A job that is cancelled or abends between the two steps can leave the
+      same states.
+    - The data set is not locked between the two steps: a data set of the
+      same name that another job creates on the same volume in that time can
+      be left without a catalog entry.
+
+## [2.30.4] - 2026-12-29
+
+### Fixed
+- **An abend in `OPEN` no longer leaves the data set allocated (#945).**
+  `fopen()` allocates a data set name and opens it afterwards. When `OPEN`
+  abended -- 913 for a data set the user may not open -- and the caller caught
+  the abend with `try()`, the DD, the storage of the stream and its work areas
+  stayed until the end of the job step: another DD and about 1 KB with every
+  call, and no other job got the data set if it was allocated for writing.
+  `fopen()` now releases them while the abend is on its way to the caller. The
+  abend still reaches the caller with its code and PSW, and `fopen()` does not
+  return `NULL` for it. A DD named with `dd:` stays allocated. `freopen()`
+  opens through the same code. With all ten `__estae()` levels in use `fopen()`
+  opens as before, without this protection. A program with `fopen()` grows by
+  about 850 bytes, one that only uses the standard streams by about 150.
+  Relink a program to get the fix.
+
+## [2.30.3] - 2026-12-28
+
+### Fixed
 - **`remove()`, `rename()` and `__listc()` check what they are given before they
-  call IDCAMS (#952).** They wrote it into the IDCAMS command as it was. What is
-  not valid now returns -1 with `errno` `EINVAL`, and IDCAMS is not called:
+  call IDCAMS (#952, #967).** They wrote it into the IDCAMS command as it was.
+  What is not valid now returns -1 with `errno` `EINVAL`, and IDCAMS is not
+  called:
   - `__listc()`, and `__listds()` through it: a level of more than 44
     characters, or with a character other than `A`-`Z`, `a`-`z`, `0`-`9`,
     `$ # @ - . * ? %`; an option with a character other than letters, digits,
@@ -17,14 +109,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     `__listds()` returns `NULL`.
   - `remove()` and `rename()`: anything but a data set name of up to 44
     characters, with or without quotes, with a member or a relative generation
-    in parentheses and with `/password`. A name with a blank, a comma or
-    further IDCAMS keywords behind it is refused. A generic name with `*` is
-    still accepted and can stand for several data sets; a program that takes
-    names from others has to refuse `*` itself. A relative generation passes
+    in parentheses and with `/password`. A name with a blank or a comma in it,
+    or with further IDCAMS keywords behind it, is refused. A generic name with
+    `*` is still accepted and can stand for several data sets; a program that
+    takes names from others has to refuse `*` itself. A relative generation passes
     the check, but `remove()` did not delete one on MVS/CE: IDCAMS ended with
     12, as before.
   - `idcams()` and `idcams_sysprint()`: a command of more than 255 characters.
     It was cut there and run.
+
+  Blanks at the end of a name or a level are not part of it: the four functions
+  cut them off before they check it, and the limit of 44 characters is for what
+  is left. `remove()` and `rename()` accept a name from a padded field as
+  before. `__listc()` and `__listds()` now list a padded level; IDCAMS ended
+  with 12 for it. A name or a level of blanks only is refused.
+  A blank before the name is refused as well; `remove()` and `rename()`
+  accepted one up to 2.30.2.
+  `remove("A.B(M) ")` and a `rename()` of such a member inside one library now
+  change the directory only, as they do without the blanks; they went to
+  IDCAMS, which allocates the library exclusively.
 
   Valid names, levels and patterns give the same result as before. Relink a
   program with 2.30.3 to get the checks.

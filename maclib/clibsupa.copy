@@ -50,6 +50,21 @@ OPENLEN  EQU   *-WORKAREA         Length for @@AOPEN processing
 ***********************************************************************
          DCBD  DSORG=PS,DEVD=(DA,TA)   Map Data Control Block
          ORG   IHADCB             Overlay the DCB DSECT
+*                                                                     *
+*   THE LAYOUT IS AN INTERFACE BETWEEN RELEASES (#944).  After an     *
+*   abend, try() closes the streams of a dead module with the         *
+*   caller's library, so @@ACLOSE, @@AWRITE, @@ATROUT and @@ADISC     *
+*   meet areas that another release's @@AOPEN obtained.  Therefore:   *
+*   - no field moves, and new ones go to the end only                 *
+*   - the area never gets shorter: callers up to 2.30.5 free 424      *
+*   - those four routines use nothing behind IOSFLAGS unless they     *
+*     have checked ZDCBDWS                                            *
+*   The lengths and the place of IOSFLAGS so far:                     *
+*     up to 2.11.0        408  IOSFLAG0                               *
+*     2.12.0 and 2.12.1   416  IOSFLAGS                               *
+*     2.13.0 to 2.30.5    424  IOSFLAGS                               *
+*     since 2.31.0        8 * ZDCBDWS, IOSFLAGS                       *
+*                                                                     *
 ZDCBAREA DS    0H
          DS    CL(BSAMDCBZ)
          READ  DECB,SF,IHADCB,2-2,3-3,MF=L  READ/WRITE BSAM
@@ -135,12 +150,21 @@ SAVEADCB DS    18F                Register save area for PUT
 * Per-FILE SYNAD stub, copied here by @@AOPEN (#147 item 3).  Entered
 * with R15 = its own address, so it reaches IOSFLAGS relative to
 * itself - no assumption about what R0/R1 carry on SYNAD entry.
-SYNAD24  DS    CL20          SYNAD stub code (SYNADCD in @@AOPEN)
+* The displacement in its first instruction tells the layouts apart
+* (#944): X'14' since 2.12.0, X'08' before, zero in an area up to
+* 2.30.5 that has no stub (terminal, EXCP tape).
+SYNAD24  DS    CL19          SYNAD stub code (SYNADCD in @@AOPEN)
+ZDCBDWS  DS    X             Doublewords @@AOPEN obtained, 0 = up to
+*                            2.30.5 (#944)
 IOSFLAGS DS    X             I/O error status (#147 item 3)
 IOFSYNAD EQU   X'80'           the stub recorded an uncorrectable error
 IOFX37   EQU   X'40'           the x37 exit took a no-space condition
 IOFWFAIL EQU   X'20'           a write failed: no STOW (#524)
+ZDCBLN12 EQU   *-ZDCBAREA    What 2.12.x obtained (#944)
 FRCRECFM DS    X             RECFM the caller forces, or 0 (#554)
 FRCLRECL DS    H             LRECL the caller forces, or 0 (#554)
 FRCBLKSI DS    H             BLKSIZE the caller forces, or 0 (#554)
+ZDCBLN30 EQU   *-ZDCBAREA    What 2.13.0 to 2.30.5 obtained (#944)
 ZDCBLEN  EQU   *-ZDCBAREA
+IOSFLAG0 EQU   SYNAD24+8,1   IOSFLAGS up to 2.11.0 (#944)
+ZDCBLN11 EQU   IOSFLAG0+1-ZDCBAREA  What releases up to 2.11.0 obtained

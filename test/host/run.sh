@@ -125,6 +125,12 @@ tstfprls() {
        -D'__asm__(...)=' -D'asm(x)=' -D__32BIT__ \
        -I $R/include -I $R -o "$B/t" tstfprls.c && "$B/t"
 }
+tstdsncat() {
+    "$CC" -std=gnu99 -Wall -Wextra -fsanitize=address -Wno-unknown-pragmas \
+       -U__LP64__ -D'__asm__(...)=' -D'asm(...)=' -D__volatile__= -D__32BIT__ \
+       -I $R/include -I $R -o "$B/t" tstdsncat.c && "$B/t"
+    return
+}
 tstdsnmt() {
     "$CC" -std=gnu99 -Wall -fsanitize=address -Wno-int-to-pointer-cast -Wno-pointer-to-int-cast \
        -D'__asm__(...)=' -D'asm(x)=' -D__32BIT__ \
@@ -406,7 +412,7 @@ tstwpos() {
 
 # The tests a plain run covers: all of them.  A test that stops building is
 # not dropped from here - fix it, or say which issue it waits on.
-ALL="tst75sel tst75snd tst75sok tstacee tstaradf tstardel tstblank tstcmtt tstdblcv tstdblrb tstdecl tstdirck tstdsnmt tstdynit tstemptl
+ALL="tst75sel tst75snd tst75sok tstacee tstaradf tstardel tstblank tstcmtt tstdblcv tstdblrb tstdecl tstdirck tstdsncat tstdsnmt tstdynit tstemptl
      tstenqdq tsterrfl tstfabnd tstfcls tstfloor tstfpapp tstfprls tstfpunit tstgmain tstidcam tstidcnm tstidcrec tstinet tstiolk tstjesop
      tstjesprb tstjestx tstl tstll tstlspd tstlstds tstpatmt tstpfarg tstpfflt tstpfval tstplus tstraclo tstraclv tstrand tstrldwk tstrseek tstscnll tstssvt tststrer tstsubsy tstmktime tsttimegm tsttm64vec tsttodsc tstinstall tstsvckey tsttmpnm tsttxdsn tstvsnp
      tstwchar tstwpos tstwto tstwtovs"

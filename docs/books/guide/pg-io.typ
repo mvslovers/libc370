@@ -300,10 +300,21 @@ written.
 data sets. Their names are written differently from those of
 #cmd("fopen()"): there is no #cmd("DD:") form, no prefix is added, and a
 name without apostrophes is taken as fully qualified.
-#cmd("remove(\"MYUSER.REPORTS(JAN)\")") deletes the member. They return 0
-on success; otherwise the return code of the service they used -- #cmd("STOW")
-for a member, IDCAMS for a data set -- or a negative value when the data set
-could not be allocated or opened.
+#cmd("remove(\"MYUSER.REPORTS(JAN)\")") deletes the member. Both take data
+set names and nothing else: for any other string they return -1 with
+#cmd("errno") #cmd("EINVAL"). Blanks at the end of a name are cut off
+first, so a name from a padded field can be passed as it is\; a blank
+before or inside a name is refused. A name with #cmd("*") is a generic name that
+can stand for several data sets, so a program that takes names from its
+users refuses #cmd("*") itself (see #cmd("remove") in the _LIBC/370 Library
+Reference_). Both return 0
+on success and another value when they fail. For a whole data set
+#cmd("errno") then says why, for example #cmd("ENOENT") or #cmd("EBUSY").
+Most cataloged data sets on one volume that are not VSAM data sets are
+deleted and renamed without the IDCAMS commands #cmd("DELETE") and
+#cmd("ALTER"). All other data sets, and the exceptions among these, still go
+through these commands, which can fail or hang next to other tasks of the
+program (see #cmd("remove") in the _Library Reference_).
 Both find a data set through the catalog\; for one that is not
 cataloged, #cmd("__scratch()") and #cmd("__renamev()") of
 #cmd("<mvs/dscb.h>") delete and rename it by name and volume, and
@@ -448,6 +459,38 @@ a missing DD, a data set that is not cataloged, a refused allocation --
 #cmd("errno") has no meaning and may hold a value from an earlier call.
 Report the name that could not be opened rather than #cmd("errno"), as the
 examples in this chapter do.
+
+#idx("abend", "in OPEN")#idx("S913 abend", "fopen")#idx("try", "around fopen")
+Not every open that fails returns #cmd("NULL"). When MVS ends the OPEN with
+an abend -- 913 when the user may not open the data set, 213 when the data
+set is not on the volume it is cataloged on -- #cmd("fopen()") does not
+return, and the abend ends the program like any other. A program that has
+to go on calls #cmd("fopen()") in a function of its own, under
+#cmd("try()") (@pg-errors-try), and takes the stream back through an
+argument:
+
+```
+static void
+openit(const char *name, FILE **fp)
+{
+    *fp = fopen(name, "w");
+}
+
+    FILE *fp = NULL;
+    int   rc = try(openit, name, &fp);
+
+    if (rc > 0)         /* the OPEN abended */
+        printf("%s: abend S%03X\n", name, (rc >> 12) & 0xFFF);
+    else if (!fp)
+        printf("%s: not opened\n", name);
+```
+
+The program includes #cmd("<mvs/recovery.h>") for #cmd("try()"). It has
+nothing to clean up after such an abend: #cmd("fopen()") releases the DD it
+allocated and its storage while the abend is on its way to #cmd("try()"),
+and a DD that the JCL or the program allocated stays. This needs LIBC/370
+2.30.4 or later\; up to 2.30.3 both stayed until the step ended, and a data
+set allocated #cmd("DISP=OLD") for writing was held for that long.
 
 #idx("abend", "and open streams")
 When a program abends, no stream is closed. The records still in the

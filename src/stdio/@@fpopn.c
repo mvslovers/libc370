@@ -13,8 +13,12 @@
 **   dsalloc  NULL, or a function that allocates a data set by name; 0 when
 **            it did.  NULL allocates an existing data set only: DISP=SHR
 **            to read, DISP=OLD to write, which is what 'NULLFILE' needs.
+**   pending  NULL, or two words the caller's recovery routine reads
+**            after an abend (#945): pending[0] is the FILE from its
+**            calloc() until it is in grtfile, pending[1] the one of
+**            appmem()'s probe.  Zero otherwise.
 **
-** fopen() passes both; __stdlz() and appmem() pass NULL.
+** fopen() passes all three; __stdlz() passes NULL.
 */
 #include "src/internal/fileio.h"
 #include <stdio.h>
@@ -34,12 +38,13 @@ extern int  __fpstar(FILE *fp);
 extern int  __fpshr(FILE *fp);
 extern int  __fpold(FILE *fp);
 
-static int  appmem(FILE *fp);
+static int  appmem(FILE *fp, FILE **pending);
 static void dsname(FILE *fp, const char *fn, const CLIBGRT *grt);
 
 FILE *
 __fpopn(const char *fn, const char *mode,
-        int (*tsoname)(FILE *fp, const char *fn), int (*dsalloc)(FILE *fp))
+        int (*tsoname)(FILE *fp, const char *fn), int (*dsalloc)(FILE *fp),
+        FILE **pending)
 {
     CLIBGRT *grt    = __grtget();
     int     err     = 1;
@@ -51,6 +56,7 @@ __fpopn(const char *fn, const char *mode,
 
     fp = calloc(1, sizeof(_FILE));
     if (!fp) goto quit;
+    if (pending) *pending = fp;
 
     for(i=0; _FILE_EYE[i]; i++) {
         fp->eye[i] = _FILE_EYE[i];
@@ -131,7 +137,7 @@ __fpopn(const char *fn, const char *mode,
 doopen:
     if ((fp->flags & _FILE_FLAG_APPEND) && fp->member[0] > ' ') {
         /* "a" on a PDS member (#198) - see appmem() */
-        err = appmem(fp);
+        err = appmem(fp, pending ? pending + 1 : 0);
         if (err) goto quit;
     }
     err = __fpopen(fp);
@@ -159,7 +165,9 @@ quit:
            and a sweep of every path above; not this change. */
         int save = errno;
         if (fp) {
-            /* close the file handle */
+            /* close the file handle.  Not pending any more first: an
+               abend in the close must not close and free it again */
+            if (pending) *pending = 0;
             fclose(fp);
             fp = 0;
         }
@@ -177,6 +185,7 @@ quit:
         lock(&grt->grtfile,0);
         st = tskey();
         arrayadd(&grt->grtfile, fp);
+        if (pending) *pending = 0;
         tsrestore(st);
         unlock(&grt->grtfile,0);
     }
@@ -240,7 +249,7 @@ dsname(FILE *fp, const char *fn, const CLIBGRT *grt)
    fopen(): a "DD:" name needs neither of fopen()'s handlers (F5). */
 __asm__("\n&FUNC    SETC 'appmem'");
 static int
-appmem(FILE *fp)
+appmem(FILE *fp, FILE **pending)
 {
     char    fn[24];
     FILE    *in;
@@ -257,7 +266,7 @@ appmem(FILE *fp)
     for (ml = 0; ml < 8 && fp->member[ml] > ' '; ml++) fn[i++] = fp->member[ml];
     fn[i++] = ')';
     fn[i] = 0;
-    in = __fpopn(fn, "r", 0, 0);
+    in = __fpopn(fn, "r", 0, 0, pending);
     if (in) {
         fclose(in);
         errno = EOPNOTSUPP;

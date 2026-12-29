@@ -259,7 +259,10 @@ in its organization, record format and dates. The second argument is passed
 to LISTCAT and must make it show the volume of each entry:
 #cmd("\"NONVSAM VOLUME\"") for non-VSAM data sets only, #cmd("\"VOLUME\"")
 for all. The third is a pattern for the names, in which #cmd("*") stands for
-any characters and #cmd("?") for one, or #cmd("NULL").
+any characters and #cmd("?") for one, or #cmd("NULL"). Blanks at the end
+of the level are cut off first, so a level from a padded field needs no
+trimming. A level or an option with a character that cannot be part of one
+is refused: the result is #cmd("NULL") and #cmd("errno") is #cmd("EINVAL").
 
 #fig(caption: [Listing the data sets under a level])[
   #code(read("../ex/pg-services/datasets.c"), numbers: true)

@@ -81,7 +81,6 @@ __fpopen(FILE *fp)
     int     lrecl   = 0;
     int     blksize = 0;
     DCB     *dcb    = 0;
-    void    *asmbuf = 0;
     char    *pmember= 0;
     char    ddname[8] = {0};
     char    member[8] = {0};
@@ -169,8 +168,10 @@ __fpopen(FILE *fp)
 
     /* open dataset */
     want = mode;            /* __aopen() hands the mode back, amended */
+    /* asmbuf in the FILE: during the OPEN __aopen() keeps its handle
+       there, for fopen()'s recovery routine (#945) */
     fp->dcb = __aopen(ddname, &mode, &recfm, &lrecl,
-                &blksize, &asmbuf, pmember);
+                &blksize, &fp->asmbuf, pmember);
 
     if ((want & 7) == 2) {
         if ((int)fp->dcb < 0) {
@@ -178,7 +179,7 @@ __fpopen(FILE *fp)
                and a write in the middle stays EOPNOTSUPP */
             mode = want - 2;
             fp->dcb = __aopen(ddname, &mode, &recfm, &lrecl,
-                        &blksize, &asmbuf, pmember);
+                        &blksize, &fp->asmbuf, pmember);
         }
         else {
             fp->xflags |= _FILE_XFLAG_UPDAT;
@@ -186,6 +187,7 @@ __fpopen(FILE *fp)
     }
 
     if ((int)fp->dcb < 0) {
+        fp->asmbuf = 0;     /* the handle there is freed already */
         /* -45: EXTEND refused for a PDS member, the one named in the
            JCL included - OPEN would take it and CLOSE would abend
            B14-04 (#198, mvsdev JOB00538) */
@@ -198,7 +200,6 @@ __fpopen(FILE *fp)
 
     /* success */
     fp->flags   |= _FILE_FLAG_OPEN;
-    fp->asmbuf  = asmbuf;
     fp->ungetch = -1;
 
     /* get the recfm, lrecl, and blksize from the DCB */

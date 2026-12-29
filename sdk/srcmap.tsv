@@ -1,6 +1,7 @@
 # Where every library source and private header goes in phase 3 (#278, D9).
 # today	target	why.  Maintained by hand; sdk/srcmap.py moves and checks.
 asm/@@aclose.asm	src/stdio/@@aclose.asm	BSAM, the I/O under stdio (src/internal/bsam.h)
+src/stdio/@@aodrop.asm	src/stdio/@@aodrop.asm	new after 2.30.3 (#945): frees the work areas of an __aopen() that abended
 asm/@@adisc.asm	src/stdio/@@adisc.asm	BSAM, the I/O under stdio (src/internal/bsam.h)
 asm/@@aline.asm	src/stdio/@@aline.asm	BSAM, the I/O under stdio (src/internal/bsam.h)
 asm/@@anote.asm	src/stdio/@@anote.asm	BSAM, the I/O under stdio (src/internal/bsam.h)
@@ -819,5 +820,10 @@ src/dynit/dynfree.c	src/dynit/dynfree.c	new after 2.23.0 (#52): dynfree() of <dy
 src/dynit/dynreq.h	src/dynit/dynreq.h	area-local private header, new after 2.23.0 (#52): the request of <dynit.h>
 src/internal/tskey.h	src/internal/tskey.h	shared private header, new after 2.24.0 (#693): the task's own PSW key for state the library creates on first use
 src/internal/vsopen.h	src/internal/vsopen.h	shared private header, new after 2.24.1 (#623): the body of __vsopen() with a call before OPEN, for __vsopenx()
+src/stdio/@@asetln.asm	src/stdio/@@asetln.asm	new after 2.30.5 (#944): record the length of a DCB work area that 2.13.0 to 2.30.5 obtained
 src/mvs/idcams/@@idcnam.c	src/mvs/idcams/@@idcnam.c	new after 2.30.2 (#952): the names, levels and options that go into an IDCAMS command
 src/internal/idcnam.h	src/internal/idcnam.h	shared private header, new after 2.30.2 (#952): check of what goes into an IDCAMS command
+src/mvs/dscb/@@dsncam.c	src/mvs/dscb/@@dsncam.c	new after 2.30.3 (#975): CATALOG, UNCATALOG and CVTRAC for remove() and rename()
+src/mvs/dscb/@@dsncat.c	src/mvs/dscb/@@dsncat.c	new after 2.30.3 (#975): remove() and rename() of a data set past IDCAMS DELETE and ALTER
+src/mvs/dscb/@@dsnnam.c	src/mvs/dscb/@@dsnnam.c	new after 2.30.3 (#975): the data set names that go that way, and errno for what IDCAMS printed
+src/internal/dsncat.h	src/internal/dsncat.h	shared private header, new after 2.30.3 (#975): what remove() and rename() use of the two
