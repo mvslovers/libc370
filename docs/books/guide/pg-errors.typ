@@ -41,7 +41,7 @@ To use #cmd("errno") correctly:
 + Check that the function you called sets #cmd("errno") at all. After a
   failed #cmd("fopen()"), for example, it is meaningful only for a few
   reasons (@pg-io-errors). Functions that call an MVS service often return
-  the service's own code instead, as #cmd("remove()") returns the condition
+  the service's own code instead, as #cmd("idcams()") returns the condition
   code of IDCAMS.
 
 #idx("strerror")#idx("perror")
@@ -184,6 +184,9 @@ whose effects the caller can clean up or discard, and keep that work
 small: the recovery routine is no substitute for checking a pointer before
 it is used.
 
+An abend inside #cmd("fopen()") is the exception: the library releases what
+#cmd("fopen()") had obtained for the stream (@pg-io-errors).
+
 Some related services cover particular cases:
 
 #deflist(width: 1.5in,
@@ -205,8 +208,8 @@ Some related services cover particular cases:
 
 All of them are described in the _LIBC/370 Library Reference_, Chapter
 “Program Management and Storage”. Each task can have at most ten recovery
-routines established at a time, and #cmd("try()") uses one for the
-duration of the call.
+routines established at a time. #cmd("try()") uses one for the duration of
+the call, and so does #cmd("fopen()").
 
 == Signals <pg-errors-signals>
 

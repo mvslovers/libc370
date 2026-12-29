@@ -184,6 +184,11 @@ racf_login(const char *user, const char *pass, const char *group, int *racf_rc)
 "         ST\t15,%0" : "=m"(rc)
             : "r"(&acee), "r"(userid), "r"(password), "r"(group), "m"(plist)
             : "0", "1", "14", "15", "memory");
+
+        /* RACINIT is done with the local work area: clear it.  In
+        ** assembler, a memset() of a dying local may be dropped. */
+        __asm__("XC\t0(9,%0),0(%0)     clear the local work area"
+            : : "r"(password) : "memory");
     }
     else {
         __asm__("\n"

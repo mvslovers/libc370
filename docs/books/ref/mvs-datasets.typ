@@ -48,7 +48,11 @@ issue SVCs that an unauthorized program may issue. The data set security of
 the system applies as it does to any program: #cmd("__renmem()"),
 #cmd("__delmem()") and their volume forms open the data set for output, and
 need the authority to update it\; #cmd("__scratch()") and
-#cmd("__renamev()") need the authority that SCRATCH and RENAME ask for.
+#cmd("__renamev()") need the authority that SCRATCH and RENAME ask for. A
+program that acts on behalf of other users checks with #cmd("racf_auth()")
+itself that the user has ALTER authority before it calls #cmd("__scratch()")
+or #cmd("__renamev()"), for a rename both for the old and for the new name
+(@mvs-security-auth).
 
 #idx("data set name", "in a function argument")
 The functions take a data set name or a DD name as an ordinary C string,
@@ -639,7 +643,10 @@ Both strings go into the command, so only these characters are accepted:
 
 #deflist(width: 0.8in,
   [#var("level")], [at most 44 characters: letters, digits and
-    #cmd("$ # @ - . * ? %"). It must not be #cmd("NULL").],
+    #cmd("$ # @ - . * ? %"). It must not be #cmd("NULL"). Blanks at the
+    end are cut off first and do not count, so a level from a field padded
+    with blanks can be passed as it is. A blank anywhere else, and a level
+    of blanks only, are not accepted.],
   [#var("option")], [letters, digits, blanks and
     #cmd("$ # @ - . + { ( ) ' / ,").],
 )
@@ -670,7 +677,8 @@ is not accepted, or when the command built from them is one that
 - Only the characters of #var("option") are checked, not which keywords it
   holds. Build #var("option") in the program, not from what others enter.
 - Up to release 2.20.0 #cmd("__listc()") returned 0 whatever IDCAMS ended
-  with. Up to 2.30.2 it did not check #var("level") and #var("option").
+  with. Up to 2.30.2 it did not check #var("level") and #var("option"),
+  and for a #var("level") with blanks at its end IDCAMS ended with 12.
 - Calls of #cmd("__listc()") in one address space are serialized, so tasks
   that list at the same time wait for one another.
 - When the temporary data set cannot be allocated or read back, a message
