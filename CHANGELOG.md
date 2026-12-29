@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Fixed
+- **`racf_login()` clears its local work areas before it returns.** Behaviour
+  and interface are unchanged. Relink a program to get the change.
 - **An abend in `OPEN` no longer leaves the data set allocated (#945).**
   `fopen()` allocates a data set name and opens it afterwards. When `OPEN`
   abended -- 913 for a data set the user may not open -- and the caller caught
