@@ -48,7 +48,11 @@ issue SVCs that an unauthorized program may issue. The data set security of
 the system applies as it does to any program: #cmd("__renmem()"),
 #cmd("__delmem()") and their volume forms open the data set for output, and
 need the authority to update it\; #cmd("__scratch()") and
-#cmd("__renamev()") need the authority that SCRATCH and RENAME ask for.
+#cmd("__renamev()") need the authority that SCRATCH and RENAME ask for. A
+program that acts on behalf of other users checks with #cmd("racf_auth()")
+itself that the user has ALTER authority before it calls #cmd("__scratch()")
+or #cmd("__renamev()"), for a rename both for the old and for the new name
+(@mvs-security-auth).
 
 #idx("data set name", "in a function argument")
 The functions take a data set name or a DD name as an ordinary C string,
