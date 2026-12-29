@@ -308,9 +308,13 @@ before or inside a name is refused. A name with #cmd("*") is a generic name that
 can stand for several data sets, so a program that takes names from its
 users refuses #cmd("*") itself (see #cmd("remove") in the _LIBC/370 Library
 Reference_). Both return 0
-on success; otherwise the return code of the service they used -- #cmd("STOW")
-for a member, IDCAMS for a data set -- or a negative value when the data set
-could not be allocated or opened.
+on success and another value when they fail. For a whole data set
+#cmd("errno") then says why, for example #cmd("ENOENT") or #cmd("EBUSY").
+Most cataloged data sets on one volume that are not VSAM data sets are
+deleted and renamed without the IDCAMS commands #cmd("DELETE") and
+#cmd("ALTER"). All other data sets, and the exceptions among these, still go
+through these commands, which can fail or hang next to other tasks of the
+program (see #cmd("remove") in the _Library Reference_).
 Both find a data set through the catalog\; for one that is not
 cataloged, #cmd("__scratch()") and #cmd("__renamev()") of
 #cmd("<mvs/dscb.h>") delete and rename it by name and volume, and

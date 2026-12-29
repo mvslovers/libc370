@@ -713,6 +713,19 @@ What later 2.x releases ask of a program or a build:
       long. The abend code is the same, and #cmd("fopen()") still does not
       return. #cmd("fopen()") takes one of the ten #cmd("__estae()") levels
       while it runs.],
-      [Link the program again.]
+      [Link the program again.],
+    [2.30.5], [#cmd("remove()") and #cmd("rename()") of a cataloged data
+      set on one volume that is not a VSAM data set no longer delete or
+      rename with IDCAMS, with the exceptions listed under #cmd("remove") in
+      the _Library Reference_. Up to 2.30.4, next to other tasks that
+      allocate or open data sets, #cmd("rename()") could hang the job step,
+      with #cmd("CANCEL") without effect, and #cmd("remove()") could fail. A
+      failure of a data set handled this way returns 8, not the condition
+      code of IDCAMS. #cmd("remove()") and #cmd("rename()") of a whole data
+      set set #cmd("errno") when they fail. #cmd("rename()") to a name of
+      another catalog catalogs it there.],
+      [Link the program again. Test the result for 0, and use #cmd("errno")
+      for the reason. A program with several tasks has to allow for the
+      exceptions.]
   )
 ] <pg-migrate-since-tab>
