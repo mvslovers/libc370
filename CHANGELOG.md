@@ -7,6 +7,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Fixed
+- **`remove()` and `rename()` of a data set no longer fail or hang next to
+  other tasks (#975).** Both went through IDCAMS `DELETE` and `ALTER NEWNAME`
+  in the caller's address space. With another task allocating or opening data
+  sets, `rename()` could hang the job step for good -- `CANCEL` without effect,
+  the catalog resource `SYSIGGV2` held for the whole system -- and `remove()`
+  failed with catalog return code 136. A cataloged non-VSAM data set on one
+  volume is now handled with `SCRATCH`, `RENAME` and `CATALOG`/`UNCATALOG`.
+  Relink a program to get the fix.
+  - Both set `errno` when they fail: `ENOENT`, `EEXIST` (`rename()`: the new
+    name exists), `EACCES`, `EBUSY` (in use), `EPERM` (`remove()`: not
+    expired), `EIO`. The return value stays 0 or non-zero.
+  - `rename()` to a name that belongs to another catalog now catalogs it
+    there. `ALTER` left the entry in the old catalog, where the new name is not
+    found, or ended with "duplicate data set name" -- which it still does in
+    the cases below.
+  - **Still done by IDCAMS, as before, and so still able to fail or hang next
+    to other tasks:**
+    - generic names; VSAM and ISAM data sets; data sets on more than one
+      volume; password-protected data sets; a name that is not cataloged or
+      whose volume is not online;
+    - a name the caller may not alter, for `rename()` the old or the new one;
+    - `rename()` of or to a generation name (`GnnnnVnn`), of a data set that
+      has aliases (`ALTER` keeps them), and by a caller who may not update the
+      catalog of the new name. That last case also writes a security message
+      to the job log.
+  - A failure between the volume and the catalog step:
+    - `remove()` deleted the data set but could not uncatalog it: it fails
+      with `EIO` and the entry stays. A second `remove()` fails with `ENOENT`.
+      Delete the entry with IDCAMS `DELETE name NOSCRATCH`.
+    - `rename()` could not change the catalog: it renames the data set back.
+      If that fails too, the data set keeps the new name on the volume and the
+      old entry points at nothing: `DELETE oldname NOSCRATCH`, and if the new
+      name is not cataloged, `DEFINE NONVSAM` it.
+
 - **An abend in `OPEN` no longer leaves the data set allocated (#945).**
   `fopen()` allocates a data set name and opens it afterwards. When `OPEN`
   abended -- 913 for a data set the user may not open -- and the caller caught

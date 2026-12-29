@@ -8,6 +8,7 @@
 #include <mvs/idcams.h>
 #include "mvs/lock.h"
 #include "src/internal/idcnam.h"
+#include "src/internal/dsncat.h"
 #include "stdio.h"
 
 /* Split a name of exactly the form dsn(member) into its upper-cased parts.
@@ -56,6 +57,9 @@ rename(const char *old, const char *newnam)
     char mem_new[9];
     char from[IDCNAM_SIZE];
     char to[IDCNAM_SIZE];
+    char dsn_from[DSN_SIZE];
+    char dsn_to[DSN_SIZE];
+    DSNENT ent;
 
     /* one data set name each and nothing else; from and to are the names
        without the blanks behind them (#967), and their size bounds what
@@ -89,14 +93,21 @@ rename(const char *old, const char *newnam)
        p++;
     }
 
-#if 0
-    lock(__idcams,0);
-    ret = __idcams(strlen(buf), buf);
-    unlock(__idcams,0);
-#else
+    /* A cataloged data set on one volume is not left to IDCAMS ALTER, which
+       can hang the job step next to other tasks (#975): RENAME, then
+       CATALOG and UNCATALOG.  Everything else goes the way it always did: a
+       generation keeps its name's meaning only in IDCAMS, and an entry with
+       aliases would lose them here. */
     lock(idcams,0);
-    ret = idcams("%s", buf);
+    ret = -1;
+    if (__dsnname(from, dsn_from) == 0 && !__dsngen(dsn_from) &&
+        __dsnname(to, dsn_to) == 0 && !__dsngen(dsn_to) &&
+        __dsnfind(dsn_from, &ent) == 0 && !ent.aliased) {
+        ret = __dsnren(dsn_from, dsn_to, &ent);
+    }
+    /* not the simple case, no authority to alter both names, or a catalog
+       the caller may not update */
+    if (ret < 0) ret = __dsnams(buf);
     unlock(idcams,0);
-#endif
     return (ret);
 }
