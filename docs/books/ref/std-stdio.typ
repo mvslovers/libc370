@@ -1593,13 +1593,17 @@ open or close data sets, #cmd("DELETE") can then fail, and
 #cmd("ALTER NEWNAME") can hang the job step. #cmd("CANCEL") has no effect
 on such a job, and the catalog resource #cmd("SYSIGGV2") stays held for the
 whole system. From LIBC/370 2.30.5 a cataloged data set on one volume that
-is not a VSAM data set no longer takes this way. These cases still do, for #cmd("remove()") and #cmd("rename()"):
+is not a VSAM data set no longer takes this way. The functions still run the
+IDCAMS command #cmd("LISTCAT") for it, which only reads the catalog entry.
+These cases still take the way of #cmd("DELETE") and #cmd("ALTER"), for
+#cmd("remove()") and #cmd("rename()"):
 
 - generic names, and names with a password\;
 - VSAM and ISAM data sets\;
 - data sets on more than one volume\;
 - password-protected data sets\;
-- a name that is not cataloged, or whose volume is not online\;
+- a name that is not cataloged, whose volume is not online, or whose data
+  set is not on that volume\;
 - a name that the caller may not alter, for #cmd("rename()") the old or the
   new one\;
 - on a system without a security product, a data set with the RACF
@@ -1631,7 +1635,7 @@ are repaired with IDCAMS.
   #cmd("DELETE") #var("name") #cmd("NOSCRATCH").
 - #cmd("rename()") could not change the catalog: it renames the data set
   back. When that fails too, the data set keeps the new name on the volume,
-  and the old entry points at nothing. Delete it with
+  and the old entry points at nothing. Delete that entry with
   #cmd("DELETE") #var("oldname") #cmd("NOSCRATCH"), and if the new name is
   not cataloged, catalog it with #cmd("DEFINE NONVSAM").
 - #cmd("rename()") cataloged the new name, could not remove the old entry,
