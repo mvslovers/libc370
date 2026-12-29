@@ -32,6 +32,7 @@
 #include "stdlib.h"
 #include "string.h"
 #include "mvs/crt.h"
+#include "src/internal/bsam.h"
 
 /* weak (#564): files are open only if fopen() is linked, and fopen()
    links fclose().  A program that never opens one does not link the
@@ -70,6 +71,16 @@ __ppahrv(CLIBPPA *ppa)
                 fp = grt->grtfile[count];
                 grt->grtfile[count] = 0;
                 if (fp && (unsigned)fp <= 0x00FFFFFF && fclose) {
+                    /* the program may be linked with another release than
+                       this one, and its work areas shorter: __aclose()
+                       finds the length in the area.  2.13.0 to 2.30.5
+                       did not record it; GRTFLAG1_STDLAZY, set by the
+                       startup since 2.15.0, says it is not older (#944) */
+                    if ((grt->grtflag1 & GRTFLAG1_STDLAZY)
+                            && memcmp(fp->eye, _FILE_EYE, sizeof(_FILE_EYE)) == 0
+                            && (fp->flags & _FILE_FLAG_OPEN) && fp->dcb) {
+                        __asetln(fp->dcb);
+                    }
                     fclose(fp);
                 }
             }
