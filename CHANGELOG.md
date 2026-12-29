@@ -23,6 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   in a module linked with 2.13.0 or 2.14.0 leaves 8 bytes for each open stream,
   and so does one in a module linked with 2.15.0 to 2.30.5 that has a start-up
   of its own and does not call `__rtinit()`.
+- **`__vsopenx()` and `dynalloc()` clear their local work areas before they
+  return.** Behaviour and interface are unchanged. Relink a program to get the
+  change.
 
 ## [2.30.5] - 2026-12-29
 
