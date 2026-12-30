@@ -16,6 +16,11 @@
 ** __renamev()), and the catalog is changed with CATALOG and UNCATALOG
 ** (SVC 26), which touch no volume.
 **
+** IDCAMS DELETE also gives up the allocation the address space has for the
+** data set, SCRATCH does not: the DD would stay and point at nothing, and
+** the name could not be allocated NEW again (#990).  So remove() leaves a
+** data set that __dsnheld() to IDCAMS.
+**
 ** Only for the simple case, __dsnfind(): anything this file does not know to
 ** be a cataloged non-VSAM data set on one volume is left to IDCAMS.  So is
 ** every name the caller may not alter: that is asked with racf_auth() before
@@ -27,6 +32,7 @@
 */
 #include <errno.h>
 #include <string.h>
+#include <mvs/dynalloc.h>
 #include <mvs/idcams.h>
 #include <mvs/racf.h>
 #include "src/internal/dsncat.h"
@@ -39,12 +45,28 @@
 #define CAT_DUPLICATE   8
 #define CAT_SECURITY    56          /* security verification failed     */
 
+/* SVC 99 information retrieval: return code 4 with this error reason says
+   that the address space has no allocation of the data set */
+#define INQ_NOT_ALLOCATED   0x0440
+
 /* offsets in the format 1 DSCB as __dscbdv() returns it, without the key */
 #define DS1DSORG        38          /* data set organization            */
 #define DS1DSIND        49          /* indicators                       */
 #define DS1RACF         0x40        /* .. DS1DSIND: RACF protected      */
 #define DS1SECTY        0x10        /* .. DS1DSIND: password protected  */
 #define DS1WRSEC        0x04        /* .. DS1DSIND: ... for writing     */
+
+/* the request block of the retrieval, its one text unit and the list of it */
+typedef struct {
+    RB99        rb;
+    TXT99       *list;
+    struct {
+        unsigned short  key;        /* DINDSNAM                         */
+        unsigned short  num;        /* one parameter                    */
+        unsigned short  len;        /* ... of this length               */
+        char            name[DSN_SIZE - 1];
+    }           dsname;
+} DSNINQ;
 
 /* what LISTCAT ENTRIES(dsn) ALL says about the entry */
 typedef struct {
@@ -89,6 +111,32 @@ mayalter(const char *dsn)
 {
     if (!__dsnrac()) return 1;
     return racf_auth(NULL, "DATASET", dsn, RACF_ATTR_ALTER) <= 4;
+}
+
+/* Every DD of the job step counts: of the JCL, of ALLOCATE and of the
+** program itself.  Any answer but "not allocated" is taken as allocated.
+*/
+__asm__("\n&FUNC    SETC '__dsnheld'");
+int
+__dsnheld(const char *dsn)
+{
+    DSNINQ  inq;
+    size_t  len = strlen(dsn);
+
+    if (len > sizeof(inq.dsname.name)) return 1;
+    memset(&inq, 0, sizeof(inq));
+    inq.dsname.key = DINDSNAM;
+    inq.dsname.num = 1;
+    inq.dsname.len = (unsigned short)len;
+    memcpy(inq.dsname.name, dsn, len);
+    /* the high bit marks the last text unit */
+    inq.list = (TXT99 *)((unsigned)&inq.dsname | 0x80000000U);
+    inq.rb.len = sizeof(inq.rb);
+    inq.rb.request = S99VRBIN;
+    inq.rb.txtptr = &inq.list;
+
+    return !(__svc99(&inq.rb) == 4 &&
+             (unsigned short)inq.rb.error == INQ_NOT_ALLOCATED);
 }
 
 __asm__("\n&FUNC    SETC '__dsnfind'");

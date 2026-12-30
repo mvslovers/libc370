@@ -195,9 +195,16 @@ int tst_rename(const char *old, const char *newnam);
 /* stand-ins for @@dsncat.c: what they are called with, what they answer */
 static int    find_rc = -1;
 static int    find_aliased;
+static int    dsn_held;          /* __dsnheld() (#990) */
 static int    ren_rc;
 static int    nfind, ndel, nren;
 static char   found[DSN_SIZE], renamed[2 * DSN_SIZE];
+
+int __dsnheld(const char *dsn)
+{
+    (void)dsn;
+    return dsn_held;
+}
 
 int __dsnfind(const char *dsn, DSNENT *ent)
 {
@@ -452,6 +459,10 @@ static void ways(void)
     remove_way("HLQ.TOOLONGQUAL", NULL, 0, 0);
     remove_way("HLQ.1DATA", NULL, 0, 0);
     remove_way("HLQ..DATA", NULL, 0, 0);
+    /* allocated to the address space: __dsnfind() is not asked (#990) */
+    dsn_held = 1;
+    remove_way("HLQ.DATA", NULL, 0, 0);
+    dsn_held = 0;
 
     find_rc = 0;
     ren_rc = 0;

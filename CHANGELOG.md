@@ -7,6 +7,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Fixed
+- **`remove()` of a data set that the program has allocated leaves the name
+  free again (#990).** Since 2.30.5, `remove()` of a whole data set left the
+  allocation behind that the address space had for it -- from a DD statement,
+  from TSO `ALLOCATE`, from an earlier `SUBMIT`, or from the program's own
+  `dynalloc()`. Creating the name again failed with SVC 99 error X'0448', and
+  a program that opened it by name could abend S213-04. Such a data set is now
+  deleted with IDCAMS `DELETE` again, as up to 2.30.4, which releases the
+  allocation. Relink a program to get the fix.
+  - **A data set that the address space has allocated is therefore one more
+    case still done by IDCAMS, and so `remove()` of it can still fail or hang
+    next to other tasks, as before 2.30.5 (#975).** To stay clear of that, free
+    the allocation before `remove()`. The list is otherwise the one of 2.30.5.
+  - For such a data set, a failure is the condition code of IDCAMS again, and
+    a data set that is open gives `EIO`; 2.30.5 gave `EBUSY`. The data set is
+    not deleted in either release.
+  - A data set that is the second or a later one of a concatenated DD stays
+    allocated, as in 2.30.4: the name cannot be allocated `NEW` again while the
+    concatenation exists.
 - **`rename()` of a data set no longer leaves volume and catalog on different
   names when the new name has no RAKF profile (#986).** Since 2.30.5, a caller
   who may not update the catalog got return value 8 and `EIO`, with the data set
