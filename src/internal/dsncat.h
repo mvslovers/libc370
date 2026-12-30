@@ -28,6 +28,11 @@ extern int __dsngen(const char *dsn)                            asm("@@DSNGEN");
    caller holds lock(idcams). */
 extern int __dsnfind(const char *dsn, DSNENT *ent)              asm("@@DSNFND");
 
+/* 0 when SVC 99 says that the address space has no allocation of dsn; 1 when
+   it has one and for every other answer.  remove() leaves such a data set to
+   IDCAMS DELETE, which gives the allocation up (#990). */
+extern int __dsnheld(const char *dsn)                           asm("@@DSNHLD");
+
 /* delete or rename what __dsnfind() found; 0, or 8 with errno.  __dsnren()
    returns -1 when the caller may not alter the new name or the catalog does
    not let the caller enter it; the caller then goes on with IDCAMS ALTER.
