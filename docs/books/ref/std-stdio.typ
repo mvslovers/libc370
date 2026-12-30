@@ -1630,7 +1630,10 @@ for its own dynamic allocation.
 In LIBC/370 2.30.5, #cmd("remove()") deleted an allocated data set with
 SCRATCH, and the allocation stayed. The program could not create the name
 again: dynamic allocation with #cmd("DISP=NEW") failed with SVC 99 error
-X'0448', and #cmd("fopen()") with mode #cmd("\"w\"") returned #cmd("NULL"). A
+X'0448', and #cmd("fopen()") with mode #cmd("\"w\"") returned #cmd("NULL").
+#idx("S213 abend", "SUBMIT")After TSO #cmd("SUBMIT") had allocated such a
+data set and the program had removed it, the next #cmd("SUBMIT") of the name
+in the same session ended with abend #cmd("S213") (#cmd("IEC143I 213-04")). A
 program linked with that release has to be linked again.
 
 A data set that is the second or a later one of a concatenated DD is

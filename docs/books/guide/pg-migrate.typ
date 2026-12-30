@@ -753,7 +753,10 @@ What later 2.x releases ask of a program or a build:
       #cmd("SUBMIT"), or #cmd("dynalloc()"), deletes it with IDCAMS again,
       as up to 2.30.4. In 2.30.5 the allocation stayed: the name could not
       be created again (SVC 99 error X'0448', and #cmd("fopen()") with mode
-      #cmd("\"w\"") returned #cmd("NULL")). For such a data set a failure
+      #cmd("\"w\"") returned #cmd("NULL")), and after TSO #cmd("SUBMIT") of the
+      data set the next #cmd("SUBMIT") of that name in the session could end
+      with abend #cmd("S213") (#cmd("IEC143I 213-04")). For such a data set a
+      failure
       returns the condition code of IDCAMS, an open data set gives
       #cmd("errno") #cmd("EIO"), not #cmd("EBUSY") as in 2.30.5, and next to
       other tasks the call can fail as before 2.30.5.],
