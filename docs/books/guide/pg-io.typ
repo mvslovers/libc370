@@ -313,7 +313,9 @@ Most cataloged data sets on one volume that are not VSAM data sets are
 deleted and renamed without the IDCAMS commands #cmd("DELETE") and
 #cmd("ALTER"). All other data sets, and the exceptions among these, still go
 through these commands, which can fail or hang next to other tasks of the
-program (see #cmd("remove") in the _Library Reference_).
+program (see #cmd("remove") in the _Library Reference_). One of these
+exceptions is #cmd("remove()") of a data set that the program still has
+allocated, so close the streams on it first.
 Both find a data set through the catalog\; for one that is not
 cataloged, #cmd("__scratch()") and #cmd("__renamev()") of
 #cmd("<mvs/dscb.h>") delete and rename it by name and volume, and

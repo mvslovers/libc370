@@ -63,7 +63,7 @@ OPENLEN  EQU   *-WORKAREA         Length for @@AOPEN processing
 *     up to 2.11.0        408  IOSFLAG0                               *
 *     2.12.0 and 2.12.1   416  IOSFLAGS                               *
 *     2.13.0 to 2.30.5    424  IOSFLAGS                               *
-*     since 2.31.0        8 * ZDCBDWS, IOSFLAGS                       *
+*     since 2.30.6        8 * ZDCBDWS, IOSFLAGS                       *
 *                                                                     *
 ZDCBAREA DS    0H
          DS    CL(BSAMDCBZ)

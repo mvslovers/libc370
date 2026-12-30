@@ -1547,7 +1547,9 @@ volume is deleted with the SCRATCH macro and then taken out of the catalog
 with UNCATALOG (SVC 26). Any other name, and a data set in one of the cases
 of @std-stdio-remove-idcams, is deleted by the IDCAMS command
 #cmd("DELETE") #var("filename"), with #var("filename") changed to
-uppercase. Up to LIBC/370 2.30.4 IDCAMS deleted every whole data set.
+uppercase. Up to LIBC/370 2.30.4 IDCAMS deleted every whole data set. One
+of these cases is a data set that the address space of the program has
+allocated.
 
 #var("filename") must be one data set name in one of these forms:
 
@@ -1625,7 +1627,9 @@ function handles itself. After IDCAMS the value is #cmd("ENOENT"),
 #cmd("EEXIST"), #cmd("EACCES") or #cmd("EIO"). The function's own way can
 also set the other values that #cmd("__scratch()") and #cmd("__renamev()")
 set (@mvs-datasets-scratch-tab). A request that is refused can also end with
-#cmd("EIO").
+#cmd("EIO"). A data set that a task of the program has open is allocated, so
+#cmd("remove()") leaves it to IDCAMS: it fails with #cmd("EIO"), not
+#cmd("EBUSY").
 
 === Data Sets Left to IDCAMS <std-stdio-remove-idcams>
 
@@ -1653,6 +1657,33 @@ These cases still take the way of #cmd("DELETE") and #cmd("ALTER"), for
 - on a system without a security product, a data set with the RACF
   indicator in its DSCB.
 
+#idx("allocated data set", "remove of")#idx("SVC 99", "error X'0448'")
+For #cmd("remove()") also:
+
+- a data set that the address space of the program has allocated: with a DD
+  statement, with TSO #cmd("ALLOCATE") or #cmd("SUBMIT"), or by dynamic
+  allocation, whether it is open or not. The function asks with SVC 99
+  information retrieval by data set name, and any answer other than "not
+  allocated" takes this way too.
+
+#cmd("DELETE") gives the allocation up\; SCRATCH would leave it. A program
+with several tasks frees the allocations that it made itself before it calls
+#cmd("remove()"), with #cmd("fclose()") for a stream or #cmd("dynfree()")
+for its own dynamic allocation.
+
+In LIBC/370 2.30.5, #cmd("remove()") deleted an allocated data set with
+SCRATCH, and the allocation stayed. The program could not create the name
+again: dynamic allocation with #cmd("DISP=NEW") failed with SVC 99 error
+X'0448', and #cmd("fopen()") with mode #cmd("\"w\"") returned #cmd("NULL").
+#idx("S213 abend", "SUBMIT")After TSO #cmd("SUBMIT") had allocated such a
+data set and the program had removed it, the next #cmd("SUBMIT") of the name
+in the same session ended with abend #cmd("S213") (#cmd("IEC143I 213-04")). A
+program linked with that release has to be linked again.
+
+A data set that is the second or a later one of a concatenated DD is
+deleted, but it stays allocated: its name cannot be allocated
+#cmd("DISP=NEW") again while the concatenation exists.
+
 For #cmd("rename()") also:
 
 - a generation name (#cmd("G")#var("nnnn")#cmd("V")#var("nn")) as the old or
@@ -1667,30 +1698,37 @@ for this.
 === When a Call Fails Halfway <std-stdio-remove-partial>
 
 #idx("catalog", "left behind by remove or rename")#idx("CANCEL", "during remove or rename")
-A data set that #cmd("remove()") or #cmd("rename()") handles itself is
-changed on the volume first and in the catalog afterwards. When the catalog
+For a data set that it handles itself, #cmd("remove()") changes the volume
+first and the catalog afterwards. #cmd("rename()") catalogs the new name,
+renames the data set on the volume and then removes the old entry. When a
 step fails and the function cannot undo what it did before, the call returns
-8 with #cmd("errno") #cmd("EIO") and leaves one of these states. The entries
-are repaired with IDCAMS.
+8 and leaves one of these states. #cmd("errno") is #cmd("EIO") when the old
+entry could not be removed, and that of RENAME when RENAME failed. The
+entries are repaired with IDCAMS.
 
 - #cmd("remove()") deleted the data set but could not take it out of the
   catalog: the entry stays. A second #cmd("remove()") fails with
   #cmd("ENOENT"). Delete the entry with
   #cmd("DELETE") #var("name") #cmd("NOSCRATCH").
-- #cmd("rename()") could not change the catalog: it renames the data set
-  back. When that fails too, the data set keeps the new name on the volume,
-  and the old entry points at nothing. Delete that entry with
-  #cmd("DELETE") #var("oldname") #cmd("NOSCRATCH"), and if the new name is
-  not cataloged, catalog it with #cmd("DEFINE NONVSAM").
-- #cmd("rename()") cataloged the new name, could not remove the old entry,
-  renamed the data set back and then could not remove the new entry either:
-  the new name points at nothing. Delete the entry with
+- #cmd("rename()") could not remove the old entry: it renames the data set
+  back and removes the new entry. When the rename back fails too, the data
+  set keeps the new name, which is cataloged, and the old entry points at
+  nothing. Delete that entry with
+  #cmd("DELETE") #var("oldname") #cmd("NOSCRATCH").
+- #cmd("rename()") cataloged the new name, then could not rename the data set,
+  or renamed it back, and could not remove the new entry: the data set has
+  its old name, and the new entry stays. It points at nothing, or at an
+  uncataloged data set of that name on the same volume. Delete the entry with
   #cmd("DELETE") #var("newname") #cmd("NOSCRATCH").
 
-A job that is cancelled or abends between the two steps can leave the same
-states. The data set is also not locked between the two steps: a data set of
-the same name that another job creates on the same volume in that time can
-be left without a catalog entry.
+A job that is cancelled or abends between the steps leaves the state it has
+reached. For #cmd("remove()") between SCRATCH and UNCATALOG, that is the
+first case above. For #cmd("rename()") between CATALOG and RENAME, the data
+set has its old name and the new entry stays, as in the last case above.
+Between RENAME and UNCATALOG, the data set has its new name and the old entry
+points at nothing. The data set is also not locked between the steps: a data
+set of the same name that another job creates on the same volume in that time
+can be left without a catalog entry.
 
 === Notes
 
@@ -1708,7 +1746,8 @@ be left without a catalog entry.
   name, such as #cmd("GDG.BASE.G0001V00"), deletes it.
 - A whole data set that another job has allocated, or that a task of the
   program has open, is not deleted. A data set that the own job has only
-  allocated, with a DD statement or by dynamic allocation, is deleted.
+  allocated, with a DD statement or by dynamic allocation, is deleted, by
+  IDCAMS (@std-stdio-remove-idcams).
 - A member deleted in the #var("dsname")#cmd("(")#var("member")#cmd(")")
   form does not need the data set exclusively, so it can be deleted while
   other jobs use the library.
@@ -1754,9 +1793,12 @@ data.
 
 #idx("RENAME macro", "by rename")#idx("CATALOG")
 A whole data set that is cataloged, is not a VSAM data set and is on one
-volume is renamed with the RENAME macro. Then the new name is cataloged,
-with CATALOG, in the catalog that belongs to it, and the old entry is
-removed with UNCATALOG (SVC 26). Any other pair of names, and a data set in
+volume is renamed in three steps: the new name is cataloged, with CATALOG,
+in the catalog that belongs to it; the data set is renamed with the RENAME
+macro; and the old entry is removed with UNCATALOG (SVC 26). A CATALOG that
+is refused because the caller may not update the catalog has changed
+nothing, and IDCAMS renames the data set. In LIBC/370 2.30.5 RENAME came
+first. Any other pair of names, and a data set in
 one of the cases of @std-stdio-remove-idcams, is renamed by the IDCAMS
 command #cmd("ALTER") #var("old")
 #cmd("NEWNAME(")#var("newnam")#cmd(")"), with both changed to uppercase.
@@ -1782,6 +1824,18 @@ call fails with "duplicate data set name". Up to LIBC/370 2.30.4
 For a whole data set #cmd("errno") is set as for #cmd("remove()")
 (@std-stdio-remove-errno). A request that is refused can end with
 #cmd("EACCES") or #cmd("EIO").
+
+#idx("RACF indicator", "and rename")#idx("profile", "none for the new name")
+A data set with the RACF indicator in its DSCB can get a new name that no
+security profile covers only where the system allows that. In tests with
+RAKF, MVS/CE renamed such a data set when a profile let the caller alter the
+old name. TK5 refused: #cmd("rename()") returned 8 with #cmd("errno")
+#cmd("EIO"), and volume and catalog were unchanged.
+
+In LIBC/370 2.30.5, for a caller who may not update the catalog, this rename
+returned 8 with #cmd("errno") #cmd("EIO") on MVS/CE and left the data set
+under the new name on the volume and under the old name in the catalog. A
+program linked with that release has to be linked again.
 
 === Notes
 

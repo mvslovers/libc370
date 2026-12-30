@@ -2,7 +2,7 @@
  * tstdsncat.c - libc370 #975: what remove() and rename() of a data set do
  * past IDCAMS, step by step.
  *
- * This #includes the REAL @@dsncat.c.  RACF, LOCATE, OBTAIN, LISTCAT,
+ * This #includes the REAL @@dsncat.c and remove.c.  SVC 99, RACF, LOCATE, OBTAIN, LISTCAT,
  * SCRATCH, RENAME, CATALOG, UNCATALOG and CVTRAC are stand-ins over one data
  * set: the name its DSCB has and the names that are cataloged.  It checks:
  *
@@ -17,6 +17,9 @@
  *   (4) libc370 #986: a new name without a profile and a CATALOG that is
  *       refused.  SVC 30 does not rename such a data set back, when its DSCB
  *       has the RACF indicator.
+ *   (5) libc370 #990: __dsnheld() asks SVC 99 by data set name and takes
+ *       only "not allocated" for an answer; remove() leaves a data set the
+ *       address space has allocated to IDCAMS DELETE.
  *
  * WHAT IT DOES NOT PIN: what MVS answers; that is test/mvs/tstrmrn.c.
  *
@@ -40,6 +43,7 @@ char   *strstr(const char *, const char *);
 int     strncmp(const char *, const char *, size_t);
 int     strcmp(const char *, const char *);
 size_t  strlen(const char *);
+char   *strchr(const char *, int);
 
 #include <stdio.h>
 #include <errno.h>
@@ -48,6 +52,13 @@ static int the_errno;
 int *__errno(void) { return &the_errno; }
 
 #include "../../src/mvs/dscb/@@dsncat.c"
+/* ctype.h is table lookups: a table for the host's ASCII */
+static short    toup_[256];
+short           *__toup = toup_;
+
+/* not the remove() of the host */
+#define remove  libc370_remove
+#include "../../src/stdio/remove.c"
 
 /* --------------------------------------------------------------------------
  * One data set, and what is done to it.
@@ -65,6 +76,77 @@ static int  new_rc;                     /* its answer for the new name      */
 static int  no_scratch, no_rename, no_back;
 static int  no_cat, why_cat;            /* CATALOG fails with this code     */
 static int  no_uncat_old, no_uncat_new;
+static int  svc_rc, svc_error;          /* what SVC 99 answers              */
+static int  nsvc, svc_bad;              /* calls, and malformed ones        */
+static char svc_dsn[DSN_SIZE];          /* the name it was asked for        */
+static int  nidcams;                    /* IDCAMS DELETE                    */
+
+/* The request is taken from the structure around the request block: the
+   pointers in it are cut to 32 bits on a 64-bit host. */
+int __svc99(void *rb)
+{
+    DSNINQ  *q = rb;
+    int     len = q->dsname.len;
+
+    nsvc++;
+    if (q->rb.len != sizeof(RB99) || q->rb.request != S99VRBIN ||
+        q->dsname.key != DINDSNAM || q->dsname.num != 1 ||
+        len > DSN_SIZE - 1 ||
+        (unsigned)(unsigned long)q->list !=
+            ((unsigned)(unsigned long)&q->dsname | 0x80000000U)) {
+        svc_bad++;
+        return svc_rc;
+    }
+    memcpy(svc_dsn, q->dsname.name, len);
+    svc_dsn[len] = 0;
+    q->rb.error = (short)svc_error;
+    return svc_rc;
+}
+
+/* what remove.c needs besides */
+int __idcnam(const char *name, char out[IDCNAM_SIZE])
+{
+    strcpy(out, name);
+    return 0;
+}
+
+int __dsnname(const char *name, char dsn[DSN_SIZE])
+{
+    strcpy(dsn, name);
+    return 0;
+}
+
+int __delmem(const char *dsn, const char *mem)
+{
+    (void)dsn; (void)mem;
+    return -1;
+}
+
+int __dsnams(const char *cmd)
+{
+    (void)cmd;
+    nidcams++;
+    return 0;
+}
+
+/* lock(idcams) takes its address; nothing calls it here */
+int idcams(const char *fmt, ...)
+{
+    (void)fmt;
+    return 0;
+}
+
+int lock(void *thing, int read)
+{
+    (void)thing; (void)read;
+    return 0;
+}
+
+int unlock(void *thing, int read)
+{
+    (void)thing; (void)read;
+    return 0;
+}
 
 const void *__dsnrac(void)
 {
@@ -175,6 +257,10 @@ static void reset(void)
     no_scratch = no_rename = no_back = 0;
     no_cat = why_cat = 0;
     no_uncat_old = no_uncat_new = 0;
+    svc_rc = 4;                         /* not allocated */
+    svc_error = 0x0440;
+    nsvc = svc_bad = nidcams = 0;
+    svc_dsn[0] = 0;
     the_errno = BEFORE;
 }
 
@@ -334,12 +420,63 @@ static void unprotected(void)
     ren("no profile for the new name", 0, BEFORE, NEW, 0, 1);
 }
 
+/* (5) #990: a data set the address space has allocated */
+static void held(void)
+{
+    static const struct {
+        const char  *what;
+        int         rc, error, held;
+    } t[] = {
+        { "not allocated",                  4, 0x0440, 0 },
+        { "allocated",                      0, 0x0000, 1 },
+        { "allocated, a stale reason",      0, 0x0440, 1 },
+        { "another error reason",           4, 0x0438, 1 },
+        { "no error reason",                4, 0x0000, 1 },
+        { "request not understood",        12, 0x0440, 1 },
+        { "no storage for the SVC",        -1, 0x0440, 1 },
+    };
+    static const char   long_name[] =
+        "A2345678.B2345678.C2345678.D2345678.E2345678";  /* 44 */
+    int     i, rc;
+
+    for (i = 0; i < (int)(sizeof(t) / sizeof(t[0])); i++) {
+        reset();
+        svc_rc = t[i].rc;
+        svc_error = t[i].error;
+        rc = __dsnheld(OLD);
+        check(rc == t[i].held && nsvc == 1 && !svc_bad &&
+              strcmp(svc_dsn, OLD) == 0, "__dsnheld()", t[i].what);
+
+        reset();
+        svc_rc = t[i].rc;
+        svc_error = t[i].error;
+        rc = libc370_remove(OLD);
+        if (t[i].held)
+            check(rc == 0 && nidcams == 1 && strcmp(vtoc, OLD) == 0 &&
+                  cat_old, "remove() goes to IDCAMS", t[i].what);
+        else
+            check(rc == 0 && nidcams == 0 && !vtoc[0] && !cat_old,
+                  "remove() does SCRATCH and UNCATALOG", t[i].what);
+    }
+
+    reset();
+    rc = __dsnheld(long_name);
+    check(rc == 0 && !svc_bad && strcmp(svc_dsn, long_name) == 0,
+          "__dsnheld()", "a name of 44 characters");
+}
+
 int main(void)
 {
+    int c;
+
+    for (c = 0; c < 256; c++)
+        toup_[c] = (short)((c >= 'a' && c <= 'z') ? c - ('a' - 'A') : c);
+
     authority();
     deletes();
     renames();
     unprotected();
+    held();
 
     printf("tstdsncat: %d checks, %d failed\n", run, failed);
     return failed ? 1 : 0;

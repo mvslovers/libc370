@@ -727,7 +727,16 @@ What later 2.x releases ask of a program or a build:
       [Link the program again. Test the result for 0, and use #cmd("errno")
       for the reason. A program with several tasks has to allow for the
       exceptions.],
-    [2.31.0], [After an abend, #cmd("try()"), and with it #cmd("__linkt()"),
+    [2.30.6], [#cmd("rename()") of a whole data set catalogs the new name
+      before it renames the data set. In 2.30.5, for a caller who may not
+      update the catalog, the rename of a data set with the RACF indicator to
+      a name that no profile covers could return 8 and leave the data set
+      under the new name on the volume and under the old one in the catalog.
+      For such a caller, a data set in use now gives #cmd("errno")
+      #cmd("EIO"), not #cmd("EBUSY") as in 2.30.5.],
+      [Link the program again. Look for a data set that such a call left
+      behind.],
+    [2.30.6], [After an abend, #cmd("try()"), and with it #cmd("__linkt()"),
       #cmd("__linkds()") and #cmd("__linkdsx()"), closes the streams of a
       load module linked with an earlier release correctly. Up to 2.30.5 a
       module linked before 2.13.0 that abended with a stream open came back
@@ -737,8 +746,22 @@ What later 2.x releases ask of a program or a build:
       stream (up to 16 for a terminal or an EXCP tape), and so does one linked
       with 2.15.0 to 2.30.5 that has a start-up of its own and does not call
       #cmd("__rtinit()").],
-      [Link the program that calls these functions again with 2.31.0, for
+      [Link the program that calls these functions again with 2.30.6, for
       example a server. The modules it calls need no link-edit.],
+    [2.30.6], [#cmd("remove()") of a whole data set that the address space
+      has allocated, with a DD statement, TSO #cmd("ALLOCATE") or
+      #cmd("SUBMIT"), or #cmd("dynalloc()"), deletes it with IDCAMS again,
+      as up to 2.30.4. In 2.30.5 the allocation stayed: the name could not
+      be created again (SVC 99 error X'0448', and #cmd("fopen()") with mode
+      #cmd("\"w\"") returned #cmd("NULL")), and after TSO #cmd("SUBMIT") of the
+      data set the next #cmd("SUBMIT") of that name in the session could end
+      with abend #cmd("S213") (#cmd("IEC143I 213-04")). For such a data set a
+      failure
+      returns the condition code of IDCAMS, an open data set gives
+      #cmd("errno") #cmd("EIO"), not #cmd("EBUSY") as in 2.30.5, and next to
+      other tasks the call can fail as before 2.30.5.],
+      [Link the program again. A program with several tasks frees its
+      allocation before #cmd("remove()").],
     [3.0.0], [The build and the packages need maclib370 2.0.0 or later,
       below 3, where they needed 1.x. maclib370 2.x keeps each system in a
       directory of its own: the MVS system macros are in
