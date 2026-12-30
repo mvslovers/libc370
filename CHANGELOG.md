@@ -12,13 +12,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   allocation behind that the address space had for it -- from a DD statement,
   from TSO `ALLOCATE`, from an earlier `SUBMIT`, or from the program's own
   `dynalloc()`. Creating the name again failed with SVC 99 error X'0448', and
-  a program that opened it by name could abend S213-04. Such a data set is now
+  after a TSO `SUBMIT` of the data set, the next `SUBMIT` of that name in the
+  session could end with abend S213 (`IEC143I 213-04`). Such a data set is now
   deleted with IDCAMS `DELETE` again, as up to 2.30.4, which releases the
   allocation. Relink a program to get the fix.
   - **A data set that the address space has allocated is therefore one more
-    case still done by IDCAMS, and so `remove()` of it can still fail or hang
-    next to other tasks, as before 2.30.5 (#975).** To stay clear of that, free
-    the allocation before `remove()`. The list is otherwise the one of 2.30.5.
+    case still done by IDCAMS, and so `remove()` of it can still fail next to
+    other tasks, as before 2.30.5 (#975).** To stay clear of that, free the
+    allocation before `remove()`. The list is otherwise the one of 2.30.5.
   - For such a data set, a failure is the condition code of IDCAMS again, and
     a data set that is open gives `EIO`; 2.30.5 gave `EBUSY`. The data set is
     not deleted in either release.

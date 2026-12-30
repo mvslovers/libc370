@@ -1508,7 +1508,9 @@ volume is deleted with the SCRATCH macro and then taken out of the catalog
 with UNCATALOG (SVC 26). Any other name, and a data set in one of the cases
 of @std-stdio-remove-idcams, is deleted by the IDCAMS command
 #cmd("DELETE") #var("filename"), with #var("filename") changed to
-uppercase. Up to LIBC/370 2.30.4 IDCAMS deleted every whole data set.
+uppercase. Up to LIBC/370 2.30.4 IDCAMS deleted every whole data set. One
+of these cases is a data set that the address space of the program has
+allocated.
 
 #var("filename") must be one data set name in one of these forms:
 
@@ -1581,7 +1583,9 @@ function handles itself. After IDCAMS the value is #cmd("ENOENT"),
 #cmd("EEXIST"), #cmd("EACCES") or #cmd("EIO"). The function's own way can
 also set the other values that #cmd("__scratch()") and #cmd("__renamev()")
 set (@mvs-datasets-scratch-tab). A request that is refused can also end with
-#cmd("EIO").
+#cmd("EIO"). A data set that a task of the program has open is allocated, so
+#cmd("remove()") leaves it to IDCAMS: it fails with #cmd("EIO"), not
+#cmd("EBUSY").
 
 === Data Sets Left to IDCAMS <std-stdio-remove-idcams>
 
@@ -1608,6 +1612,33 @@ These cases still take the way of #cmd("DELETE") and #cmd("ALTER"), for
   new one\;
 - on a system without a security product, a data set with the RACF
   indicator in its DSCB.
+
+#idx("allocated data set", "remove of")#idx("SVC 99", "error X'0448'")
+For #cmd("remove()") also:
+
+- a data set that the address space of the program has allocated: with a DD
+  statement, with TSO #cmd("ALLOCATE") or #cmd("SUBMIT"), or by dynamic
+  allocation, whether it is open or not. The function asks with SVC 99
+  information retrieval by data set name, and any answer other than "not
+  allocated" takes this way too.
+
+#cmd("DELETE") gives the allocation up\; SCRATCH would leave it. A program
+with several tasks frees the allocations that it made itself before it calls
+#cmd("remove()"), with #cmd("fclose()") for a stream or #cmd("dynfree()")
+for its own dynamic allocation.
+
+In LIBC/370 2.30.5, #cmd("remove()") deleted an allocated data set with
+SCRATCH, and the allocation stayed. The program could not create the name
+again: dynamic allocation with #cmd("DISP=NEW") failed with SVC 99 error
+X'0448', and #cmd("fopen()") with mode #cmd("\"w\"") returned #cmd("NULL").
+#idx("S213 abend", "SUBMIT")After TSO #cmd("SUBMIT") had allocated such a
+data set and the program had removed it, the next #cmd("SUBMIT") of the name
+in the same session ended with abend #cmd("S213") (#cmd("IEC143I 213-04")). A
+program linked with that release has to be linked again.
+
+A data set that is the second or a later one of a concatenated DD is
+deleted, but it stays allocated: its name cannot be allocated
+#cmd("DISP=NEW") again while the concatenation exists.
 
 For #cmd("rename()") also:
 
@@ -1670,7 +1701,8 @@ can be left without a catalog entry.
   name, such as #cmd("GDG.BASE.G0001V00"), deletes it.
 - A whole data set that another job has allocated, or that a task of the
   program has open, is not deleted. A data set that the own job has only
-  allocated, with a DD statement or by dynamic allocation, is deleted.
+  allocated, with a DD statement or by dynamic allocation, is deleted, by
+  IDCAMS (@std-stdio-remove-idcams).
 - A member deleted in the #var("dsname")#cmd("(")#var("member")#cmd(")")
   form does not need the data set exclusively, so it can be deleted while
   other jobs use the library.
