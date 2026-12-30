@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.30.6] - 2026-12-30
+
 ### Fixed
 - **`remove()` of a data set that the program has allocated leaves the name
   free again (#990).** Since 2.30.5, `remove()` of a whole data set left the
@@ -46,20 +48,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     `EIO`; 2.30.5 gave `EBUSY`. Nothing is changed in either release.
 - **An abend in a module linked with LIBC/370 before 2.13.0 no longer ends as
   SA0A and no longer loses storage (#944).** After an abend `try()`, and
-  `__linkt()` and `__linkds()`, which use it, close the streams the module left
-  open. They did so with the length of the caller's own DCB work area, and
-  2.12.0 and 2.13.0 had made that area longer. The close of an older module's
-  stream therefore ended with SA0A, S30A or S0C4, which hid the module's own
-  abend code, and about 330 KB stayed allocated each time; or it freed storage
-  behind the area that belonged to something else. For a module linked before
-  2.12.0 the last write could also change a byte there. The work area now
-  records its length, and an older one is recognized. Measured on MVS with
-  modules linked with 2.6.1, 2.11.0 and 2.12.1: the caller gets the module's own
-  code, the data pending in its streams is written, and ten abends lose 0 bytes.
-  Relink the program that calls `try()`; the modules need no relink. An abend
-  in a module linked with 2.13.0 or 2.14.0 leaves 8 bytes for each open stream,
-  and so does one in a module linked with 2.15.0 to 2.30.5 that has a start-up
-  of its own and does not call `__rtinit()`.
+  `__linkt()`, `__linkds()` and `__linkdsx()`, which use it, close the streams
+  the module left open. They did so with the length of the caller's own DCB
+  work area, and 2.12.0 and 2.13.0 had made that area longer. The close of an
+  older module's stream therefore ended with SA0A, S30A or S0C4, which hid the
+  module's own abend code, and about 330 KB stayed allocated each time; or it
+  freed storage behind the area that belonged to something else. For a module
+  linked before 2.12.0 the last write could also change a byte there. The work
+  area now records its length, and an older one is recognized. Measured on MVS
+  with modules linked with 2.6.1, 2.11.0 and 2.12.1: the caller gets the
+  module's own code, the data pending in its streams is written, and ten abends
+  lose 0 bytes. Relink the program that calls `try()`; the modules need no
+  relink. An abend in a module linked with 2.13.0 or 2.14.0 leaves 8 bytes for
+  each open stream, and so does one in a module linked with 2.15.0 to 2.30.5
+  that has a start-up of its own and does not call `__rtinit()`.
 - **`__vsopenx()` and `dynalloc()` clear their local work areas before they
   return.** Behaviour and interface are unchanged. Relink a program to get the
   change.
