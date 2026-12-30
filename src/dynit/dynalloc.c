@@ -152,5 +152,9 @@ dynalloc(__dyn_t *d)
     }
     if (rc == 0 && rtdsn)
         __dynrqc(d->__retdsn, sizeof(d->__retdsn), rtdsn);
+    /* clear the local work area, only now: rtddn and rtdsn point into it.
+       The asm keeps the compiler from dropping the write to a dying local. */
+    memset(&rq, 0, sizeof(rq));
+    __asm__("" : : "r"(&rq) : "memory");
     return rc;
 }

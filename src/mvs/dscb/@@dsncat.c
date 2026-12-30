@@ -13,8 +13,8 @@
 **     dynamic allocation.
 **
 ** So the volume step is done here, with SCRATCH and RENAME (__scratch(),
-** __renamev()), and the catalog is changed afterwards with CATALOG and
-** UNCATALOG (SVC 26), which touch no volume.
+** __renamev()), and the catalog is changed with CATALOG and UNCATALOG
+** (SVC 26), which touch no volume.
 **
 ** Only for the simple case, __dsnfind(): anything this file does not know to
 ** be a cataloged non-VSAM data set on one volume is left to IDCAMS.  So is
@@ -142,17 +142,18 @@ __dsndel(const char *dsn, const DSNENT *ent)
     return 0;
 }
 
-/* The volume step comes first, so that a RENAME that is refused (the data set
-** in use, a volume that does not take it) has changed nothing.  Then the new
-** name is cataloged before the old entry goes, so that the data set has an
-** entry at every point where the rename can be undone, and undoing it is one
-** RENAME.
+/* The new name is cataloged first.  CATALOG asks for update authority on the
+** catalog, ALTER NEWNAME does not: a caller without it is refused while
+** nothing has changed yet, and -1 sends the rename to IDCAMS ALTER (#986).
+** Then RENAME; when that is refused (the data set in use, a volume that does
+** not take it) the new entry goes again.  The old entry goes last, so that
+** the data set has an entry at every point where the rename can be undone.
 **
-** CATALOG asks for update authority on the catalog, ALTER NEWNAME does not.
-** For a caller without it the RENAME is undone and -1 sends the rename the
-** way it went before.  Should the RENAME back fail, that way is closed too:
-** ALTER NEWNAME finds no data set under the old name, ends with catalog
-** return code 98 and changes nothing.  The rename fails with EIO then. */
+** A CATALOG that failed after the RENAME could not always be undone: for a
+** data set with the RACF indicator RENAME asks for a profile of the name the
+** data set has, and the new one need not have one.  mayalter() lets such a
+** name pass, so that a caller with the authority on the catalog is served
+** here.  The RENAME back after a failed UNCATALOG has that limit too. */
 __asm__("\n&FUNC    SETC '__dsnren'");
 int
 __dsnren(const char *dsn, const char *newdsn, const DSNENT *ent)
@@ -168,17 +169,16 @@ __dsnren(const char *dsn, const char *newdsn, const DSNENT *ent)
         return 8;
     }
 
-    if (__renamev(dsn, ent->vol, newdsn) != 0) return 8;
-
     if (__dsncam(CAMLST_CAT, newdsn, &ent->cat, &why) != 0) {
-        if (__renamev(newdsn, ent->vol, dsn) != 0) {
-            /* the data set keeps the new name, the old entry points at
-               nothing: whatever CATALOG said */
-            errno = EIO;
-            return 8;
-        }
         if (why == CAT_SECURITY) return -1;
         errno = (why == CAT_DUPLICATE) ? EEXIST : EIO;
+        return 8;
+    }
+
+    if (__renamev(dsn, ent->vol, newdsn) != 0) {
+        /* errno is the one of RENAME.  Should this UNCATALOG fail, the new
+           entry stays and points at nothing */
+        __dsncam(CAMLST_UNCAT, newdsn, NULL, NULL);
         return 8;
     }
 

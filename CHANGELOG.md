@@ -555,6 +555,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   table can be made. `test/cms/sigfull` runs the storage out before the first
   `signal()`; the MVS `libc.a` differs in the members `@@sigdfl.o`, `raise.o`
   and `signal.o` (`@@ver.o` excepted).
+- **`rename()` of a data set no longer leaves volume and catalog on different
+  names when the new name has no RAKF profile (#986).** Since 2.30.5, a caller
+  who may not update the catalog got return value 8 and `EIO`, with the data set
+  under the new name on the volume and under the old one in the catalog, when the
+  DSCB has the RACF indicator and no profile covers the new name. The new name
+  is now cataloged before `RENAME`: a refused `CATALOG` has changed nothing, and
+  the rename goes on with IDCAMS `ALTER` as up to 2.30.4. Relink a program to
+  get the fix.
+  - Where the system refuses to rename a data set with the RACF indicator to a
+    name without a profile, as measured on TK5, the call still fails and changes
+    nothing, as it did in 2.30.4.
+  - The states in between are different ones. A program cancelled between
+    `CATALOG` and `RENAME` leaves an entry for the new name that points at
+    nothing, or at an uncataloged data set of that name on the same volume; the
+    data set is still found under the old name. The same entry stays when
+    `RENAME` is refused and removing it fails as well.
+- **An abend in a module linked with LIBC/370 before 2.13.0 no longer ends as
+  SA0A and no longer loses storage (#944).** After an abend `try()`, and
+  `__linkt()` and `__linkds()`, which use it, close the streams the module left
+  open. They did so with the length of the caller's own DCB work area, and
+  2.12.0 and 2.13.0 had made that area longer. The close of an older module's
+  stream therefore ended with SA0A, S30A or S0C4, which hid the module's own
+  abend code, and about 330 KB stayed allocated each time; or it freed storage
+  behind the area that belonged to something else. For a module linked before
+  2.12.0 the last write could also change a byte there. The work area now
+  records its length, and an older one is recognized. Measured on MVS with
+  modules linked with 2.6.1, 2.11.0 and 2.12.1: the caller gets the module's own
+  code, the data pending in its streams is written, and ten abends lose 0 bytes.
+  Relink the program that calls `try()`; the modules need no relink. An abend
+  in a module linked with 2.13.0 or 2.14.0 leaves 8 bytes for each open stream,
+  and so does one in a module linked with 2.15.0 to 2.30.5 that has a start-up
+  of its own and does not call `__rtinit()`.
+- **`__vsopenx()` and `dynalloc()` clear their local work areas before they
+  return.** Behaviour and interface are unchanged. Relink a program to get the
+  change.
 
 ## [2.30.5] - 2026-12-29
 

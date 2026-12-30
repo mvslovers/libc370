@@ -95,8 +95,8 @@ rename(const char *old, const char *newnam)
     }
 
     /* A cataloged data set on one volume is not left to IDCAMS ALTER, which
-       can hang the job step next to other tasks (#975): RENAME, then
-       CATALOG and UNCATALOG.  Everything else goes the way it always did: a
+       can hang the job step next to other tasks (#975): CATALOG, RENAME
+       and UNCATALOG.  Everything else goes the way it always did: a
        generation keeps its name's meaning only in IDCAMS, and an entry with
        aliases would lose them here. */
     lock(idcams,0);

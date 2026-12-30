@@ -102,6 +102,10 @@ __vsopenx(const char *ddname, const VSOPTS *o, VSFILE **vsfile)
        access and the mode, and opened keyed and addressed (prep) */
     t = o->type == VSTYPE_ANY ? VSTYPE_KSDS : o->type;
     rc = __vsopn(ddname, t, o->access, o->mode, &vs, prep, &p);
+    /* OPEN is done with the local work area: clear it.  The asm keeps the
+       compiler from dropping the write to a dying local. */
+    memset(p.pw, 0, sizeof(p.pw));
+    __asm__("" : : "r"(p.pw) : "memory");
     if (rc) return rc;
 
     /* the password field is gone when this function returns */
