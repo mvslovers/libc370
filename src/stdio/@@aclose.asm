@@ -24,6 +24,14 @@ SUBPOOL  EQU   0                                                      *
          BNZ   FREEBUFF           YES; JUST FREE STUFF
          FIXWRITE ,          WRITE FINAL BUFFER, IF ONE
 *
+*  R8 -> the I/O error status.  An area opened by a library up to
+*  2.11.0 has it at another offset, and ends there (#944).
+*
+         LA    R8,IOSFLAGS
+         CLI   SYNAD24+3,IOSFLAGS-SYNAD24  This layout?
+         BE    *+8                Yes
+         LA    R8,IOSFLAG0        No, the old one
+*
 *  The final block goes out here and not through @@AWRITE, so its
 *  failure has to be reported here too - the same RC as @@AWRITE:
 *  12 the x37 exit took an out-of-space, 8 SYNAD took an I/O error.
@@ -34,11 +42,11 @@ SUBPOOL  EQU   0                                                      *
 *  survives the CLOSE and the FREEMAINs below; the flags do not, they
 *  live in the work area freed at the end (#182).
 *
-         TM    IOSFLAGS,IOFX37    Out of space on the final block?
+         TM    0(R8),IOFX37       Out of space on the final block?
          BZ    CLOSSYN            No
          LA    R9,12              Yes; ENOSPC to the C layer
          B     FREEBUFF
-CLOSSYN  TM    IOSFLAGS,IOFSYNAD  I/O error on the final block?
+CLOSSYN  TM    0(R8),IOFSYNAD     I/O error on the final block?
          BZ    FREEBUFF           No
          LA    R9,8               Yes; EIO to the C layer
 *
@@ -71,7 +79,7 @@ FREEDBF2 TM    IOMFLAGS,IOFTERM   TERMINAL I/O MODE?
 *
          LTR   R9,R9              The final block failed?
          BNZ   NOSTOW             Yes
-         TM    IOSFLAGS,IOFWFAIL  An earlier write failed?
+         TM    0(R8),IOFWFAIL     An earlier write failed?
          BZ    DOCLOSE            No; CLOSE as always
 NOSTOW   OI    DCBCIND2,DCBCNSTO  No STOW by CLOSE (#524)
 DOCLOSE  CLOSE MF=(E,OPENCLOS)
@@ -81,8 +89,30 @@ DOCLOSE  CLOSE MF=(E,OPENCLOS)
          ICM   R15,7,DCBBUFCA     DID WE GET A BUFFER?
          BZ    NOPOOL             0-NO
          FREEPOOL ((R10))
-NOPOOL   DS    0H
-         FREEMAIN R,LV=ZDCBLEN,A=(R10),SP=SUBPOOL
+*
+*  Free what @@AOPEN obtained, which need not be ZDCBLEN: after an
+*  abend try() closes the streams of a module linked with another
+*  release.  Too long a FREEMAIN takes the storage behind the area away
+*  from its owner, or ends SA0A when that storage is free already;
+*  everything the recovery had not freed yet is lost then (#944,
+*  measured: 334K per abend).
+*  An area without a recorded length gets the shortest length it can
+*  have: 8 bytes stay behind when 2.13.0 or 2.14.0 opened it, and up
+*  to 16 for a terminal or EXCP tape.  For 2.15.0 to 2.30.5
+*  __ppahrv() has the length recorded first, by @@ASETLN.
+*
+NOPOOL   SR    R0,R0
+         CLI   SYNAD24+3,IOSFLAGS-SYNAD24  Layout since 2.12.0?
+         BNE   FREELN11           No
+         ICM   R0,1,ZDCBDWS       Length recorded?
+         BZ    FREELN12           No
+         SLL   R0,3               Yes; doublewords to bytes
+         B     FREEAREA
+FREELN12 LA    R0,ZDCBLN12
+         B     FREEAREA
+FREELN11 LA    R0,ZDCBLN11
+FREEAREA ICM   R0,8,=AL1(SUBPOOL)
+         FREEMAIN R,LV=(0),A=(R10)
          FUNEXIT RC=(R9)
 *
          LTORG ,

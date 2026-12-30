@@ -27,6 +27,7 @@
 @@aopen	replace	#792	asm: BSAM/QSAM OPEN, CLOSE, READ, WRITE, NOTE, POINT and GETMAIN on a DCB (the __aopen contract of src/internal/bsam.h)
 @@apoint	drop	-	asm: BSAM NOTE, POINT, DISCARD and ALINE; nothing of the core calls it on CMS (a file is read and written by record number)
 @@aread	replace	#792	asm: BSAM/QSAM OPEN, CLOSE, READ, WRITE, NOTE, POINT and GETMAIN on a DCB (the __aopen contract of src/internal/bsam.h)
+@@asetln	drop	-	asm: records the length of a DCB work area that 2.13.0 to 2.30.5 obtained (#944); only try() cleanup on MVS calls it
 @@atrout	drop	-	asm: BSAM NOTE, POINT, DISCARD and ALINE; nothing of the core calls it on CMS (a file is read and written by record number)
 @@awrite	replace	#792	asm: BSAM/QSAM OPEN, CLOSE, READ, WRITE, NOTE, POINT and GETMAIN on a DCB (the __aopen contract of src/internal/bsam.h)
 @@fildef	drop	-	SVC 99 (@@SVC99); CMS has no data sets and no DDs, nothing to allocate

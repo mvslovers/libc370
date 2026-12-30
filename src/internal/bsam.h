@@ -19,6 +19,11 @@ int __aclose(void *handle);
    that the next __aclose() writes nothing (#168).  Clears IOFLDATA, IOFLSDW,
    BUFFCURR and KEPTREC; issues no MVS service. */
 void __adisc(void *handle);
+/* __asetln() - record in the DCB work area that a library from 2.13.0 to
+   2.30.5 obtained it, so that __aclose() frees its whole length (#944).
+   Only for a handle known to be from one of those, or from a later one,
+   where it changes nothing. */
+void __asetln(void *handle);
 /* __aodrop() - free the work areas of an __aopen() that abended (#945).
    While the OPEN runs, *asmbuf holds the handle to give here.  0 freed,
    4 the DCB is open and both areas stay. */

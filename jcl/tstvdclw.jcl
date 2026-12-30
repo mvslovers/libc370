@@ -1,0 +1,78 @@
+//TSTVDCLW JOB (SYS),'LIBC370 WORKAREA',CLASS=A,MSGCLASS=H,
+//             MSGLEVEL=(1,1)
+//*
+//* __vsopenx() and dynalloc() clear their local work areas before they
+//* return.  See test/mvs/tstvdclw.c for the instrument and
+//* recvvdclw.jcl for the install.
+//*
+//* The job defines a user catalog of its own, VDCLW.UCAT on WORK00,
+//* and in it the two clusters of the probe; the last step deletes all
+//* of it again.  DEFINE CLUSTER against a shared user catalog has
+//* damaged that catalog with condition code 0 before: run this only on
+//* a system of your own.  VOLUMES may need changing on another system.
+//*
+//* RC 0 = every check passed, 8 = a check failed (it is the COND CODE).
+//*
+//* CLEAN removes what an interrupted run left; nothing there is fine.
+//CLEAN    EXEC PGM=IDCAMS
+//SYSPRINT DD  SYSOUT=*
+//SYSIN    DD  *
+  DELETE VDCLW.KS CLUSTER PURGE CATALOG(VDCLW.UCAT)
+  DELETE VDCLW.ES CLUSTER PURGE CATALOG(VDCLW.UCAT)
+  DELETE WORK00 SPACE CATALOG(VDCLW.UCAT)
+  DELETE VDCLW.UCAT USERCATALOG
+  SET MAXCC = 0
+/*
+//*
+//DEFINE   EXEC PGM=IDCAMS
+//SYSPRINT DD  SYSOUT=*
+//SYSIN    DD  *
+  DEFINE USERCATALOG (NAME(VDCLW.UCAT) VOLUME(WORK00) -
+         CYLINDERS(1 1))
+  DEFINE SPACE (VOLUMES(WORK00) CYLINDERS(3 1)) -
+         CATALOG(VDCLW.UCAT)
+  DEFINE CLUSTER (NAME(VDCLW.KS) INDEXED KEYS(8 0) -
+         RECORDSIZE(80 80) VOLUMES(WORK00) TRACKS(2 1)) -
+         DATA (NAME(VDCLW.KS.DATA) CONTROLINTERVALSIZE(4096)) -
+         INDEX (NAME(VDCLW.KS.INDEX)) -
+         CATALOG(VDCLW.UCAT)
+  DEFINE CLUSTER (NAME(VDCLW.ES) NONINDEXED -
+         RECORDSIZE(80 80) VOLUMES(WORK00) TRACKS(2 1)) -
+         DATA (NAME(VDCLW.ES.DATA) CONTROLINTERVALSIZE(2048)) -
+         CATALOG(VDCLW.UCAT)
+/*
+//*
+//LOAD     EXEC PGM=IDCAMS,COND=(0,NE,DEFINE)
+//STEPCAT  DD  DSN=VDCLW.UCAT,DISP=SHR
+//SYSPRINT DD  SYSOUT=*
+//KS       DD  *
+KEY00001 FIRST
+KEY00002 SECOND
+/*
+//ES       DD  *
+ESDS RECORD 1
+ESDS RECORD 2
+/*
+//SYSIN    DD  *
+  REPRO INFILE(KS) OUTDATASET(VDCLW.KS)
+  REPRO INFILE(ES) OUTDATASET(VDCLW.ES)
+/*
+//*
+//RUN      EXEC PGM=TSTVDCLW,REGION=4M,COND=(0,NE,LOAD)
+//STEPCAT  DD  DSN=VDCLW.UCAT,DISP=SHR
+//STEPLIB  DD  DISP=SHR,DSN=IBMUSER.LIBC370.VDCLWLIB
+//VSAMKS   DD  DISP=SHR,DSN=VDCLW.KS
+//VSAMES   DD  DISP=SHR,DSN=VDCLW.ES
+//SYSPRINT DD  SYSOUT=*
+//SYSTERM  DD  SYSOUT=*
+//SYSUDUMP DD  SYSOUT=*
+//*
+//CLEANUP  EXEC PGM=IDCAMS,COND=EVEN
+//SYSPRINT DD  SYSOUT=*
+//SYSIN    DD  *
+  DELETE VDCLW.KS CLUSTER PURGE CATALOG(VDCLW.UCAT)
+  DELETE VDCLW.ES CLUSTER PURGE CATALOG(VDCLW.UCAT)
+  DELETE WORK00 SPACE CATALOG(VDCLW.UCAT)
+  DELETE VDCLW.UCAT USERCATALOG
+/*
+//
