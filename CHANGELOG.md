@@ -23,6 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     nothing, or at an uncataloged data set of that name on the same volume; the
     data set is still found under the old name. The same entry stays when
     `RENAME` is refused and removing it fails as well.
+  - For a caller who may not update the catalog, a data set in use now gives
+    `EIO`; 2.30.5 gave `EBUSY`. Nothing is changed in either release.
 - **An abend in a module linked with LIBC/370 before 2.13.0 no longer ends as
   SA0A and no longer loses storage (#944).** After an abend `try()`, and
   `__linkt()` and `__linkds()`, which use it, close the streams the module left

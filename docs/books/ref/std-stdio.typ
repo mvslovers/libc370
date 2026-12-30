@@ -1712,7 +1712,7 @@ volume is renamed in three steps: the new name is cataloged, with CATALOG,
 in the catalog that belongs to it; the data set is renamed with the RENAME
 macro; and the old entry is removed with UNCATALOG (SVC 26). A CATALOG that
 is refused because the caller may not update the catalog has changed
-nothing, and IDCAMS renames the data set. Up to LIBC/370 2.30.5 RENAME came
+nothing, and IDCAMS renames the data set. In LIBC/370 2.30.5 RENAME came
 first. Any other pair of names, and a data set in
 one of the cases of @std-stdio-remove-idcams, is renamed by the IDCAMS
 command #cmd("ALTER") #var("old")

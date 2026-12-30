@@ -728,12 +728,12 @@ What later 2.x releases ask of a program or a build:
       for the reason. A program with several tasks has to allow for the
       exceptions.],
     [2.30.6], [#cmd("rename()") of a whole data set catalogs the new name
-      before it renames the data set. Up to 2.30.5, for a caller who may not
+      before it renames the data set. In 2.30.5, for a caller who may not
       update the catalog, the rename of a data set with the RACF indicator to
       a name that no profile covers could return 8 and leave the data set
       under the new name on the volume and under the old one in the catalog.
       For such a caller, a data set in use now gives #cmd("errno")
-      #cmd("EIO"), not #cmd("EBUSY").],
+      #cmd("EIO"), not #cmd("EBUSY") as in 2.30.5.],
       [Link the program again. Look for a data set that such a call left
       behind.],
     [2.30.6], [After an abend, #cmd("try()"), and with it #cmd("__linkt()"),
