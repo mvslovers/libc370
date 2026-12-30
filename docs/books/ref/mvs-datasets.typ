@@ -544,7 +544,11 @@ volume list. With one volume, return code 4 means status 5.
   data set use #cmd("remove()") and #cmd("rename()").
 - SCRATCH and RENAME take the ENQ on the data set name themselves and
   release it before they return\; no allocation remains. A data set that
-  is open in the address space is not deleted (status 7).
+  is open in the address space is not deleted (status 7). An allocation
+  that the address space already has stays: after #cmd("__scratch()") the
+  DD names a data set that is gone, and the name cannot be allocated
+  #cmd("DISP=NEW") again. #cmd("remove()") takes care of this
+  (@std-stdio-remove-idcams).
 - On MVS 3.8j after 1999 the expiration date does not stop SCRATCH: the
   format-1 DSCB keeps the year in two digits (2026 as 26), while SCRATCH
   compares it with the current year counted from 1900 (126), so every

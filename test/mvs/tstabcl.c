@@ -151,7 +151,7 @@ static int data(int round)
 #define IOMFLAGS    0x0F1
 #define STUBDISP    0x18B       /* displacement in the SYNAD stub           */
 #define IOSFLAG0    0x190       /* I/O error status up to 2.11.0            */
-#define ZDCBDWS     0x19B       /* length in doublewords, since 2.31.0      */
+#define ZDCBDWS     0x19B       /* length in doublewords, since 2.30.6      */
 #define IOSFLAGS    0x19C       /* I/O error status since 2.12.0            */
 #define ARENA       2048
 

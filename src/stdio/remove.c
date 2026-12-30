@@ -87,10 +87,13 @@ remove(const char *filename)
 
     /* A cataloged data set on one volume that the caller may alter is not
        left to IDCAMS DELETE, which fails or hangs next to other tasks (#975):
-       SCRATCH, then UNCATALOG.  Everything __dsnfind() does not take goes the
-       way it always did. */
+       SCRATCH, then UNCATALOG.  Not when the address space has the data set
+       allocated: SCRATCH leaves the allocation behind, and the name cannot be
+       allocated NEW again (#990).  That and everything __dsnfind() does not
+       take goes the way it always did. */
     lock(idcams,0);
-    if (__dsnname(name, whole) == 0 && __dsnfind(whole, &ent) == 0) {
+    if (__dsnname(name, whole) == 0 && !__dsnheld(whole) &&
+        __dsnfind(whole, &ent) == 0) {
         ret = __dsndel(whole, &ent);
     }
     else {
